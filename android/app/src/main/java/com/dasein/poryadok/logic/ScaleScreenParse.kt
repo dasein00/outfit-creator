@@ -45,13 +45,13 @@ object ScaleScreenParse {
     private data class Num(val value: Double, val unit: Unit, val label: String)
 
     /** Отдельно стоящее число (не внутри слова: «6e3», «Bo3pacT» — это буквы, распознанные цифрами) и единица после него. */
-    private val NUM = Regex("""(?<![\p{L}\d.,])([-−]?\d{1,4}(?:[.,]\d{1,2})?)\s*(kg|кг|kr|kq|%|kcal|ккал|kkan|kkal|кал|cal|bpm|[lл]/[a-zа-я]+)?(?![\p{L}\d]|[.,]\d)""", RegexOption.IGNORE_CASE)
+    private val NUM = Regex("""(?<![\p{L}\d.,])([-−]?\d{1,4}(?:[.,]\d{1,2})?)\s*(kg|кг|kr|kq|ka|%|kcal|ккал|kkan|kkal|кал|cal|bpm|[lл]/[a-zа-я]+)?(?![\p{L}\d]|[.,]\d)""", RegexOption.IGNORE_CASE)
 
     private fun unitOf(u: String?): Unit = when (u?.lowercase()) {
         null, "" -> Unit.NONE
         "l/min", "л/мин" -> Unit.NONE
         "%" -> Unit.PCT
-        "kg", "кг", "kr", "kq" -> Unit.KG
+        "kg", "кг", "kr", "kq", "ka" -> Unit.KG
         "bpm" -> Unit.BPM
         else -> Unit.KCAL
     }

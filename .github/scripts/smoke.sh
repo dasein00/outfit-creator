@@ -145,6 +145,15 @@ sleep 20
 adb exec-out screencap -p > shots/93_scale_report.png
 for k in 1 2 3 4 5; do adb shell input swipe 540 1600 540 800 600; sleep 2; adb exec-out screencap -p > shots/93_scale_report_$k.png; done
 
+# Сохранить распознанное и открыть детали этого взвешивания (эмулятор живёт по UTC).
+adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+b=$(adb shell cat /sdcard/ui.xml | grep -o 'text="Сохранить"[^>]*bounds="[^"]*"' | grep -o 'bounds="[^"]*"' | head -1 | grep -o '[0-9]\+' | tr '\n' ' ')
+if [ -n "$b" ]; then set -- $b; adb shell input tap $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 )); sleep 3; fi
+adb shell am start -n $PKG/.MainActivity --es route "bodyDetail/1793871660000"
+sleep 5
+for k in 1 2 3 4 5 6; do adb shell input swipe 540 2000 540 500 300; sleep 1; done
+adb exec-out screencap -p > shots/93_scale_saved.png
+
 # Замеры: нажатие по карточке «Талия» открывает ввод одного обхвата.
 adb shell am force-stop $PKG
 adb shell am start -n $PKG/.MainActivity --es route "health?tab=2"
@@ -157,7 +166,6 @@ adb exec-out screencap -p > shots/93_measure_one.png
 
 adb logcat -d -b crash > shots/crash.txt || true
 [ -s shots/crash.txt ] || echo "no crashes" > shots/crash.txt
-adb logcat -d | grep "ScaleOcrLines" > shots/ocr.txt || true
 adb logcat -d | grep -E "AndroidRuntime|FATAL|Poryadok|poryadok|System.err" | tail -300 > shots/log.txt || true
 if adb shell pidof $PKG > /dev/null; then echo "APP ALIVE" > shots/status.txt; else echo "APP DEAD" > shots/status.txt; fi
 cat shots/status.txt

@@ -68,6 +68,51 @@ class ScaleScreenParseTest {
         }
     }
 
+    /** Ровно то, что ML Kit прочитал на эмуляторе с такого отчёта: кириллица латиницей, «kg» у цели — как «ka». */
+    @Test fun currentFitdaysRealRecognition() {
+        val lines = listOf(
+        "V3MepeHHbIe AaHHbIe",
+        "TecT 05/11/2026 09:41",
+        "82.0kg",
+        "AaHHble paBHOBecuA",
+        "42.0kg 40.0kg",
+        "51.2% 48.8%",
+        "AeTanM M3MepeHMA",
+        "Macca MMT KupoBble O...",
+        "82.0 kg 26.8 24.0%",
+        "• BblCOKMÝ BbICOKMM •BbICoKMŇ",
+        "KupOBas M... CKopocTb M... MbIWeYHaA",
+        "19.7 kg 72.0 % 59.0 kg",
+        "BbICOKMĂ OTIMYHbIM OTIMYHbIM",
+        "CKeneTHbIe ... KocTHaA Ma... Eenok",
+        "40.0 % 2.9 kg 18.5%",
+        "CTaHAapT... Hu3Kuý OTIMYHbIM",
+        "5enkOBaA M... Boga iA Te... Bec BOAbi",
+        "15.2 kg 53.5 % 43.9 kg",
+        "• CTaHgat... CTaHAapt...",
+        "logkoxHBIM... BucyepanbH... Bo3pacT Tena",
+        "17.0 % 11.0 36",
+        "• CTaHgaT... BbICOKMỶ BblCOKMM",
+        "EMP Macca Tena VgeanbHbIM ...",
+        "1720 kcal 62.3 kg 66.0 kg",
+        "YpoBeHb OX... Tun Ky30Ba 4acTOTa cep...",
+        "BblCOKMú M36bITOYHbIM",
+        "88 bpm",
+        "• BbICOKMÝ",
+        "CepgeYHbIM",
+        "3.5L/min/m²",
+        "• CTaHgapt...",
+        "PeKoMeHAyeMbIM yeneBoM BeC 72.0ka",
+        "KOHTpoNb KOHTpoNb MbILJeyHbIM",
+        "Beca KVpa KOHTPoNb",
+        "-10.0kg -9.5kg",
+        "OTKa3 OT OTBeTCTBeHHOCTM: 3TOT NpogykT He ABIAeTCA",
+        "MeqnMHCKIM ycTpońcTBOM.",
+        "Fitdays",
+        )
+        checkCurrent(ScaleScreenParse.parse(lines))
+    }
+
     @Test fun englishFitdays() {
         val r = ScaleScreenParse.parse(
             listOf(

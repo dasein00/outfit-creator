@@ -41,7 +41,6 @@ object ScaleOcr {
         busy.value = true
         Graph.scope.launch {
             val report = runCatching { lines(app, uri, scaleReport = true) }.getOrDefault(emptyList())
-            report.forEach { android.util.Log.i("ScaleOcrLines", it) }
             val r = runCatching { ScaleScreenParse.parse(report) }.getOrNull()
             val m = r?.takeIf { it.weight != null || it.found > 0 }?.let { runCatching { toMetric(it, report) }.getOrNull() }
             withContext(Dispatchers.Main) {
