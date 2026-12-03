@@ -1,6 +1,8 @@
 package com.dasein.poryadok.system
 
 import android.content.Context
+import android.graphics.ImageDecoder
+import android.os.Build
 import android.net.Uri
 import android.widget.Toast
 import androidx.compose.runtime.mutableStateOf
@@ -38,8 +40,9 @@ object ScaleOcr {
         }
         busy.value = true
         Graph.scope.launch {
-            val r = runCatching { ScaleScreenParse.parse(lines(app, uri)) }.getOrNull()
-            val m = r?.takeIf { it.weight != null || it.found > 0 }?.let { runCatching { toMetric(it) }.getOrNull() }
+            val report = runCatching { lines(app, uri, scaleReport = true) }.getOrDefault(emptyList())
+            val r = runCatching { ScaleScreenParse.parse(report) }.getOrNull()
+            val m = r?.takeIf { it.weight != null || it.found > 0 }?.let { runCatching { toMetric(it, report) }.getOrNull() }
             withContext(Dispatchers.Main) {
                 busy.value = false
                 if (r == null || m == null) {
@@ -47,7 +50,7 @@ object ScaleOcr {
                     return@withContext
                 }
                 val extra = listOfNotNull(r.idealWeight?.let { "идеальный вес ${it.toString().replace('.', ',')} кг" })
-                Toast.makeText(app, "Распознано показателей: ${r.found + listOfNotNull(r.heartRate, r.cardiacIndex).size}. Проверьте и сохраните." + extra.joinToString(prefix = " ", separator = ", "), Toast.LENGTH_LONG).show()
+                Toast.makeText(app, "Проверьте распознанные показатели перед сохранением." + extra.joinToString(prefix = " ", separator = ", "), Toast.LENGTH_LONG).show()
                 draft.value = m
             }
         }
@@ -57,7 +60,7 @@ object ScaleOcr {
      * Взвешивание из распознанного. Если это же взвешивание уже пришло через Health Connect (то же время ±10 минут
      * и тот же вес), дополняем его, а не создаём второе.
      */
-    private suspend fun toMetric(r: ScaleScreenParse.Result): BodyMetric {
+    private suspend fun toMetric(r: ScaleScreenParse.Result, report: List<String>): BodyMetric {
         val at = r.at ?: System.currentTimeMillis()
         val all = Graph.extra.bodyMetricsNow()
         val same = r.weight?.let { w -> all.filter { kotlin.math.abs(it.at - at) <= 10 * 60_000 && kotlin.math.abs(it.weight - w) < 0.3 }.minByOrNull { kotlin.math.abs(it.at - at) } }
@@ -68,6 +71,19 @@ object ScaleOcr {
         )
         return base.copy(
             weight = r.weight ?: base.weight,
+            leftKg = r.details["leftKg"] ?: base.leftKg,
+            rightKg = r.details["rightKg"] ?: base.rightKg,
+            leftPct = r.details["leftPct"] ?: base.leftPct,
+            rightPct = r.details["rightPct"] ?: base.rightPct,
+            targetKg = r.details["targetKg"] ?: base.targetKg,
+            weightControl = r.details["weightControl"] ?: base.weightControl,
+            scaleReport = report.joinToString("\n"),
+            scaleBmi = r.bmi ?: base.scaleBmi,
+            fatKg = r.details["fatKg"] ?: base.fatKg,
+            muscleRate = r.details["muscleRate"] ?: base.muscleRate,
+            waterKg = r.details["waterKg"] ?: base.waterKg,
+            proteinKg = r.details["proteinKg"] ?: base.proteinKg,
+            idealWeight = r.idealWeight ?: base.idealWeight,
             fatPct = r.fatPct ?: base.fatPct, musclePct = r.musclePct ?: base.musclePct, muscleKg = r.muscleKg ?: base.muscleKg,
             waterPct = r.waterPct ?: base.waterPct, proteinPct = r.proteinPct ?: base.proteinPct, boneKg = r.boneKg ?: base.boneKg,
             visceral = r.visceral ?: base.visceral, bmr = r.bmr ?: base.bmr, metabolicAge = r.metabolicAge ?: base.metabolicAge,
@@ -77,22 +93,33 @@ object ScaleOcr {
     }
 
     /** Строки текста сверху вниз, слева направо. */
-    suspend fun lines(ctx: Context, uri: Uri): List<String> = suspendCancellableCoroutine { c ->
-        val image = runCatching { InputImage.fromFilePath(ctx, uri) }.getOrElse { if (c.isActive) c.resume(emptyList()); return@suspendCancellableCoroutine }
+    suspend fun lines(ctx: Context, uri: Uri, scaleReport: Boolean = false): List<String> = suspendCancellableCoroutine { c ->
+        val image = runCatching {
+            if (scaleReport && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                val bitmap = ImageDecoder.decodeBitmap(ImageDecoder.createSource(ctx.contentResolver, uri)) { decoder, info, _ ->
+                    decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+                    val (w, h) = info.size.width to info.size.height
+                    val scale = minOf(3.0, 1080.0 / w, 6000.0 / h)
+                    decoder.setTargetSize((w * scale).toInt().coerceAtLeast(1), (h * scale).toInt().coerceAtLeast(1))
+                }
+                InputImage.fromBitmap(bitmap, 0)
+            } else InputImage.fromFilePath(ctx, uri)
+        }.getOrElse { if (c.isActive) c.resume(emptyList()); return@suspendCancellableCoroutine }
         val rec = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
         rec.process(image)
             .addOnSuccessListener { t ->
-                val ls = t.textBlocks.flatMap { it.lines }
-                    .sortedWith(compareBy({ (it.boundingBox?.centerY() ?: 0) / 24 }, { it.boundingBox?.left ?: 0 }))
-                // Строки на одной высоте (подпись слева, число справа) склеиваем в одну.
-                val merged = mutableListOf<Pair<Int, String>>()
-                ls.forEach { l ->
-                    val y = l.boundingBox?.centerY() ?: 0
-                    val last = merged.lastOrNull()
-                    if (last != null && kotlin.math.abs(last.first - y) < 18) merged[merged.lastIndex] = last.first to (last.second + " " + l.text)
-                    else merged += y to l.text
+                val lines = t.textBlocks.flatMap { it.lines }.filter { it.boundingBox != null }
+                    .sortedBy { it.boundingBox!!.centerY() }
+                val rows = mutableListOf<MutableList<com.google.mlkit.vision.text.Text.Line>>()
+                for (line in lines) {
+                    val row = rows.lastOrNull()
+                    val first = row?.first()?.boundingBox
+                    val box = line.boundingBox!!
+                    if (row != null && first != null && box.centerY() - first.centerY() <= minOf(box.height(), first.height()) * 0.55) {
+                        row.add(line)
+                    } else rows.add(mutableListOf(line))
                 }
-                if (c.isActive) c.resume(merged.map { it.second })
+                if (c.isActive) c.resume(rows.map { row -> row.sortedBy { it.boundingBox!!.left }.joinToString(" ") { it.text } })
                 rec.close()
             }
             .addOnFailureListener { if (c.isActive) c.resume(emptyList()); rec.close() }

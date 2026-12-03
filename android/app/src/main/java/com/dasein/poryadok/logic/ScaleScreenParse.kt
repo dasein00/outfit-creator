@@ -27,6 +27,7 @@ object ScaleScreenParse {
         val heartRate: Double? = null,
         val idealWeight: Double? = null,
         val cardiacIndex: Double? = null,
+        val details: Map<String, Double> = emptyMap(),
     ) {
         val found get() = listOf(weight, fatPct, musclePct, muscleKg, waterPct, proteinPct, boneKg, visceral, bmr, metabolicAge, subcutaneousPct).count { it != null }
     }
@@ -44,10 +45,11 @@ object ScaleScreenParse {
     private data class Num(val value: Double, val unit: Unit, val label: String)
 
     /** Отдельно стоящее число (не внутри слова: «6e3», «Bo3pacT» — это буквы, распознанные цифрами) и единица после него. */
-    private val NUM = Regex("""(?<![\p{L}\d.,])(\d{1,4}(?:[.,]\d{1,2})?)\s*(kg|кг|kr|%|kcal|ккал|kkan|kkal|кал|cal|bpm)?(?![\p{L}\d]|[.,]\d)""", RegexOption.IGNORE_CASE)
+    private val NUM = Regex("""(?<![\p{L}\d.,])([-−]?\d{1,4}(?:[.,]\d{1,2})?)\s*(kg|кг|kr|%|kcal|ккал|kkan|kkal|кал|cal|bpm|[lл]/[a-zа-я]+)?(?![\p{L}\d]|[.,]\d)""", RegexOption.IGNORE_CASE)
 
     private fun unitOf(u: String?): Unit = when (u?.lowercase()) {
         null, "" -> Unit.NONE
+        "l/min", "л/мин" -> Unit.NONE
         "%" -> Unit.PCT
         "kg", "кг", "kr" -> Unit.KG
         "bpm" -> Unit.BPM
@@ -78,7 +80,7 @@ object ScaleScreenParse {
         return order.firstOrNull { k -> KEYS.getValue(k).any { look(it) in l } }
     }
 
-    private fun parseNum(s: String) = s.replace(',', '.').toDoubleOrNull()
+    private fun parseNum(s: String) = s.replace(',', '.').replace('−', '-').toDoubleOrNull()
 
     /** Числа с подписями: подпись — текст в той же строке перед числом, а если его нет — предыдущая строка. */
     private fun numbers(lines: List<String>): List<Num> {
@@ -112,6 +114,49 @@ object ScaleScreenParse {
 
     private fun fits(n: Num, s: Slot) = n.value in s.range && (n.unit == s.unit || n.unit == Unit.NONE)
 
+    // В новых карточках вес без жира перенесён вниз, после БМР.
+    private val currentOrder = listOf(
+        "weight", "bmi", "fat", "fatKg", "muscleRate", "muscleKg", "musclePct", "bone",
+        "protein", "proteinKg", "water", "waterKg", "subcut", "visceral", "age", "bmr", "lean", "ideal",
+    ).map { key -> FITDAYS.single { it.key == key } }
+
+    private fun currentReport(nums: List<Num>): Map<String, Double>? {
+        for (start in 0..nums.size - currentOrder.size) {
+            val values = nums.subList(start, start + currentOrder.size)
+            if (!values.zip(currentOrder).all { (number, slot) -> fits(number, slot) }) continue
+            val out = currentOrder.mapIndexed { i, slot -> slot.key to values[i].value }.toMap().toMutableMap()
+            val weight = out.getValue("weight")
+            if (kotlin.math.abs(weight - out.getValue("lean") - out.getValue("fatKg")) > 0.5 ||
+                kotlin.math.abs(out.getValue("fatKg") / weight * 100 - out.getValue("fat")) > 1) continue
+            val balance = nums.take(start).takeLast(4)
+            val weights = balance.filter { it.unit == Unit.KG }
+            val shares = balance.filter { it.unit == Unit.PCT }
+            if (weights.size == 2 && shares.size == 2 &&
+                kotlin.math.abs(weights.sumOf { it.value } - weight) < 0.5 &&
+                kotlin.math.abs(shares.sumOf { it.value } - 100) < 1) {
+                out["leftKg"] = weights[0].value
+                out["rightKg"] = weights[1].value
+                out["leftPct"] = shares[0].value
+                out["rightPct"] = shares[1].value
+            }
+            val tail = nums.drop(start + currentOrder.size)
+            val pulse = tail.indexOfFirst { it.unit == Unit.BPM }
+            if (pulse >= 0 && tail[pulse].value in 30.0..220.0) {
+                out["hr"] = tail[pulse].value
+                tail.getOrNull(pulse + 1)?.takeIf { it.unit == Unit.NONE && it.value in 0.5..10.0 }?.let { out["cardiac"] = it.value }
+            }
+            val target = tail.indexOfFirst { it.unit == Unit.KG && it.value in 20.0..300.0 }
+            if (target >= 0) {
+                out["targetKg"] = tail[target].value
+                tail.getOrNull(target + 1)?.takeIf {
+                    it.unit == Unit.KG && kotlin.math.abs(weight + it.value - tail[target].value) <= 0.3
+                }?.let { out["weightControl"] = it.value }
+            }
+            return out
+        }
+        return null
+    }
+
     /**
      * Отчёт Fitdays: русские подписи распознаются плохо, зато строки всегда в одном порядке, а числа — с единицами.
      * Раскладываем числа по строкам по порядку (пропуская лишнее и отсутствующие строки) и выбираем вариант,
@@ -119,6 +164,7 @@ object ScaleScreenParse {
      */
     fun parseFitdays(lines: List<String>): Map<String, Double> {
         val nums = numbers(lines.filter { !Regex("""\d{1,2}:\d{2}""").containsMatchIn(it) && !Regex("""\d{1,2}[./-]\d{1,2}[./-]\d{2,4}""").containsMatchIn(it) })
+        currentReport(nums)?.let { return it }
         var best: Map<String, Double> = emptyMap()
         var bestScore = -1.0
         var bestConsistent = false
@@ -145,8 +191,13 @@ object ScaleScreenParse {
 
     /** Время из шапки отчёта: «06:31 08/10/2026» (день/месяц/год). */
     fun timeOf(lines: List<String>): Long? {
-        val m = lines.firstNotNullOfOrNull { Regex("""(\d{1,2}):(\d{2})\D{0,3}(\d{1,2})[./-](\d{1,2})[./-](\d{4})""").find(it) } ?: return null
-        val (h, mi, d, mo, y) = m.destructured
+        val date = """(\d{1,2})[./-](\d{1,2})[./-](\d{4})"""
+        val time = """(\d{1,2}):(\d{2})"""
+        val values = lines.firstNotNullOfOrNull { line ->
+            Regex("$time\\D{0,3}$date").find(line)?.groupValues?.drop(1)
+                ?: Regex("$date\\D{0,3}$time").find(line)?.groupValues?.let { listOf(it[4], it[5], it[1], it[2], it[3]) }
+        } ?: return null
+        val (h, mi, d, mo, y) = values
         return runCatching {
             java.time.LocalDateTime.of(y.toInt(), mo.toInt(), d.toInt(), h.toInt(), mi.toInt())
                 .atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
@@ -161,7 +212,7 @@ object ScaleScreenParse {
             weight = f["weight"] ?: generic.weight, bmi = f["bmi"] ?: generic.bmi, fatPct = f["fat"] ?: generic.fatPct,
             musclePct = f["musclePct"], muscleKg = f["muscleKg"], waterPct = f["water"], proteinPct = f["protein"],
             boneKg = f["bone"], visceral = f["visceral"], bmr = f["bmr"], metabolicAge = f["age"], subcutaneousPct = f["subcut"],
-            leanKg = f["lean"], at = timeOf(lines), heartRate = f["hr"], idealWeight = f["ideal"], cardiacIndex = f["cardiac"],
+            leanKg = f["lean"], at = timeOf(lines), heartRate = f["hr"], idealWeight = f["ideal"], cardiacIndex = f["cardiac"], details = f,
         )
     }
 

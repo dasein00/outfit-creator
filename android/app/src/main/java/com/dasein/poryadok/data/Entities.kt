@@ -248,6 +248,14 @@ data class Measurement(
     val hips: Double? = null,
     val arm: Double? = null,
     val neck: Double? = null,
+    val head: Double? = null,
+    val shoulder: Double? = null,
+    val leftArm: Double? = null,
+    val rightArm: Double? = null,
+    val leftThigh: Double? = null,
+    val rightThigh: Double? = null,
+    val leftCalf: Double? = null,
+    val rightCalf: Double? = null,
 )
 
 @Serializable

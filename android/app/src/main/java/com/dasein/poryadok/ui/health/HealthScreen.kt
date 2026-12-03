@@ -445,9 +445,58 @@ private fun FoodDialog(e0: FoodEntry, history: List<FoodEntry>, onDismiss: () ->
 
 private fun Double.plain1() = ((this * 10).roundToInt() / 10.0).plain()
 
-private val MEASURE_FIELDS = listOf("chest" to "Грудь", "waist" to "Талия", "belly" to "Низ живота", "hips" to "Бёдра", "arm" to "Плечо (бицепс)", "neck" to "Шея")
+private val MEASURE_FIELDS = listOf(
+    "head" to "Голова",
+    "neck" to "Шея",
+    "shoulder" to "Плечо",
+    "chest" to "Грудь",
+    "waist" to "Талия",
+    "hips" to "Бёдра",
+    "leftArm" to "Л. рука",
+    "rightArm" to "Пр. рука",
+    "leftThigh" to "Л. бедро",
+    "rightThigh" to "Пр. бедро",
+    "leftCalf" to "Л. голень",
+    "rightCalf" to "Пр. голень",
+    "belly" to "Низ живота",
+    "arm" to "Бицепс",
+)
 
-private fun Measurement.get(k: String): Double? = when (k) { "chest" -> chest; "waist" -> waist; "belly" -> belly; "hips" -> hips; "neck" -> neck; else -> arm }
+private fun Measurement.get(k: String): Double? = when (k) {
+    "head" -> head
+    "neck" -> neck
+    "shoulder" -> shoulder
+    "chest" -> chest
+    "waist" -> waist
+    "hips" -> hips
+    "leftArm" -> leftArm
+    "rightArm" -> rightArm
+    "leftThigh" -> leftThigh
+    "rightThigh" -> rightThigh
+    "leftCalf" -> leftCalf
+    "rightCalf" -> rightCalf
+    "belly" -> belly
+    "arm" -> arm
+    else -> null
+}
+
+private fun measurement(day: Long, v: Map<String, Double?>) = Measurement(
+    day = day,
+    head = v["head"],
+    neck = v["neck"],
+    shoulder = v["shoulder"],
+    chest = v["chest"],
+    waist = v["waist"],
+    hips = v["hips"],
+    leftArm = v["leftArm"],
+    rightArm = v["rightArm"],
+    leftThigh = v["leftThigh"],
+    rightThigh = v["rightThigh"],
+    leftCalf = v["leftCalf"],
+    rightCalf = v["rightCalf"],
+    belly = v["belly"],
+    arm = v["arm"],
+)
 
 /**
  * Все физические параметры на одной странице: пол, возраст, рост, активность и обхваты.
@@ -475,12 +524,16 @@ private fun BodyParamsForm(nav: NavHostController, p: BodyProfile, current: Doub
             android.widget.Toast.makeText(ctx, "Проверьте возраст (10–110) и рост (100–250 см)", android.widget.Toast.LENGTH_SHORT).show()
             return
         }
-        val v = girths.mapValues { it.value.value.num()?.takeIf { x -> x in 10.0..300.0 } }
+        if (girths.values.any { it.value.isNotBlank() && it.value.num()?.let { n -> n in 10.0..300.0 } != true }) {
+            android.widget.Toast.makeText(ctx, "Обхват должен быть от 10 до 300 см", android.widget.Toast.LENGTH_SHORT).show()
+            return
+        }
+        val v = girths.mapValues { it.value.value.num() }
         io {
             Graph.dao.upsertProfile(p.copy(male = male, age = ageV, heightCm = heightV, activity = activity))
             if (v.values.any { it != null }) {
                 val today = Dates.today()
-                Graph.dao.upsertMeasurement(Measurement(today, v["chest"], v["waist"], v["belly"], v["hips"], v["arm"], v["neck"]))
+                Graph.dao.upsertMeasurement(measurement(today, v))
             }
         }
         android.widget.Toast.makeText(ctx, "Сохранено — все показатели пересчитаны", android.widget.Toast.LENGTH_SHORT).show()
@@ -509,10 +562,26 @@ private fun BodyParamsForm(nav: NavHostController, p: BodyProfile, current: Doub
             }
         }
         Text(btnLabel("Обхваты, см") + (base?.let { " · последние от ${Dates.label(it.day)}" } ?: ""), fontSize = 12.sp, color = extra.dim, modifier = Modifier.padding(top = 10.dp, bottom = 4.dp))
-        MEASURE_FIELDS.chunked(2).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 6.dp)) {
-                row.forEach { (k, l) -> NumberField(girths.getValue(k).value, { girths.getValue(k).value = it }, l, Modifier.weight(1f), "см") }
-                if (row.size == 1) Box(Modifier.weight(1f))
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            for (side in 0..1) {
+                if (side == 1) Image(
+                    androidx.compose.ui.res.painterResource(com.dasein.poryadok.R.drawable.measure_body),
+                    "Схема окружностей тела", Modifier.weight(0.8f).aspectRatio(0.29f),
+                )
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    MEASURE_FIELDS.take(12).chunked(2).forEach { pair ->
+                        val (k, label) = pair[side]
+                        NumberField(girths.getValue(k).value, { girths.getValue(k).value = it }, label, suffix = "см")
+                    }
+                }
+            }
+        }
+        val waist = girths.getValue("waist").value.num()
+        val hips = girths.getValue("hips").value.num()
+        Text("Талия / бёдра · " + if (waist != null && waist > 0 && hips != null && hips > 0) "%.2f".format(waist / hips) else "—")
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            MEASURE_FIELDS.drop(12).forEach { (k, label) ->
+                NumberField(girths.getValue(k).value, { girths.getValue(k).value = it }, label, Modifier.weight(1f), "см")
             }
         }
         Text("Вес ${"%.1f".format(current).replace('.', ',')} кг — из последнего взвешивания (вкладка «Вес»).", fontSize = 12.sp, color = extra.dim)
@@ -556,13 +625,19 @@ private fun MeasureTab(nav: NavHostController, profile: BodyProfile?, current: D
         Text(btnLabel("Загрузка…"), color = extra.dim)
         return
     }
+    var history by rememberSaveable { mutableStateOf(false) }
+    Segments(listOf(false to "Окружности тела", true to "История"), history, { history = it })
+    Gap(8.dp)
     val today = Dates.today()
     // Форма пересоздаётся после сохранения, чтобы показать новые значения.
-    key(profile, ms) {
+    if (!history) key(profile, ms) {
         BodyParamsForm(nav, profile, current, plan, ms.maxByOrNull { it.day }, ms.firstOrNull { it.day == today })
     }
     Gap(10.dp)
-    Hint("measure_how", "Раз в 2 недели, сантиметровой лентой, утром натощак: 1 — грудь, 2 — талия (между нижним ребром и тазовой костью), 3 — низ живота, 4 — бёдра, 5 — плечо, 6 — шея (под кадыком). Талия, бёдра и шея нужны для процента жира и индекса талия/рост.", Modifier.padding(vertical = 8.dp), title = "Как измерять")
+    if (!history) {
+        Hint("measure_how", "Измеряйте окружности сантиметровой лентой в одинаковых условиях. Левую и правую стороны записывайте отдельно.", Modifier.padding(vertical = 8.dp), title = "Как измерять")
+        return
+    }
     if (ms.size >= 2) {
         SectionTitle("Талия и бёдра")
         Tile {
@@ -607,7 +682,7 @@ private fun MeasureTab(nav: NavHostController, profile: BodyProfile?, current: D
                 TextButton(onClick = {
                     // Ноль и отрицательные обхваты не сохраняем: с талией 0 оценка жира (RFM) уходит в бесконечность.
                     val v = values.mapValues { it.value.value.num()?.takeIf { x -> x in 10.0..300.0 } }
-                    val m = Measurement(day, v["chest"], v["waist"], v["belly"], v["hips"], v["arm"], v["neck"])
+                    val m = measurement(day, v)
                     io { if (day != m0.day) Graph.dao.deleteMeasurement(m0); Graph.dao.upsertMeasurement(m) }
                     edit = null
                 }) { Text(btnLabel("Сохранить")) }

@@ -276,6 +276,19 @@ data class BodyMetric(
     /** Пульс и сердечный индекс (л/мин/м²) — их показывают весы с ЧСС (Kitfort KT-4057, Fitdays). */
     val heartRate: Double? = null,
     val cardiacIndex: Double? = null,
+    val scaleBmi: Double? = null,
+    val fatKg: Double? = null,
+    val muscleRate: Double? = null,
+    val proteinKg: Double? = null,
+    val waterKg: Double? = null,
+    val idealWeight: Double? = null,
+    val leftKg: Double? = null,
+    val rightKg: Double? = null,
+    val leftPct: Double? = null,
+    val rightPct: Double? = null,
+    val targetKg: Double? = null,
+    val weightControl: Double? = null,
+    val scaleReport: String? = null,
 )
 
 /** Сон, определённый по использованию телефона. day — утро. Исправления пользователя учат алгоритм. */
@@ -572,7 +585,7 @@ interface ExtraDao {
         MediaList::class, MediaListItem::class, Page::class, PageBlock::class, Exercise::class, WorkoutPlan::class,
         PlanExercise::class, WorkoutSession::class, SetLog::class, CustomDay::class, HolidayMark::class,
     ],
-    version = 11,
+    version = 12,
     exportSchema = false,
 )
 abstract class ExtraDb : RoomDatabase() {
@@ -729,6 +742,15 @@ abstract class ExtraDb : RoomDatabase() {
         }
 
         /** v11: горизонтальная обложка у рецепта. */
+        val MIGRATION_11_12 = object : Migration(11, 12) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                listOf("scaleBmi", "fatKg", "muscleRate", "proteinKg", "waterKg", "idealWeight", "leftKg", "rightKg", "leftPct", "rightPct", "targetKg", "weightControl").forEach { column ->
+                    db.execSQL("ALTER TABLE body_metrics ADD COLUMN $column REAL")
+                }
+                db.execSQL("ALTER TABLE body_metrics ADD COLUMN scaleReport TEXT")
+            }
+        }
+
         val MIGRATION_10_11 = object : Migration(10, 11) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE `recipes` ADD COLUMN `cover` TEXT NOT NULL DEFAULT ''")
@@ -737,7 +759,7 @@ abstract class ExtraDb : RoomDatabase() {
 
         fun create(context: Context): ExtraDb =
             Room.databaseBuilder(context, ExtraDb::class.java, "dasein_extra.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11).build()
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12).build()
     }
 }
 

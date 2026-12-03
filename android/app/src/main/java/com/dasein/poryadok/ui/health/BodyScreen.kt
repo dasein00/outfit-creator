@@ -429,6 +429,19 @@ internal fun BodyDialog(m0: BodyMetric, onDismiss: () -> Unit) {
     val f = remember {
         mutableStateOf(
             mapOf(
+                "leftKg" to s(m0.leftKg),
+                "rightKg" to s(m0.rightKg),
+                "leftPct" to s(m0.leftPct),
+                "rightPct" to s(m0.rightPct),
+                "targetKg" to s(m0.targetKg),
+                "weightControl" to s(m0.weightControl),
+                "scaleBmi" to s(m0.scaleBmi),
+                "fatKg" to s(m0.fatKg),
+                "muscleRate" to s(m0.muscleRate),
+                "proteinKg" to s(m0.proteinKg),
+                "waterKg" to s(m0.waterKg),
+                "idealWeight" to s(m0.idealWeight),
+                "leanKg" to s(m0.leanKg),
                 "fat" to s(m0.fatPct), "musclePct" to s(m0.musclePct), "muscleKg" to s(m0.muscleKg), "water" to s(m0.waterPct),
                 "protein" to s(m0.proteinPct), "bone" to s(m0.boneKg), "visceral" to s(m0.visceral), "bmr" to s(m0.bmr),
                 "age" to s(m0.metabolicAge), "subcut" to s(m0.subcutaneousPct), "hr" to s(m0.heartRate), "cardiac" to s(m0.cardiacIndex),
@@ -465,6 +478,26 @@ internal fun BodyDialog(m0: BodyMetric, onDismiss: () -> Unit) {
                 MetricField(f, "subcut", "Подкожный жир", "%")
                 MetricField(f, "hr", "Пульс", "уд/мин")
                 MetricField(f, "cardiac", "Сердечный индекс", "л/мин/м²")
+                if (m.scaleReport != null) {
+                    MetricField(f, "leftKg", "Слева", "кг")
+                    MetricField(f, "rightKg", "Справа", "кг")
+                    MetricField(f, "leftPct", "Доля слева", "%")
+                    MetricField(f, "rightPct", "Доля справа", "%")
+                    MetricField(f, "targetKg", "Рекомендуемый вес", "кг")
+                    MetricField(f, "weightControl", "Контроль веса", "кг")
+                }
+                MetricField(f, "scaleBmi", "ИМТ", "")
+                MetricField(f, "fatKg", "Жировая масса", "кг")
+                MetricField(f, "muscleRate", "Доля мышц", "%")
+                MetricField(f, "proteinKg", "Белковая масса", "кг")
+                MetricField(f, "waterKg", "Вес воды", "кг")
+                MetricField(f, "idealWeight", "Идеальный вес", "кг")
+                MetricField(f, "leanKg", "Масса без жира", "кг")
+                m.scaleReport?.let { report ->
+                    var expanded by remember { mutableStateOf(false) }
+                    TextButton(onClick = { expanded = !expanded }) { Text("Текст отчёта Fitdays") }
+                    if (expanded) Text(report, fontSize = 13.sp)
+                }
             }
         },
         confirmButton = {
@@ -472,6 +505,19 @@ internal fun BodyDialog(m0: BodyMetric, onDismiss: () -> Unit) {
                 val w = weight.num() ?: return@TextButton
                 val v = f.value.mapValues { it.value.num() }
                 val out = m.copy(
+                    leftKg = v["leftKg"],
+                    rightKg = v["rightKg"],
+                    leftPct = v["leftPct"],
+                    rightPct = v["rightPct"],
+                    targetKg = v["targetKg"],
+                    weightControl = v["weightControl"],
+                    scaleBmi = v["scaleBmi"],
+                    fatKg = v["fatKg"],
+                    muscleRate = v["muscleRate"],
+                    proteinKg = v["proteinKg"],
+                    waterKg = v["waterKg"],
+                    idealWeight = v["idealWeight"],
+                    leanKg = v["leanKg"],
                     weight = w, fatPct = v["fat"], musclePct = v["musclePct"], muscleKg = v["muscleKg"], waterPct = v["water"],
                     proteinPct = v["protein"], boneKg = v["bone"], visceral = v["visceral"], bmr = v["bmr"], metabolicAge = v["age"],
                     subcutaneousPct = v["subcut"], heartRate = v["hr"], cardiacIndex = v["cardiac"], source = if (m.source.isBlank() || m.source == LEGACY || m.source.startsWith("вручную")) "вручную" else m.source,

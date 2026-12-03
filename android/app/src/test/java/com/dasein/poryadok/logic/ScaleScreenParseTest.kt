@@ -5,6 +5,33 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class ScaleScreenParseTest {
+    @Test fun currentFitdaysListAndGrid() {
+        val measures = listOf("76.5kg", "25.9", "23.1%", "17.7kg", "73.5%", "56.2kg", "40.9%", "2.6kg",
+            "19.1%", "14.6kg", "54.4%", "41.6kg", "16.5%", "10.0", "33", "1685kcal", "58.8kg",
+            "65.1kg", "Высокий", "Избыточный вес", "106bpm", "4.0L/min/m²")
+        for (columns in listOf(1, 3)) {
+            val lines = listOf("03/12/2026 10:17", "76.5kg", "39.4kg 37.1kg", "51.5% 48.5%") +
+                measures.chunked(columns).flatMap { listOf("Детали измерения", it.joinToString(" "), "Стандартный") } +
+                listOf("Рекомендуемый вес 68.7kg", "-7.8kg -7.8kg --")
+            val r = ScaleScreenParse.parse(lines)
+            assertEquals(76.5, r.weight!!, 0.01)
+            assertEquals(39.4, r.details.getValue("leftKg"), 0.01)
+            assertEquals(48.5, r.details.getValue("rightPct"), 0.01)
+            assertEquals(68.7, r.details.getValue("targetKg"), 0.01)
+            assertEquals(-7.8, r.details.getValue("weightControl"), 0.01)
+            assertEquals(73.5, r.details.getValue("muscleRate"), 0.01)
+            assertEquals(56.2, r.muscleKg!!, 0.01)
+            assertEquals(40.9, r.musclePct!!, 0.01)
+            assertEquals(54.4, r.waterPct!!, 0.01)
+            assertEquals(41.6, r.details.getValue("waterKg"), 0.01)
+            assertEquals(58.8, r.leanKg!!, 0.01)
+            assertEquals(65.1, r.idealWeight!!, 0.01)
+            assertEquals(106.0, r.heartRate!!, 0.01)
+            assertEquals(4.0, r.cardiacIndex!!, 0.01)
+            org.junit.Assert.assertNotNull(r.at)
+        }
+    }
+
     @Test fun englishFitdays() {
         val r = ScaleScreenParse.parse(
             listOf(
