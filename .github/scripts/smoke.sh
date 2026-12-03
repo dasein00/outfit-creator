@@ -25,6 +25,25 @@ adb shell am start -W -n $PKG/.MainActivity --ez demo true
 sleep 15
 adb exec-out screencap -p > shots/00_today.png
 
+# Выбор даты (в календаре и вручную) и свой день — в начале: дальше эмулятор иногда отваливается.
+tap_text() {
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+  xy=$(adb shell cat /sdcard/ui.xml 2>/dev/null | tr '>' '\n' | grep -m1 -F "text=\"$1\"" | sed -E 's/.*bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]".*/\1 \2 \3 \4/' | awk 'NF==4{print int(($1+$3)/2), int(($2+$4)/2)}')
+  if [ -n "$xy" ]; then adb shell input tap $xy; else echo "не найдено: $1"; fi
+  sleep 3
+}
+adb shell am start -n $PKG/.MainActivity --es route "calendar"
+sleep 6
+tap_text "Декабрь 2026"
+adb exec-out screencap -p > shots/00_date_calendar.png
+tap_text "Ввести вручную"
+adb exec-out screencap -p > shots/00_date_manual.png
+tap_text "Отмена"
+tap_text "+ День рождения"
+adb exec-out screencap -p > shots/00_birthday_dialog.png
+adb shell input keyevent KEYCODE_BACK
+sleep 2
+
 routes=(
   "tasks" "calendar" "finance" "more" "habits" "goals"
   "health?tab=0" "health?tab=1" "health?tab=2" "health?tab=3" "health?tab=4" "health?tab=5"
