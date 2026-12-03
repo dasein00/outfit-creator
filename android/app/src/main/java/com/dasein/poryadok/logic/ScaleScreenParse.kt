@@ -45,13 +45,13 @@ object ScaleScreenParse {
     private data class Num(val value: Double, val unit: Unit, val label: String)
 
     /** Отдельно стоящее число (не внутри слова: «6e3», «Bo3pacT» — это буквы, распознанные цифрами) и единица после него. */
-    private val NUM = Regex("""(?<![\p{L}\d.,])([-−]?\d{1,4}(?:[.,]\d{1,2})?)\s*(kg|кг|kr|%|kcal|ккал|kkan|kkal|кал|cal|bpm|[lл]/[a-zа-я]+)?(?![\p{L}\d]|[.,]\d)""", RegexOption.IGNORE_CASE)
+    private val NUM = Regex("""(?<![\p{L}\d.,])([-−]?\d{1,4}(?:[.,]\d{1,2})?)\s*(kg|кг|kr|kq|%|kcal|ккал|kkan|kkal|кал|cal|bpm|[lл]/[a-zа-я]+)?(?![\p{L}\d]|[.,]\d)""", RegexOption.IGNORE_CASE)
 
     private fun unitOf(u: String?): Unit = when (u?.lowercase()) {
         null, "" -> Unit.NONE
         "l/min", "л/мин" -> Unit.NONE
         "%" -> Unit.PCT
-        "kg", "кг", "kr" -> Unit.KG
+        "kg", "кг", "kr", "kq" -> Unit.KG
         "bpm" -> Unit.BPM
         else -> Unit.KCAL
     }
@@ -114,79 +114,128 @@ object ScaleScreenParse {
 
     private fun fits(n: Num, s: Slot) = n.value in s.range && (n.unit == s.unit || n.unit == Unit.NONE)
 
-    // В новых карточках вес без жира перенесён вниз, после БМР.
-    private val currentOrder = listOf(
+    /** Порядок показателей в нынешнем отчёте (и списком, и плитками): вес без жира перенесён вниз, после БМР. */
+    private val CURRENT = listOf(
         "weight", "bmi", "fat", "fatKg", "muscleRate", "muscleKg", "musclePct", "bone",
-        "protein", "proteinKg", "water", "waterKg", "subcut", "visceral", "age", "bmr", "lean", "ideal",
+        "protein", "proteinKg", "water", "waterKg", "subcut", "visceral", "age", "bmr", "lean", "ideal", "hr", "cardiac",
     ).map { key -> FITDAYS.single { it.key == key } }
 
-    private fun currentReport(nums: List<Num>): Map<String, Double>? {
-        for (start in 0..nums.size - currentOrder.size) {
-            val values = nums.subList(start, start + currentOrder.size)
-            if (!values.zip(currentOrder).all { (number, slot) -> fits(number, slot) }) continue
-            val out = currentOrder.mapIndexed { i, slot -> slot.key to values[i].value }.toMap().toMutableMap()
-            val weight = out.getValue("weight")
-            if (kotlin.math.abs(weight - out.getValue("lean") - out.getValue("fatKg")) > 0.5 ||
-                kotlin.math.abs(out.getValue("fatKg") / weight * 100 - out.getValue("fat")) > 1) continue
-            val balance = nums.take(start).takeLast(4)
-            val weights = balance.filter { it.unit == Unit.KG }
-            val shares = balance.filter { it.unit == Unit.PCT }
-            if (weights.size == 2 && shares.size == 2 &&
-                kotlin.math.abs(weights.sumOf { it.value } - weight) < 0.5 &&
-                kotlin.math.abs(shares.sumOf { it.value } - 100) < 1) {
-                out["leftKg"] = weights[0].value
-                out["rightKg"] = weights[1].value
-                out["leftPct"] = shares[0].value
-                out["rightPct"] = shares[1].value
-            }
-            val tail = nums.drop(start + currentOrder.size)
-            val pulse = tail.indexOfFirst { it.unit == Unit.BPM }
-            if (pulse >= 0 && tail[pulse].value in 30.0..220.0) {
-                out["hr"] = tail[pulse].value
-                tail.getOrNull(pulse + 1)?.takeIf { it.unit == Unit.NONE && it.value in 0.5..10.0 }?.let { out["cardiac"] = it.value }
-            }
-            val target = tail.indexOfFirst { it.unit == Unit.KG && it.value in 20.0..300.0 }
-            if (target >= 0) {
-                out["targetKg"] = tail[target].value
-                tail.getOrNull(target + 1)?.takeIf {
-                    it.unit == Unit.KG && kotlin.math.abs(weight + it.value - tail[target].value) <= 0.3
-                }?.let { out["weightControl"] = it.value }
-            }
-            return out
+    /** Пары «килограммы — доля от веса»: по ним проверяется, что числа встали на свои места. */
+    private val SHARES = listOf("fatKg" to "fat", "muscleKg" to "muscleRate", "proteinKg" to "protein", "waterKg" to "water")
+
+    private class Match(val values: Map<String, Double>, val last: Int, val checks: Int, val score: Double)
+
+    private fun near(a: Double, b: Double, tolerance: Double) = kotlin.math.abs(a - b) <= tolerance
+
+    /**
+     * Накладывает числа отчёта на порядок строк [order], начиная с веса в позиции [start]: любое число можно
+     * пропустить (мусор от значков), и любую строку тоже (не распозналась). Побеждает вариант, где совпало больше
+     * строк с подходящими единицами и сходится арифметика веса.
+     */
+    private fun align(nums: List<Num>, start: Int, order: List<Slot>): Match {
+        val weight = nums[start].value
+        val rest = nums.subList(start + 1, nums.size)
+        val slots = order.drop(1)
+        fun points(n: Num, s: Slot): Double {
+            if (!fits(n, s)) return -1.0
+            // Доля от веса должна соответствовать какой-то массе в отчёте — отсекает перепутанные строки.
+            return if (n.unit == s.unit) 3.0 else 1.5
         }
-        return null
+        val best = Array(rest.size + 1) { DoubleArray(slots.size + 1) }
+        for (i in rest.indices.reversed()) for (j in slots.indices.reversed()) {
+            var v = maxOf(best[i + 1][j] - 0.01, best[i][j + 1])
+            val p = points(rest[i], slots[j])
+            if (p > 0) v = maxOf(v, p + best[i + 1][j + 1])
+            best[i][j] = v
+        }
+        val out = linkedMapOf("weight" to weight)
+        var i = 0
+        var j = 0
+        var last = start
+        while (i < rest.size && j < slots.size) {
+            val p = points(rest[i], slots[j])
+            when {
+                p > 0 && best[i][j] == p + best[i + 1][j + 1] -> {
+                    out[slots[j].key] = rest[i].value
+                    last = start + 1 + i
+                    i++
+                    j++
+                }
+                best[i][j] == best[i][j + 1] -> j++
+                else -> i++
+            }
+        }
+        var checks = 0
+        var errors = 0
+        SHARES.forEach { (kg, pct) ->
+            val k = out[kg]
+            val s = out[pct]
+            if (k != null && s != null) { if (near(k / weight * 100, s, 0.6)) checks++ else errors++ }
+        }
+        val fatKg = out["fatKg"]
+        val lean = out["lean"]
+        if (fatKg != null && lean != null) { if (near(fatKg + lean, weight, 0.5)) checks++ else errors++ }
+        return Match(out, last, checks, best[0][0] + checks * 4 - errors * 4)
     }
 
     /**
      * Отчёт Fitdays: русские подписи распознаются плохо, зато строки всегда в одном порядке, а числа — с единицами.
-     * Раскладываем числа по строкам по порядку (пропуская лишнее и отсутствующие строки) и выбираем вариант,
-     * где сходится «вес = масса жира + масса без жира» и «жир % = масса жира / вес».
+     * Пробуются оба порядка строк (нынешний и прежний) и все возможные начала; отчётом считается только вариант,
+     * где сходится арифметика («доля жира = масса жира / вес», «жир + без жира = вес» и такие же для мышц, воды, белка).
      */
     fun parseFitdays(lines: List<String>): Map<String, Double> {
         val nums = numbers(lines.filter { !Regex("""\d{1,2}:\d{2}""").containsMatchIn(it) && !Regex("""\d{1,2}[./-]\d{1,2}[./-]\d{2,4}""").containsMatchIn(it) })
-        currentReport(nums)?.let { return it }
-        var best: Map<String, Double> = emptyMap()
-        var bestScore = -1.0
-        var bestConsistent = false
+        var best: Match? = null
+        var bestStart = 0
+        var current = false
         nums.indices.filter { fits(nums[it], FITDAYS[0]) }.forEach { start ->
-            val out = LinkedHashMap<String, Double>()
-            var slot = 0
-            for (i in start until nums.size) {
-                if (slot >= FITDAYS.size) break
-                // Число встаёт в ближайшую подходящую строку (строки «пульс», «сердечный индекс» и др. могут отсутствовать).
-                val j = (slot until minOf(FITDAYS.size, slot + 4)).firstOrNull { fits(nums[i], FITDAYS[it]) } ?: continue
-                out[FITDAYS[j].key] = nums[i].value
-                slot = j + 1
+            listOf(CURRENT, FITDAYS).forEach { order ->
+                val m = align(nums, start, order)
+                if (m.checks >= 1 && m.values.size >= 6 && m.score > (best?.score ?: 0.0)) {
+                    best = m
+                    bestStart = start
+                    current = order === CURRENT
+                }
             }
-            var score = out.size.toDouble()
-            val w = out["weight"]; val fk = out["fatKg"]; val lean = out["lean"]; val fp = out["fat"]
-            val consistent = w != null && fk != null && lean != null && kotlin.math.abs(fk + lean - w) <= 0.4
-            if (consistent) score += 5
-            if (w != null && fk != null && fp != null && kotlin.math.abs(fk / w * 100 - fp) <= 1.0) score += 3
-            if (score > bestScore) { bestScore = score; best = out; bestConsistent = consistent }
         }
-        // Это отчёт Fitdays, только если сошлось «масса жира + масса без жира = вес» — иначе разбираем по подписям.
-        return if (bestConsistent && best.size >= 6) best else emptyMap()
+        val match = best ?: return emptyMap()
+        val out = LinkedHashMap(match.values)
+        val weight = out.getValue("weight")
+        // Не сошедшиеся с весом пары не подставляем: лучше пустое поле, чем чужое число.
+        SHARES.forEach { (kg, pct) ->
+            val k = out[kg]
+            val s = out[pct]
+            if (k != null && s != null && !near(k / weight * 100, s, 1.0)) { out.remove(kg); out.remove(pct) }
+        }
+        balance(nums, weight, out)
+        if (current) target(nums.drop(match.last + 1), weight, out)
+        return out
+    }
+
+    /** «Данные равновесия»: две массы, в сумме дающие вес, и две доли, в сумме 100 %. */
+    private fun balance(nums: List<Num>, weight: Double, out: MutableMap<String, Double>) {
+        fun pair(unit: Unit, total: Double, ok: (Double) -> Boolean): Pair<Double, Double>? =
+            nums.filter { it.unit == unit && ok(it.value) }.zipWithNext()
+                .firstOrNull { (a, b) -> near(a.value + b.value, total, 0.25) }?.let { (a, b) -> a.value to b.value }
+        pair(Unit.KG, weight) { it in weight * 0.3..weight * 0.7 }?.let { (l, r) -> out["leftKg"] = l; out["rightKg"] = r }
+        pair(Unit.PCT, 100.0) { it in 30.0..70.0 }?.let { (l, r) -> out["leftPct"] = l; out["rightPct"] = r }
+    }
+
+    /** «Рекомендуемый целевой вес» и под ним «Контроль веса / жира / мышц» (знак минус может не распознаться). */
+    private fun target(tail: List<Num>, weight: Double, out: MutableMap<String, Double>) {
+        val kg = tail.filter { it.unit == Unit.KG }
+        val i = kg.indexOfFirst { it.value in 20.0..300.0 }
+        if (i < 0) return
+        val goal = kg[i].value
+        out["targetKg"] = goal
+        val controls = kg.drop(i + 1)
+        val first = controls.firstOrNull() ?: return
+        val need = goal - weight
+        if (!near(kotlin.math.abs(first.value), kotlin.math.abs(need), 0.3)) return
+        val sign = if (need < 0) -1 else 1
+        out["weightControl"] = sign * kotlin.math.abs(first.value)
+        controls.getOrNull(1)?.let { out["fatControl"] = sign * kotlin.math.abs(it.value) }
+        controls.getOrNull(2)?.let { out["muscleControl"] = it.value }
     }
 
     /** Время из шапки отчёта: «06:31 08/10/2026» (день/месяц/год). */

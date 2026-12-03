@@ -52,7 +52,6 @@ import com.dasein.poryadok.ui.common.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -72,7 +71,6 @@ import com.dasein.poryadok.Graph
 import com.dasein.poryadok.data.BodyProfile
 import com.dasein.poryadok.data.DayLog
 import com.dasein.poryadok.data.FoodEntry
-import com.dasein.poryadok.data.Measurement
 import com.dasein.poryadok.data.ProgressPhoto
 import com.dasein.poryadok.data.WeightEntry
 import com.dasein.poryadok.data.Workout
@@ -96,15 +94,12 @@ import com.dasein.poryadok.ui.common.Empty
 import com.dasein.poryadok.ui.common.FieldButton
 import com.dasein.poryadok.ui.common.Gap
 import com.dasein.poryadok.ui.common.Images
-import com.dasein.poryadok.ui.common.LineChart
-import com.dasein.poryadok.ui.common.chartNumber
 import com.dasein.poryadok.ui.common.NumberField
 import com.dasein.poryadok.ui.common.Pill
 import com.dasein.poryadok.ui.common.ProgressRing
 import com.dasein.poryadok.ui.common.Screen
 import com.dasein.poryadok.ui.common.SectionTitle
 import com.dasein.poryadok.ui.common.Segments
-import com.dasein.poryadok.ui.common.Series
 import com.dasein.poryadok.ui.common.Stat
 import com.dasein.poryadok.ui.common.TextInput
 import com.dasein.poryadok.ui.common.Tile
@@ -445,97 +440,29 @@ private fun FoodDialog(e0: FoodEntry, history: List<FoodEntry>, onDismiss: () ->
 
 private fun Double.plain1() = ((this * 10).roundToInt() / 10.0).plain()
 
-private val MEASURE_FIELDS = listOf(
-    "head" to "Голова",
-    "neck" to "Шея",
-    "shoulder" to "Плечо",
-    "chest" to "Грудь",
-    "waist" to "Талия",
-    "hips" to "Бёдра",
-    "leftArm" to "Л. рука",
-    "rightArm" to "Пр. рука",
-    "leftThigh" to "Л. бедро",
-    "rightThigh" to "Пр. бедро",
-    "leftCalf" to "Л. голень",
-    "rightCalf" to "Пр. голень",
-    "belly" to "Низ живота",
-    "arm" to "Бицепс",
-)
-
-private fun Measurement.get(k: String): Double? = when (k) {
-    "head" -> head
-    "neck" -> neck
-    "shoulder" -> shoulder
-    "chest" -> chest
-    "waist" -> waist
-    "hips" -> hips
-    "leftArm" -> leftArm
-    "rightArm" -> rightArm
-    "leftThigh" -> leftThigh
-    "rightThigh" -> rightThigh
-    "leftCalf" -> leftCalf
-    "rightCalf" -> rightCalf
-    "belly" -> belly
-    "arm" -> arm
-    else -> null
-}
-
-private fun measurement(day: Long, v: Map<String, Double?>) = Measurement(
-    day = day,
-    head = v["head"],
-    neck = v["neck"],
-    shoulder = v["shoulder"],
-    chest = v["chest"],
-    waist = v["waist"],
-    hips = v["hips"],
-    leftArm = v["leftArm"],
-    rightArm = v["rightArm"],
-    leftThigh = v["leftThigh"],
-    rightThigh = v["rightThigh"],
-    leftCalf = v["leftCalf"],
-    rightCalf = v["rightCalf"],
-    belly = v["belly"],
-    arm = v["arm"],
-)
-
 /**
- * Все физические параметры на одной странице: пол, возраст, рост, активность и обхваты.
- * Сохраняются одной кнопкой — в общий профиль и в замер за сегодня; от них считаются калькулятор калорий, ИМТ и все индексы.
+ * Пол, возраст, рост и активность — одной кнопкой в общий профиль; вместе с обхватами от них считаются
+ * калькулятор калорий, ИМТ и все индексы.
  */
 @Composable
-private fun BodyParamsForm(nav: NavHostController, p: BodyProfile, current: Double, plan: NutritionPlan, latest: Measurement?, todayM: Measurement?) {
+internal fun BodyParamsForm(nav: NavHostController, p: BodyProfile, current: Double, plan: NutritionPlan, waist: Double?, hips: Double?, neck: Double?) {
     val extra = LocalExtra.current
     val ctx = androidx.compose.ui.platform.LocalContext.current
-    fun s(v: Double?) = v?.plain() ?: ""
     var male by remember { mutableStateOf(p.male) }
     var age by remember { mutableStateOf(p.age.toString()) }
     var height by remember { mutableStateOf(p.heightCm.plain()) }
     var activity by remember { mutableStateOf(p.activity) }
     var activityOpen by remember { mutableStateOf(false) }
-    val base = todayM ?: latest
-    val girths = remember { MEASURE_FIELDS.associate { (k, _) -> k to mutableStateOf(s(base?.get(k))) } }
     val ageV = age.toIntOrNull()?.takeIf { it in 10..110 }
     val heightV = height.num()?.takeIf { it in 100.0..250.0 }
-    val changed = male != p.male || ageV != p.age || heightV != p.heightCm || activity != p.activity ||
-        MEASURE_FIELDS.any { (k, _) -> girths.getValue(k).value.num() != base?.get(k) }
+    val changed = male != p.male || ageV != p.age || heightV != p.heightCm || activity != p.activity
 
     fun save() {
         if (ageV == null || heightV == null) {
             android.widget.Toast.makeText(ctx, "Проверьте возраст (10–110) и рост (100–250 см)", android.widget.Toast.LENGTH_SHORT).show()
             return
         }
-        if (girths.values.any { it.value.isNotBlank() && it.value.num()?.let { n -> n in 10.0..300.0 } != true }) {
-            android.widget.Toast.makeText(ctx, "Обхват должен быть от 10 до 300 см", android.widget.Toast.LENGTH_SHORT).show()
-            return
-        }
-        val v = girths.mapValues { it.value.value.num() }
-        io {
-            Graph.dao.upsertProfile(p.copy(male = male, age = ageV, heightCm = heightV, activity = activity))
-            if (v.values.any { it != null }) {
-                val today = Dates.today()
-                Graph.dao.upsertMeasurement(measurement(today, v))
-            }
-        }
+        io { Graph.dao.upsertProfile(p.copy(male = male, age = ageV, heightCm = heightV, activity = activity)) }
         android.widget.Toast.makeText(ctx, "Сохранено — все показатели пересчитаны", android.widget.Toast.LENGTH_SHORT).show()
     }
 
@@ -561,29 +488,6 @@ private fun BodyParamsForm(nav: NavHostController, p: BodyProfile, current: Doub
                 Text(label, fontSize = 14.sp)
             }
         }
-        Text(btnLabel("Обхваты, см") + (base?.let { " · последние от ${Dates.label(it.day)}" } ?: ""), fontSize = 12.sp, color = extra.dim, modifier = Modifier.padding(top = 10.dp, bottom = 4.dp))
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            for (side in 0..1) {
-                if (side == 1) Image(
-                    androidx.compose.ui.res.painterResource(com.dasein.poryadok.R.drawable.measure_body),
-                    "Схема окружностей тела", Modifier.weight(0.8f).aspectRatio(0.29f),
-                )
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    MEASURE_FIELDS.take(12).chunked(2).forEach { pair ->
-                        val (k, label) = pair[side]
-                        NumberField(girths.getValue(k).value, { girths.getValue(k).value = it }, label, suffix = "см")
-                    }
-                }
-            }
-        }
-        val waist = girths.getValue("waist").value.num()
-        val hips = girths.getValue("hips").value.num()
-        Text("Талия / бёдра · " + if (waist != null && waist > 0 && hips != null && hips > 0) "%.2f".format(waist / hips) else "—")
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            MEASURE_FIELDS.drop(12).forEach { (k, label) ->
-                NumberField(girths.getValue(k).value, { girths.getValue(k).value = it }, label, Modifier.weight(1f), "см")
-            }
-        }
         Text("Вес ${"%.1f".format(current).replace('.', ',')} кг — из последнего взвешивания (вкладка «Вес»).", fontSize = 12.sp, color = extra.dim)
         Gap(8.dp)
         Button(onClick = { save() }, enabled = changed, modifier = Modifier.fillMaxWidth()) { Text(if (changed) "Сохранить" else "Сохранено") }
@@ -591,7 +495,7 @@ private fun BodyParamsForm(nav: NavHostController, p: BodyProfile, current: Doub
     Gap(10.dp)
     val facts = com.dasein.poryadok.logic.BodyFacts(
         male = p.male, age = p.age, heightCm = p.heightCm, weightKg = current,
-        waistCm = latest?.waist, hipCm = latest?.hips, neckCm = latest?.neck, activity = p.activity,
+        waistCm = waist, hipCm = hips, neckCm = neck, activity = p.activity,
     )
     val b = com.dasein.poryadok.logic.BodyScience.bmi(current, p.heightCm)
     val (fat, method) = com.dasein.poryadok.logic.BodyScience.bestFat(facts)
@@ -601,7 +505,7 @@ private fun BodyParamsForm(nav: NavHostController, p: BodyProfile, current: Doub
         Gap(8.dp)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Stat("%.1f".format(b).replace('.', ','), "ИМТ · $bmiLabel", Modifier.weight(1f))
-            if (latest?.waist != null) Stat("%.2f".format(latest.waist / p.heightCm).replace('.', ','), "талия / рост", Modifier.weight(1f))
+            if (waist != null) Stat("%.2f".format(waist / p.heightCm).replace('.', ','), "талия / рост", Modifier.weight(1f))
             Stat("%.0f%%".format(fat), "жир · $method", Modifier.weight(1f))
         }
         Gap(8.dp)
@@ -611,90 +515,6 @@ private fun BodyParamsForm(nav: NavHostController, p: BodyProfile, current: Doub
             Stat("${plan.targetKcal}", "норма, ккал", Modifier.weight(1f), MaterialTheme.colorScheme.primary)
         }
         TextButton(onClick = { nav.navigate(com.dasein.poryadok.ui.Routes.BODY_SCIENCE) }) { Text(btnLabel("Все показатели и источники")) }
-    }
-}
-
-@Composable
-private fun MeasureTab(nav: NavHostController, profile: BodyProfile?, current: Double, plan: NutritionPlan) {
-    val extra = LocalExtra.current
-    val msOrNull by observe<List<Measurement>?>(null) { Graph.dao.measurements() }
-    val ms = msOrNull.orEmpty()
-    var edit by remember { mutableStateOf<Measurement?>(null) }
-    Gap(8.dp)
-    if (profile == null || msOrNull == null) {
-        Text(btnLabel("Загрузка…"), color = extra.dim)
-        return
-    }
-    var history by rememberSaveable { mutableStateOf(false) }
-    Segments(listOf(false to "Окружности тела", true to "История"), history, { history = it })
-    Gap(8.dp)
-    val today = Dates.today()
-    // Форма пересоздаётся после сохранения, чтобы показать новые значения.
-    if (!history) key(profile, ms) {
-        BodyParamsForm(nav, profile, current, plan, ms.maxByOrNull { it.day }, ms.firstOrNull { it.day == today })
-    }
-    Gap(10.dp)
-    if (!history) {
-        Hint("measure_how", "Измеряйте окружности сантиметровой лентой в одинаковых условиях. Левую и правую стороны записывайте отдельно.", Modifier.padding(vertical = 8.dp), title = "Как измерять")
-        return
-    }
-    if (ms.size >= 2) {
-        SectionTitle("Талия и бёдра")
-        Tile {
-            LineChart(
-                listOf(
-                    Series(ms.map { it.waist?.toFloat() }, MaterialTheme.colorScheme.primary, name = "талия"),
-                    Series(ms.map { it.hips?.toFloat() }, Palette.item(3), name = "бёдра"),
-                ),
-                pointLabels = ms.map { Dates.short(it.day) }, format = { chartNumber(it) + " см" },
-            )
-            Row(Modifier.padding(top = 6.dp)) {
-                Text(btnLabel("● талия"), fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
-                Text(btnLabel("   ● бёдра"), fontSize = 12.sp, color = Palette.item(3))
-            }
-        }
-    }
-    SectionTitle("Записи")
-    if (ms.isEmpty()) Empty(Ic.stats, "Замеров пока нет", "Сантиметры часто показывают прогресс раньше весов.")
-    ms.reversed().forEach { m ->
-        Tile(Modifier.padding(bottom = 8.dp), onClick = { edit = m }) {
-            Text(Dates.full(m.day), fontWeight = FontWeight.Medium)
-            Text(MEASURE_FIELDS.joinToString(" · ") { (k, l) -> "$l ${m.get(k)?.plain() ?: "—"}" }, fontSize = 12.sp, color = extra.dim)
-        }
-    }
-    edit?.let { m0 ->
-        val values = remember(m0) { MEASURE_FIELDS.associate { (k, _) -> k to mutableStateOf(m0.get(k)?.plain() ?: "") } }
-        var day by remember(m0) { mutableStateOf(m0.day) }
-        var pick by remember { mutableStateOf(false) }
-        AlertDialog(
-            onDismissRequest = { edit = null },
-            title = { Text(btnLabel("Замеры, см")) },
-            text = {
-                Column(Modifier.verticalScroll(rememberScrollState())) {
-                    FieldButton("Дата", Dates.label(day), Modifier.fillMaxWidth()) { pick = true }
-                    MEASURE_FIELDS.forEachIndexed { i, (k, l) ->
-                        Gap(6.dp)
-                        NumberField(values.getValue(k).value, { values.getValue(k).value = it }, "${i + 1}. $l", suffix = "см")
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    // Ноль и отрицательные обхваты не сохраняем: с талией 0 оценка жира (RFM) уходит в бесконечность.
-                    val v = values.mapValues { it.value.value.num()?.takeIf { x -> x in 10.0..300.0 } }
-                    val m = measurement(day, v)
-                    io { if (day != m0.day) Graph.dao.deleteMeasurement(m0); Graph.dao.upsertMeasurement(m) }
-                    edit = null
-                }) { Text(btnLabel("Сохранить")) }
-            },
-            dismissButton = {
-                com.dasein.poryadok.ui.common.ButtonsRow {
-                    TextButton(onClick = { io { Graph.dao.deleteMeasurement(m0) }; edit = null }) { Text(btnLabel("Удалить"), color = extra.danger) }
-                    TextButton(onClick = { edit = null }) { Text(btnLabel("Отмена")) }
-                }
-            },
-        )
-        if (pick) DatePickDialog(day, onDismiss = { pick = false }, onPick = { it?.let { d -> day = d } }, allowClear = false)
     }
 }
 
@@ -806,9 +626,10 @@ private fun ProgressTab(weights: List<WeightEntry>) {
     Tile {
         val rows = buildList {
             add(Triple("Вес, кг", weights.firstOrNull()?.kg, weights.lastOrNull()?.kg))
-            MEASURE_FIELDS.forEach { (k, l) ->
-                val with = ms.filter { it.get(k) != null }.sortedBy { it.day }
-                add(Triple("$l, см", with.firstOrNull()?.get(k), with.lastOrNull()?.get(k)))
+            GIRTHS.forEach { g ->
+                val with = ms.filter { g.get(it) != null }.sortedBy { it.day }
+                // Обхваты без единого замера не показываем: четырнадцать строк с прочерками не читаются.
+                if (with.isNotEmpty()) add(Triple("${g.label}, см", g.get(with.first()), g.get(with.last())))
             }
         }
         Row(Modifier.padding(bottom = 4.dp)) {

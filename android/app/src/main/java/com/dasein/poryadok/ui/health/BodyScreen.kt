@@ -420,6 +420,42 @@ internal fun TrendSection(readings: List<BodyMetric>, profile: BodyProfile) {
     if (pick == 2) DatePickDialog(to, { pick = 0 }, { it?.let { d -> to = d } }, allowClear = false)
 }
 
+/** Всё, что прочитано из отчёта весов сверх общих показателей тела: равновесие, массы, цель и контроль. */
+@Composable
+internal fun ScaleReportTile(m: BodyMetric) {
+    val extra = LocalExtra.current
+    fun kg(v: Double?) = v?.let { "${fmt(it)} кг" }
+    fun change(v: Double?) = v?.let { "${signed(it)} кг" }
+    fun side(kg: Double?, pct: Double?) = listOfNotNull(kg?.let { "${fmt(it)} кг" }, pct?.let { "${fmt(it)} %" }).joinToString(" · ").ifEmpty { null }
+    val rows = listOf(
+        "Слева" to side(m.leftKg, m.leftPct),
+        "Справа" to side(m.rightKg, m.rightPct),
+        "ИМТ по весам" to m.scaleBmi?.let { fmt(it) },
+        "Жировая масса" to kg(m.fatKg),
+        "Доля мышц" to m.muscleRate?.let { "${fmt(it)} %" },
+        "Белковая масса" to kg(m.proteinKg),
+        "Вес воды" to kg(m.waterKg),
+        "Масса без жира" to kg(m.leanKg),
+        "Идеальный вес" to kg(m.idealWeight),
+        "Пульс" to m.heartRate?.let { "${fmt(it, 0)} уд/мин" },
+        "Сердечный индекс" to m.cardiacIndex?.let { "${fmt(it)} л/мин/м²" },
+        "Рекомендуемый вес" to kg(m.targetKg),
+        "Контроль веса" to change(m.weightControl),
+        "Контроль жира" to change(m.fatControl),
+        "Мышечный контроль" to change(m.muscleControl),
+    ).filter { it.second != null }
+    if (m.scaleReport == null || rows.isEmpty()) return
+    SectionTitle("Из отчёта весов")
+    Tile {
+        rows.forEach { (title, value) ->
+            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                Text(title, Modifier.weight(1f), fontSize = 14.sp, color = extra.dim)
+                Text(value.orEmpty(), fontWeight = FontWeight.SemiBold)
+            }
+        }
+    }
+}
+
 /** Ввод всех показателей весов — в том же порядке, что на экране OKOK «Показатели тела». */
 @Composable
 internal fun BodyDialog(m0: BodyMetric, onDismiss: () -> Unit) {
@@ -435,6 +471,8 @@ internal fun BodyDialog(m0: BodyMetric, onDismiss: () -> Unit) {
                 "rightPct" to s(m0.rightPct),
                 "targetKg" to s(m0.targetKg),
                 "weightControl" to s(m0.weightControl),
+                "fatControl" to s(m0.fatControl),
+                "muscleControl" to s(m0.muscleControl),
                 "scaleBmi" to s(m0.scaleBmi),
                 "fatKg" to s(m0.fatKg),
                 "muscleRate" to s(m0.muscleRate),
@@ -485,6 +523,8 @@ internal fun BodyDialog(m0: BodyMetric, onDismiss: () -> Unit) {
                     MetricField(f, "rightPct", "Доля справа", "%")
                     MetricField(f, "targetKg", "Рекомендуемый вес", "кг")
                     MetricField(f, "weightControl", "Контроль веса", "кг")
+                    MetricField(f, "fatControl", "Контроль жира", "кг")
+                    MetricField(f, "muscleControl", "Мышечный контроль", "кг")
                 }
                 MetricField(f, "scaleBmi", "ИМТ", "")
                 MetricField(f, "fatKg", "Жировая масса", "кг")
@@ -511,6 +551,8 @@ internal fun BodyDialog(m0: BodyMetric, onDismiss: () -> Unit) {
                     rightPct = v["rightPct"],
                     targetKg = v["targetKg"],
                     weightControl = v["weightControl"],
+                    fatControl = v["fatControl"],
+                    muscleControl = v["muscleControl"],
                     scaleBmi = v["scaleBmi"],
                     fatKg = v["fatKg"],
                     muscleRate = v["muscleRate"],

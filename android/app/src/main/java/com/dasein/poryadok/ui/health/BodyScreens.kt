@@ -361,6 +361,7 @@ fun BodyDetailScreen(nav: NavHostController, at: Long, initialTab: Int = 0) {
                     TextButton(onClick = { openAll = !openAll }) { Text(if (openAll) "Свернуть все" else "Развернуть все") }
                 }
                 MetricsList(BodyComp.metrics(r, p), openAll, title = null)
+                ScaleReportTile(m)
                 if (r.fatPct == null) {
                     Gap(8.dp)
                     Hint("body_manual", "Весы OKOK показывают все эти показатели в своём приложении, но Google Fit передаёт только вес, жир, кости, безжировую массу, обмен и воду. Остальное можно вписать кнопкой «Изменить» вверху.")

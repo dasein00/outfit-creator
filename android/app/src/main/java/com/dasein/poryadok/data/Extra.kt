@@ -288,6 +288,8 @@ data class BodyMetric(
     val rightPct: Double? = null,
     val targetKg: Double? = null,
     val weightControl: Double? = null,
+    val fatControl: Double? = null,
+    val muscleControl: Double? = null,
     val scaleReport: String? = null,
 )
 
@@ -585,7 +587,7 @@ interface ExtraDao {
         MediaList::class, MediaListItem::class, Page::class, PageBlock::class, Exercise::class, WorkoutPlan::class,
         PlanExercise::class, WorkoutSession::class, SetLog::class, CustomDay::class, HolidayMark::class,
     ],
-    version = 12,
+    version = 13,
     exportSchema = false,
 )
 abstract class ExtraDb : RoomDatabase() {
@@ -751,6 +753,14 @@ abstract class ExtraDb : RoomDatabase() {
             }
         }
 
+        /** v13: «Контроль жира» и «Мышечный контроль» из отчёта весов. */
+        val MIGRATION_12_13 = object : Migration(12, 13) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE body_metrics ADD COLUMN fatControl REAL")
+                db.execSQL("ALTER TABLE body_metrics ADD COLUMN muscleControl REAL")
+            }
+        }
+
         val MIGRATION_10_11 = object : Migration(10, 11) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE `recipes` ADD COLUMN `cover` TEXT NOT NULL DEFAULT ''")
@@ -759,7 +769,7 @@ abstract class ExtraDb : RoomDatabase() {
 
         fun create(context: Context): ExtraDb =
             Room.databaseBuilder(context, ExtraDb::class.java, "dasein_extra.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12).build()
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13).build()
     }
 }
 

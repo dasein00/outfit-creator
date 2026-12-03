@@ -134,8 +134,30 @@ for k in 1 2 3 4 5 6 7 8; do adb shell input swipe 540 1900 540 300 200; sleep 1
 sleep 2
 adb exec-out screencap -p > shots/97_today_facts.png
 
+# Отчёт весов «Поделиться» → DASEIN: настоящее распознавание на устройстве (цифры в картинке вымышленные).
+adb push .github/scripts/fixtures/scale_report.png /sdcard/Pictures/scale_report.png
+adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Pictures/scale_report.png
+sleep 5
+id=$(adb shell content query --uri content://media/external/images/media --projection _id:_display_name | grep scale_report | grep -o '_id=[0-9]*' | head -1 | cut -d= -f2)
+adb shell am force-stop $PKG
+adb shell am start -n $PKG/.MainActivity -a android.intent.action.SEND -t image/png -d content://media/external/images/media/$id --grant-read-uri-permission
+sleep 20
+adb exec-out screencap -p > shots/93_scale_report.png
+for k in 1 2 3 4 5; do adb shell input swipe 540 1600 540 800 600; sleep 2; adb exec-out screencap -p > shots/93_scale_report_$k.png; done
+
+# Замеры: нажатие по карточке «Талия» открывает ввод одного обхвата.
+adb shell am force-stop $PKG
+adb shell am start -n $PKG/.MainActivity --es route "health?tab=2"
+sleep 5
+adb exec-out screencap -p > shots/93_measure.png
+adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+b=$(adb shell cat /sdcard/ui.xml | grep -o 'text="Талия"[^>]*bounds="[^"]*"' | grep -o 'bounds="[^"]*"' | head -1 | grep -o '[0-9]\+' | tr '\n' ' ')
+if [ -n "$b" ]; then set -- $b; adb shell input tap $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 )); sleep 3; fi
+adb exec-out screencap -p > shots/93_measure_one.png
+
 adb logcat -d -b crash > shots/crash.txt || true
 [ -s shots/crash.txt ] || echo "no crashes" > shots/crash.txt
+adb logcat -d | grep "ScaleOcrLines" > shots/ocr.txt || true
 adb logcat -d | grep -E "AndroidRuntime|FATAL|Poryadok|poryadok|System.err" | tail -300 > shots/log.txt || true
 if adb shell pidof $PKG > /dev/null; then echo "APP ALIVE" > shots/status.txt; else echo "APP DEAD" > shots/status.txt; fi
 cat shots/status.txt

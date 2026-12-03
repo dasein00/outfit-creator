@@ -41,6 +41,7 @@ object ScaleOcr {
         busy.value = true
         Graph.scope.launch {
             val report = runCatching { lines(app, uri, scaleReport = true) }.getOrDefault(emptyList())
+            report.forEach { android.util.Log.i("ScaleOcrLines", it) }
             val r = runCatching { ScaleScreenParse.parse(report) }.getOrNull()
             val m = r?.takeIf { it.weight != null || it.found > 0 }?.let { runCatching { toMetric(it, report) }.getOrNull() }
             withContext(Dispatchers.Main) {
@@ -77,6 +78,8 @@ object ScaleOcr {
             rightPct = r.details["rightPct"] ?: base.rightPct,
             targetKg = r.details["targetKg"] ?: base.targetKg,
             weightControl = r.details["weightControl"] ?: base.weightControl,
+            fatControl = r.details["fatControl"] ?: base.fatControl,
+            muscleControl = r.details["muscleControl"] ?: base.muscleControl,
             scaleReport = report.joinToString("\n"),
             scaleBmi = r.bmi ?: base.scaleBmi,
             fatKg = r.details["fatKg"] ?: base.fatKg,
@@ -92,36 +95,68 @@ object ScaleOcr {
         )
     }
 
-    /** Строки текста сверху вниз, слева направо. */
-    suspend fun lines(ctx: Context, uri: Uri, scaleReport: Boolean = false): List<String> = suspendCancellableCoroutine { c ->
-        val image = runCatching {
-            if (scaleReport && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                val bitmap = ImageDecoder.decodeBitmap(ImageDecoder.createSource(ctx.contentResolver, uri)) { decoder, info, _ ->
+    /** Найденная строка текста с местом на картинке (в точках исходного изображения). */
+    private class Found(val text: String, val left: Int, val centerY: Int, val height: Int)
+
+    /** Высота куска длинной картинки и перекрытие соседних кусков. */
+    private const val TILE = 1800
+    private const val OVERLAP = 240
+
+    /**
+     * Строки текста сверху вниз, слева направо. Отчёт весов — очень длинная картинка (в 5–7 раз выше ширины):
+     * целиком мелкие цифры теряются, поэтому он читается кусками с перекрытием.
+     */
+    suspend fun lines(ctx: Context, uri: Uri, scaleReport: Boolean = false): List<String> {
+        val rec = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+        try {
+            val bitmap = if (scaleReport && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) runCatching {
+                ImageDecoder.decodeBitmap(ImageDecoder.createSource(ctx.contentResolver, uri)) { decoder, info, _ ->
                     decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
                     val (w, h) = info.size.width to info.size.height
-                    val scale = minOf(3.0, 1080.0 / w, 6000.0 / h)
+                    val scale = minOf(3.0, 1200.0 / w, 9000.0 / h)
                     decoder.setTargetSize((w * scale).toInt().coerceAtLeast(1), (h * scale).toInt().coerceAtLeast(1))
                 }
-                InputImage.fromBitmap(bitmap, 0)
-            } else InputImage.fromFilePath(ctx, uri)
-        }.getOrElse { if (c.isActive) c.resume(emptyList()); return@suspendCancellableCoroutine }
-        val rec = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
-        rec.process(image)
-            .addOnSuccessListener { t ->
-                val lines = t.textBlocks.flatMap { it.lines }.filter { it.boundingBox != null }
-                    .sortedBy { it.boundingBox!!.centerY() }
-                val rows = mutableListOf<MutableList<com.google.mlkit.vision.text.Text.Line>>()
-                for (line in lines) {
-                    val row = rows.lastOrNull()
-                    val first = row?.first()?.boundingBox
-                    val box = line.boundingBox!!
-                    if (row != null && first != null && box.centerY() - first.centerY() <= minOf(box.height(), first.height()) * 0.55) {
-                        row.add(line)
-                    } else rows.add(mutableListOf(line))
+            }.getOrNull() else null
+            val found = mutableListOf<Found>()
+            if (bitmap == null) {
+                val image = runCatching { InputImage.fromFilePath(ctx, uri) }.getOrNull() ?: return emptyList()
+                found += recognize(rec, image, 0)
+            } else {
+                var top = 0
+                while (true) {
+                    val height = minOf(TILE, bitmap.height - top)
+                    val end = top + height >= bitmap.height
+                    val tile = android.graphics.Bitmap.createBitmap(bitmap, 0, top, bitmap.width, height)
+                    // Строку из зоны перекрытия берём только из того куска, где она дальше от края и цела.
+                    val from = if (top == 0) 0 else top + OVERLAP / 2
+                    val to = if (end) bitmap.height else top + height - OVERLAP / 2
+                    found += recognize(rec, InputImage.fromBitmap(tile, 0), top).filter { it.centerY >= from && it.centerY < to }
+                    if (end) break
+                    top += TILE - OVERLAP
                 }
-                if (c.isActive) c.resume(rows.map { row -> row.sortedBy { it.boundingBox!!.left }.joinToString(" ") { it.text } })
-                rec.close()
             }
-            .addOnFailureListener { if (c.isActive) c.resume(emptyList()); rec.close() }
+            val rows = mutableListOf<MutableList<Found>>()
+            for (line in found.sortedBy { it.centerY }) {
+                val row = rows.lastOrNull()
+                val first = row?.first()
+                if (first != null && line.centerY - first.centerY <= minOf(line.height, first.height) * 0.55) row.add(line)
+                else rows.add(mutableListOf(line))
+            }
+            return rows.map { row -> row.sortedBy { it.left }.joinToString(" ") { it.text } }
+        } finally {
+            rec.close()
+        }
     }
+
+    private suspend fun recognize(rec: com.google.mlkit.vision.text.TextRecognizer, image: InputImage, dy: Int): List<Found> =
+        suspendCancellableCoroutine { c ->
+            rec.process(image)
+                .addOnSuccessListener { t ->
+                    val out = t.textBlocks.flatMap { it.lines }.mapNotNull { line ->
+                        line.boundingBox?.let { Found(line.text, it.left, it.centerY() + dy, it.height()) }
+                    }
+                    if (c.isActive) c.resume(out)
+                }
+                .addOnFailureListener { if (c.isActive) c.resume(emptyList()) }
+        }
 }
