@@ -118,6 +118,8 @@ object RecipeRepo {
                 x.upsertPlan(p.copy(title = r.name, kcal = m.kcal, protein = m.protein, fat = m.fat, carbs = m.carbs))
             }
         }
+        // Иностранный рецепт (новый или изменённый) переводится на русский в фоне.
+        com.dasein.poryadok.system.RecipeTranslator.enqueue(id)
         return id
     }
 

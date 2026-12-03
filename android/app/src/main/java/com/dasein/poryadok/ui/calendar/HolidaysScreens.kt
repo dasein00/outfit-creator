@@ -352,6 +352,8 @@ fun HolidaysTab(nav: NavHostController, selected: Long, onSelect: (Long) -> Unit
     val extra = LocalExtra.current
     var hidden by remember { mutableStateOf(hiddenCats(ctx)) }
     var editing by remember { mutableStateOf<CustomDay?>(null) }
+    var jump by remember { mutableStateOf(false) }
+    if (jump) DatePickDialog(selected, onDismiss = { jump = false }, onPick = { it?.let(onSelect) }, allowClear = false)
     val custom by observe(emptyList()) { Graph.days.customDays() }
     val marks by observe(emptyList()) { Graph.days.marks() }
     val entries = remember(selected, custom, marks, hidden) { HolidayRepo.entries(ctx, Dates.day(selected), custom, marks, hidden) }
@@ -362,7 +364,7 @@ fun HolidaysTab(nav: NavHostController, selected: Long, onSelect: (Long) -> Unit
             Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = { onSelect(selected - 1) }) { Icon(Icons.Default.ChevronLeft, "Раньше") }
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("${Dates.weekdayFull(selected)}, ${Dates.full(selected)}", style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+                    Text("${Dates.weekdayFull(selected)}, ${Dates.full(selected)}", Modifier.clickable { jump = true }, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
                     if (selected != Dates.today()) Text(
                         "к сегодняшнему дню", fontSize = 12.sp, color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.clickable { onSelect(Dates.today()) },
@@ -511,6 +513,6 @@ fun CustomDayDialog(initial: CustomDay, onDismiss: () -> Unit) {
     if (pick) {
         val y = year.toIntOrNull()?.takeIf { it in 1800..2200 } ?: LocalDate.now().year
         val init = runCatching { LocalDate.of(y, month, day).toEpochDay() }.getOrDefault(Dates.today())
-        DatePickDialog(init, { pick = false }, { it?.let { d -> Dates.day(d).let { ld -> month = ld.monthValue; day = ld.dayOfMonth; if (year.isNotBlank() || !yearly) year = ld.year.toString() } } }, allowClear = false)
+        DatePickDialog(init, { pick = false }, { it?.let { d -> Dates.day(d).let { ld -> month = ld.monthValue; day = ld.dayOfMonth; if (year.isNotBlank() || !yearly || ld.year < LocalDate.now().year) year = ld.year.toString() } } }, allowClear = false)
     }
 }

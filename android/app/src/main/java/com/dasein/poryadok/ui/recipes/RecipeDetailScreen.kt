@@ -2,6 +2,7 @@
 
 package com.dasein.poryadok.ui.recipes
 
+import androidx.compose.runtime.collectAsState
 import com.dasein.poryadok.ui.common.Hint
 import com.dasein.poryadok.ui.common.btnLabel
 import com.dasein.poryadok.ui.common.HowTo
@@ -184,6 +185,7 @@ fun RecipeDetailScreen(nav: NavHostController, id: Long) {
                 }
                 Gap(10.dp)
             }
+            TranslationBanner(nav, r, baseIngr.map { it.name }, steps.map { it.text })
             // Нажатие на фото или иконку — сменить иконку только этого рецепта.
             var changeIcon by remember { mutableStateOf(false) }
             if (changeIcon) RecipeIconDialog(r) { changeIcon = false }
@@ -537,6 +539,44 @@ fun RecipeDetailScreen(nav: NavHostController, id: Long) {
 }
 
 /** Чип с временем или сложностью в шапке карточки блюда. */
+/** Иностранный рецепт переводится сам; здесь — ход перевода, повтор и возврат оригинала. */
+@Composable
+private fun TranslationBanner(nav: NavHostController, r: Recipe, ingredients: List<String>, steps: List<String>) {
+    val ctx = LocalContext.current
+    val extra = LocalExtra.current
+    val scope = rememberCoroutineScope()
+    val running by com.dasein.poryadok.system.RecipeTranslator.running.collectAsState()
+    var error by remember(r.id) { mutableStateOf<String?>(null) }
+    val foreign = (ingredients.isNotEmpty() || steps.isNotEmpty()) && com.dasein.poryadok.logic.RecipeLanguage.needsTranslation(r.name, ingredients, steps)
+    val enabled = com.dasein.poryadok.system.Ai.enabled(ctx)
+    LaunchedEffect(r.id, foreign) { if (foreign) com.dasein.poryadok.system.RecipeTranslator.enqueue(r.id) }
+    if (foreign) {
+        Tile(padding = 12.dp) {
+            when {
+                r.id in running -> Text(btnLabel("Переводим на русский…"), fontWeight = FontWeight.SemiBold)
+                !enabled -> {
+                    Text(btnLabel("Рецепт на иностранном языке"), fontWeight = FontWeight.SemiBold)
+                    Text("Чтобы он переводился сам, добавьте бесплатный ключ в «Настройки» → «ИИ-помощник».", fontSize = 13.sp, color = extra.dim)
+                    TextButton(onClick = { nav.navigate(Routes.SETTINGS) }) { Text(btnLabel("Открыть настройки")) }
+                }
+                else -> {
+                    Text(btnLabel("Рецепт на иностранном языке"), fontWeight = FontWeight.SemiBold)
+                    error?.let { Text(it, fontSize = 13.sp, color = extra.danger) }
+                    TextButton(onClick = {
+                        error = null
+                        scope.launch { com.dasein.poryadok.system.RecipeTranslator.translate(r.id, manual = true).onFailure { error = it.message } }
+                    }) { Text(btnLabel("Перевести на русский")) }
+                }
+            }
+        }
+        Gap(10.dp)
+    } else if (com.dasein.poryadok.system.RecipeTranslator.hasOriginal(ctx, r.id)) {
+        TextButton(onClick = { Graph.scope.launch { com.dasein.poryadok.system.RecipeTranslator.restore(r.id) } }) {
+            Text(btnLabel("Переведено ИИ · вернуть оригинал"))
+        }
+    }
+}
+
 @Composable
 private fun MetaChip(text: String) {
     Text(

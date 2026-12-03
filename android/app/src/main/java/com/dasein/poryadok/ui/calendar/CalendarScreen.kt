@@ -106,6 +106,7 @@ fun CalendarScreen(nav: NavHostController, initialTab: Int, onBack: (() -> Unit)
     var newVacation by remember { mutableStateOf(false) }
     var editReminder by remember { mutableStateOf<Reminder?>(null) }
     var quickTask by remember { mutableStateOf(false) }
+    var newDay by remember { mutableStateOf<String?>(null) }
     var selected by rememberSaveable { mutableStateOf(Dates.today()) }
     Screen(
         title = "Календарь",
@@ -122,6 +123,8 @@ fun CalendarScreen(nav: NavHostController, initialTab: Int, onBack: (() -> Unit)
                 DropdownMenu(expanded = addMenu, onDismissRequest = { addMenu = false }) {
                     DropdownMenuItem(text = { Text(btnLabel("Событие")) }, leadingIcon = { Glyph(Glyphs.EVENT, 20.dp) }, onClick = { addMenu = false; nav.navigate(Routes.event(0, selected)) })
                     DropdownMenuItem(text = { Text(btnLabel("Задача")) }, leadingIcon = { Glyph(Glyphs.CHECK, 20.dp) }, onClick = { addMenu = false; quickTask = true })
+                    DropdownMenuItem(text = { Text(btnLabel("День рождения")) }, leadingIcon = { Glyph("fest/01", 20.dp) }, onClick = { addMenu = false; newDay = com.dasein.poryadok.data.DayKindTag.BIRTHDAY })
+                    DropdownMenuItem(text = { Text(btnLabel("Свой праздник")) }, leadingIcon = { Glyph("fest/03", 20.dp) }, onClick = { addMenu = false; newDay = com.dasein.poryadok.data.DayKindTag.HOLIDAY })
                     DropdownMenuItem(text = { Text(btnLabel("Отпуск")) }, leadingIcon = { Glyph("ui:sun", 20.dp) }, onClick = { addMenu = false; newVacation = true })
                     DropdownMenuItem(text = { Text(btnLabel("Напоминалка")) }, leadingIcon = { Glyph(Glyphs.REMINDER, 20.dp) }, onClick = {
                         addMenu = false
@@ -143,7 +146,7 @@ fun CalendarScreen(nav: NavHostController, initialTab: Int, onBack: (() -> Unit)
             }
             Column(Modifier.tabSlide(listOf(0, 2, 3, 4, 1).indexOf(tab))) {
                 when (tab) {
-                    0 -> MonthView(nav, selected, onSelect = { selected = it }, onReminder = { editReminder = it })
+                    0 -> MonthView(nav, selected, onSelect = { selected = it }, onReminder = { editReminder = it }, onNewDay = { newDay = it })
                     2 -> HolidaysTab(nav, selected, onSelect = { selected = it })
                     3 -> HistoryTab(selected)
                     4 -> CultureTab(selected)
@@ -155,10 +158,14 @@ fun CalendarScreen(nav: NavHostController, initialTab: Int, onBack: (() -> Unit)
     editReminder?.let { r -> ReminderDialog(r) { editReminder = null } }
     if (quickTask) QuickAddSheet(onDismiss = { quickTask = false }, defaultDay = selected)
     if (newVacation) VacationDialog(null, selected) { newVacation = false }
+    newDay?.let { kind ->
+        val d = Dates.day(selected)
+        CustomDayDialog(com.dasein.poryadok.data.CustomDay(name = "", month = d.monthValue, day = d.dayOfMonth, kind = kind)) { newDay = null }
+    }
 }
 
 @Composable
-private fun MonthView(nav: NavHostController, selected: Long, onSelect: (Long) -> Unit, onReminder: (Reminder) -> Unit) {
+private fun MonthView(nav: NavHostController, selected: Long, onSelect: (Long) -> Unit, onReminder: (Reminder) -> Unit, onNewDay: (String) -> Unit) {
     val dao = Graph.dao
     val extra = LocalExtra.current
     val events by observe(emptyList()) { dao.events() }
@@ -191,12 +198,14 @@ private fun MonthView(nav: NavHostController, selected: Long, onSelect: (Long) -
     val vacationColor = Palette.item(6)
     var vacationEdit by remember { mutableStateOf<Pair<com.dasein.poryadok.logic.Vacation?, Long>?>(null) }
     vacationEdit?.let { (v, day) -> VacationDialog(v, day) { vacationEdit = null } }
+    var jump by remember { mutableStateOf(false) }
+    if (jump) com.dasein.poryadok.ui.common.DatePickDialog(selected, onDismiss = { jump = false }, onPick = { it?.let { d -> ym = YearMonth.from(Dates.day(d)); onSelect(d) } }, allowClear = false)
 
     LazyColumn(modifier = Modifier.cardViewport(), contentPadding = PaddingValues(bottom = 96.dp)) {
         item {
             Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = { ym = ym.minusMonths(1) }) { Icon(Icons.Default.ChevronLeft, "Назад") }
-                Text(Dates.monthTitle(ym), Modifier.weight(1f), textAlign = TextAlign.Center, style = MaterialTheme.typography.titleLarge)
+                Text(Dates.monthTitle(ym), Modifier.weight(1f).clickable { jump = true }, textAlign = TextAlign.Center, style = MaterialTheme.typography.titleLarge)
                 IconButton(onClick = { ym = ym.plusMonths(1) }) { Icon(Icons.Default.ChevronRight, "Вперёд") }
             }
             Row(Modifier.fillMaxWidth()) {
@@ -284,6 +293,12 @@ private fun MonthView(nav: NavHostController, selected: Long, onSelect: (Long) -
         }
         val dayHolidays = com.dasein.poryadok.data.HolidayRepo.entries(ctx, Dates.day(selected), custom, marks, hiddenCats(ctx))
         items(dayHolidays, key = { "h" + it.key }) { e -> ExpandableEntry(e, selected) }
+        item {
+            Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                com.dasein.poryadok.ui.common.OutlinedButton(onClick = { onNewDay(com.dasein.poryadok.data.DayKindTag.BIRTHDAY) }, Modifier.weight(1f)) { Text(btnLabel("+ День рождения")) }
+                com.dasein.poryadok.ui.common.OutlinedButton(onClick = { onNewDay(com.dasein.poryadok.data.DayKindTag.HOLIDAY) }, Modifier.weight(1f)) { Text(btnLabel("+ Свой праздник")) }
+            }
+        }
         val dayGoals = goals.filter { !it.done && it.deadline == selected }
         items(dayGoals, key = { "g" + it.id }) { g ->
             Tile(Modifier.padding(bottom = 8.dp), onClick = { nav.navigate(Routes.goal(g.id)) }) {

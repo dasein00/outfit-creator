@@ -2,6 +2,8 @@
 
 package com.dasein.poryadok.ui.common
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -375,13 +377,18 @@ fun TextInput(
 fun String.num(): Double? = replace(" ", "").replace(',', '.').toDoubleOrNull()
 fun Double.plain(): String = if (this == Math.floor(this) && kotlin.math.abs(this) < 1e12) toLong().toString() else "%.2f".format(this).trimEnd('0').trimEnd(',', '.')
 
+/** Выбор даты: в календаре или набором вручную (дд.мм.гггг). */
 @Composable
 fun DatePickDialog(initial: Long?, onDismiss: () -> Unit, onPick: (Long?) -> Unit, allowClear: Boolean = true) {
-    val state = rememberDatePickerState(initialSelectedDateMillis = (initial ?: Dates.today()) * 86_400_000L)
+    val start = initial ?: Dates.today()
+    val state = rememberDatePickerState(initialSelectedDateMillis = start * 86_400_000L)
+    var manual by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    var typed by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
+    val chosen = if (manual) com.dasein.poryadok.logic.ManualDate.parse(typed) else state.selectedDateMillis?.let { it / 86_400_000L }
     DatePickerDialog(
         onDismissRequest = onDismiss,
         confirmButton = {
-            TextButton(onClick = { onPick(state.selectedDateMillis?.let { it / 86_400_000L }); onDismiss() }) { Text(btnLabel("Готово")) }
+            TextButton(enabled = chosen != null, onClick = { onPick(chosen); onDismiss() }) { Text(btnLabel("Готово")) }
         },
         dismissButton = {
             com.dasein.poryadok.ui.common.ButtonsRow {
@@ -389,7 +396,41 @@ fun DatePickDialog(initial: Long?, onDismiss: () -> Unit, onPick: (Long?) -> Uni
                 TextButton(onClick = onDismiss) { Text(btnLabel("Отмена")) }
             }
         },
-    ) { DatePicker(state = state, showModeToggle = false) }
+    ) {
+        Column(Modifier.verticalScroll(rememberScrollState())) {
+            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Pill("В календаре", !manual) {
+                    // Набранная дата сразу показывается в календаре.
+                    com.dasein.poryadok.logic.ManualDate.parse(typed)?.let {
+                        state.selectedDateMillis = it * 86_400_000L
+                        state.displayedMonthMillis = it * 86_400_000L
+                    }
+                    manual = false
+                }
+                Pill("Ввести вручную", manual) {
+                    typed = com.dasein.poryadok.logic.ManualDate.format(state.selectedDateMillis?.let { it / 86_400_000L } ?: start)
+                    manual = true
+                }
+            }
+            if (manual) {
+                Column(Modifier.padding(16.dp)) {
+                    androidx.compose.material3.OutlinedTextField(
+                        value = typed,
+                        onValueChange = { v -> typed = v.filter { it.isDigit() || it in ".,/- " }.take(10) },
+                        label = { Text(btnLabel("Дата: дд.мм.гггг")) },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(Space.fieldRound),
+                    )
+                    Text(
+                        chosen?.let { "${Dates.weekdayFull(it)}, ${Dates.full(it)}" } ?: "Например, 05.11.1990 или 05111990",
+                        fontSize = 13.sp, color = LocalExtra.current.dim, modifier = Modifier.padding(top = 6.dp),
+                    )
+                }
+            } else DatePicker(state = state, showModeToggle = false)
+        }
+    }
 }
 
 @Composable
