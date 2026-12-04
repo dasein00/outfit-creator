@@ -453,6 +453,50 @@ private fun localDuplicates(txns: List<Txn>): List<Pair<Txn, Txn>> {
     return out
 }
 
+fun checkSummary(r: com.dasein.poryadok.system.FinanceCheck.Report): String =
+    if (r.checked == 0) "Проверять нечего: новых операций из SMS и пушей нет"
+    else "Проверено: ${r.checked}. Убрано лишних: ${r.removed}, исправлено категорий: ${r.recategorized}"
+
+/** Автопроверка дублей и категорий: переключатель, запуск вручную и список изменений с возвратом. */
+@Composable
+private fun AutoCheckTile() {
+    val ctx = LocalContext.current
+    val extra = LocalExtra.current
+    val scope = rememberCoroutineScope()
+    val check = com.dasein.poryadok.system.FinanceCheck
+    var auto by remember { mutableStateOf(check.autoOn(ctx)) }
+    var busy by remember { mutableStateOf(false) }
+    var info by remember { mutableStateOf<String?>(null) }
+    val ver = check.version.intValue
+    val changes = remember(ver) { check.log(ctx).asReversed().take(20) }
+    Tile(Modifier.padding(top = 10.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(btnLabel("Проверять дубли и категории самой"), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                Text("Когда есть интернет, новые операции из SMS и пушей (с текстом сообщения) отправляются бесплатной модели ИИ.", fontSize = 12.sp, color = extra.dim)
+            }
+            androidx.compose.material3.Switch(auto, { auto = it; check.setAuto(ctx, it) })
+        }
+        OutlinedButton(
+            enabled = !busy, modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+            onClick = {
+                busy = true
+                scope.launch {
+                    info = runCatching { check.run(ctx, all = true) }.fold({ checkSummary(it) }, { it.message })
+                    busy = false
+                }
+            },
+        ) { Text(btnLabel(if (busy) "Проверяю…" else "Проверить сейчас")) }
+        info?.let { Text(it, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp)) }
+        changes.forEach { c ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("${c.title}: ${c.txn.amount.plain()} · ${Dates.label(c.txn.day)} · ${c.txn.note}", Modifier.weight(1f), fontSize = 12.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                TextButton(onClick = { scope.launch { check.restore(ctx, c) } }) { Text(btnLabel("Вернуть")) }
+            }
+        }
+    }
+}
+
 /** ИИ-анализ: дубли, неверные категории, доходы под видом расходов, итоги и советы. */
 @Composable
 fun FinanceAiScreen(nav: NavHostController, settings: Settings) {
@@ -527,9 +571,10 @@ fun FinanceAiScreen(nav: NavHostController, settings: Settings) {
         Column(Modifier.padding(pad).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
             Text(
                 "Проверка записей: дубли, неверные категории и доходы, записанные расходами, плюс итог и советы. " +
-                    "Дубли по сумме и дате ищутся на телефоне сразу; ИИ-анализ отправляет операции за выбранный период бесплатной модели (OpenRouter) только по кнопке.",
+                    "Дубли по сумме и дате ищутся на телефоне сразу; ИИ-анализ ниже отправляет операции за выбранный период бесплатной модели по кнопке.",
                 fontSize = 13.sp, color = extra.dim, lineHeight = 18.sp,
             )
+            AutoCheckTile()
             Segments(listOf(1 to "Месяц", 3 to "3 месяца", 6 to "Полгода", 12 to "Год"), months, { months = it }, Modifier.padding(top = 10.dp))
             Text("Операций за период: ${period.size}", fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
 

@@ -80,12 +80,46 @@ object BankSms {
 
     private val SALARY = listOf("зарплат", "заработн", "аванс", "оплата труда", "отпускн", "оклад", "преми")
 
+    /** Приметы рекламы и предложений банка. */
+    private val AD = listOf(
+        "а ещё", "а еще", "подключите", "оформите", "оформить", "получите", "получайте", "возможност", "предодобр", "вам доступ",
+        "вам одобр", "ставка от", "узнайте", "по ссылке", "http://", "https://", "sberbank.ru/", "выгодн",
+        "розыгрыш", "выиграйте", "участвуйте", "реклама", "кредит наличными", "кредитную карту",
+    )
+    private val UP_TO = Regex("""(?<![\p{L}])до\s*$""", RegexOption.IGNORE_CASE)
+    private val TRANSFER = Regex("""(?<![\p{L}])(?:перевод|перев[её]л)""")
+
+    /**
+     * Реклама, а не операция: есть рекламные слова и нет ничего от настоящей операции — ни остатка на счёте,
+     * ни номера карты, ни суммы со знаком. «Получайте до 500 000 ₽» — как раз такой случай.
+     */
+    fun isAd(text: String): Boolean {
+        val t = normalize(text)
+        val low = t.lowercase()
+        if (BALANCE.containsMatchIn(t) || CARD.containsMatchIn(t)) return false
+        val amounts = AMOUNT.findAll(t).toList()
+        if (amounts.any { m -> SIGNED.findAll(t).any { it.range.last == m.range.first } }) return false
+        return AD.any { it in low } || (amounts.isNotEmpty() && amounts.all { UP_TO.containsMatchIn(t.substring(0, it.range.first)) })
+    }
+
+    /** Остаток на счёте из сообщения: у двух разных операций он разный. */
+    fun balanceOf(text: String): Double? {
+        val t = normalize(text)
+        val at = BALANCE.find(t)?.range?.first ?: return null
+        return AMOUNT.findAll(t).firstOrNull { it.range.first >= at }?.groupValues?.get(1)?.replace(" ", "")?.replace(',', '.')?.toDoubleOrNull()
+    }
+
+    /** Перевод между людьми (в том числе по СБП); оплата в магазине через СБП — не перевод. */
+    private fun isTransfer(low: String): Boolean = "комиссия за" !in low &&
+        (TRANSFER.containsMatchIn(low) || ("отправил" in low && "вам" in low) || ("сбп" in low && "покупка" !in low && "оплата" !in low))
+
     fun parse(text: String): Op? {
         val t = normalize(text)
         val low = t.lowercase()
-        if (t.isEmpty() || SKIP.any { it in low } || SKIP_WORD.containsMatchIn(low)) return null
+        if (t.isEmpty() || SKIP.any { it in low } || SKIP_WORD.containsMatchIn(low) || isAd(t)) return null
         val balanceAt = BALANCE.find(t)?.range?.first ?: Int.MAX_VALUE
-        val match = AMOUNT.findAll(t).firstOrNull { it.range.first < balanceAt } ?: return null
+        // «до 100 000 ₽» — это лимит или обещание, а не сумма операции.
+        val match = AMOUNT.findAll(t).firstOrNull { it.range.first < balanceAt && !UP_TO.containsMatchIn(t.substring(0, it.range.first)) } ?: return null
         val sign = SIGNED.findAll(t).firstOrNull { it.range.last == match.range.first }?.groupValues?.get(1)
         val request = "запрос" in low
         val kind = when {
@@ -104,9 +138,11 @@ object BankSms {
         // Пуш СберБанк Онлайн: «ФИЛИАЛ ФБУЗ … Зарплата +4 784 ₽» — плательщик стоит перед суммой.
         val merchant = after.ifEmpty { clean(LABELS.replace(CARD.replace(t.substring(0, match.range.first), ""), " ")) }
             .let { if (it.length > 60) it.take(60) else it }
+        // Переводы проверяются раньше магазинов: «Игорь» не должен стать «Развлечениями».
         val category = if (kind == Kind.INCOME) {
-            if (SALARY.any { it in low }) "Зарплата" else if ("кэшбэк" in low || "кешбэк" in low || "cashback" in low) "Кэшбэк" else null
-        } else {
+            if (SALARY.any { it in low }) "Зарплата" else if ("кэшбэк" in low || "кешбэк" in low || "cashback" in low) "Кэшбэк"
+            else if (isTransfer(low)) TRANSFERS else null
+        } else if (isTransfer(low)) TRANSFERS else {
             val m = (merchant + " " + low).lowercase()
             MERCHANT_CATEGORIES.firstOrNull { (_, words) -> words.any { it in m } }?.first
         }
@@ -120,6 +156,20 @@ object BankSms {
     )
 
     private fun clean(s: String) = s.replace(TIME, "").replace(SPACES, " ").trim { it.isWhitespace() || it in ".,;:-—–•+−" }
+
+    const val TRANSFERS = "Переводы"
+
+    /** По подписи уже записанной операции видно, что это перевод. */
+    fun noteLooksTransfer(note: String): Boolean {
+        val low = note.lowercase().removePrefix("сбер:").trim()
+        return low.startsWith("от ") || "сбп" in low || TRANSFER.containsMatchIn(low)
+    }
+
+    /** Подпись, оставшаяся от рекламы, которую старая версия записала доходом. */
+    fun noteLooksAd(note: String): Boolean {
+        val low = note.lowercase().removePrefix("сбер:").trim()
+        return listOf("а ещё", "а еще", "возможност", "подключите", "оформите", "получите", "предодобр").any { it in low }
+    }
 
     /**
      * Исправляет тип уже записанной операции по её подписи: раньше «Перевод 1 000р от Екатерина Щ.» считался расходом.

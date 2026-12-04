@@ -32,6 +32,13 @@ tap_text() {
   if [ -n "$xy" ]; then adb shell input tap $xy; else echo "не найдено: $1"; fi
   sleep 3
 }
+adb shell am start -n $PKG/.MainActivity --es route "finAi"
+sleep 5
+adb exec-out screencap -p > shots/00_fin_check.png
+adb shell am start -n $PKG/.MainActivity --es route "finance"
+sleep 5
+tap_text "Проверить"
+adb exec-out screencap -p > shots/00_fin_check_button.png
 adb shell am start -n $PKG/.MainActivity --es route "calendar"
 sleep 6
 tap_text "Декабрь 2026"

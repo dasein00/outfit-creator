@@ -2,6 +2,8 @@
 
 package com.dasein.poryadok.ui.finance
 
+import kotlinx.coroutines.launch
+import android.widget.Toast
 import com.dasein.poryadok.ui.common.cardViewport
 import com.dasein.poryadok.ui.common.swipeTabs
 import com.dasein.poryadok.ui.common.tabSlide
@@ -212,6 +214,9 @@ fun FinanceScreen(nav: NavHostController, settings: Settings, initialTab: Int, o
 @Composable
 private fun Operations(nav: NavHostController, monthAll: List<Txn>, cats: List<Category>, accounts: List<Account>, cur: String) {
     val extra = LocalExtra.current
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var checking by remember { mutableStateOf(false) }
     // Фильтр по категории (всплывающий список) и поиск по заметке.
     var catFilter by rememberSaveable { mutableStateOf<Long?>(null) }
     var query by rememberSaveable { mutableStateOf("") }
@@ -239,6 +244,17 @@ private fun Operations(nav: NavHostController, monthAll: List<Txn>, cats: List<C
             Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Pill("Выписка", false, glyph = "ui:document") { nav.navigate(STATEMENT_ROUTE) }
                 Pill("ИИ", false, glyph = "ui:stats") { nav.navigate(FIN_AI_ROUTE) }
+                Pill(if (checking) "Проверяю…" else "Проверить", checking) {
+                    if (!checking) {
+                        checking = true
+                        scope.launch {
+                            val message = runCatching { com.dasein.poryadok.system.FinanceCheck.run(ctx, all = true) }
+                                .fold({ checkSummary(it) }, { it.message ?: "Не получилось проверить" })
+                            checking = false
+                            Toast.makeText(ctx, message, Toast.LENGTH_LONG).show()
+                        }
+                    }
+                }
             }
         }
         if (month.isEmpty()) item { Empty(Ic.wallet, "Операций нет", "Записывайте расходы сразу — это занимает пять секунд.") }

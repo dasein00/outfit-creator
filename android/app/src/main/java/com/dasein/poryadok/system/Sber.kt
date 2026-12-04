@@ -13,6 +13,7 @@ import android.util.Log
 import androidx.core.content.ContextCompat
 import com.dasein.poryadok.Graph
 import com.dasein.poryadok.data.Account
+import com.dasein.poryadok.data.Category
 import com.dasein.poryadok.data.ImportRecord
 import com.dasein.poryadok.data.Txn
 import com.dasein.poryadok.data.TxnType
@@ -76,7 +77,11 @@ object Sber {
         opOverride: BankSms.Op? = null,
     ): Boolean = lock.withLock {
         // Не разобрали, но в сообщении есть сумма — сохраняем в «Не распознано» (разобрать можно ИИ по кнопке).
-        val op = opOverride ?: BankSms.parse(text) ?: run { runCatching { SmsAi.remember(text, at, sourceKey, channel.prefix) }; return false }
+        val op = opOverride ?: BankSms.parse(text) ?: run {
+            // Рекламу не показываем даже в «Не распознано».
+            if (!BankSms.isAd(text)) runCatching { SmsAi.remember(text, at, sourceKey, channel.prefix) }
+            return false
+        }
         val key = "$KIND:${channel.prefix}:$sourceKey"
         val x = Graph.extra
         val dao = Graph.dao
@@ -125,6 +130,8 @@ object Sber {
         x.putImportRecord(ImportRecord(key, KIND, id, at))
         x.putImportRecord(ImportRecord(tKey, KIND, id, at))
         Graph.prefs.update { it.copy(sberImported = it.sberImported + 1, sberLastAt = maxOf(it.sberLastAt, at)) }
+        // Когда появится интернет, ИИ перепроверит дубли и категорию.
+        runCatching { FinanceCheck.rememberText(Graph.app, id, text); FinanceCheck.schedule(Graph.app) }
         true
     }
 
@@ -132,8 +139,18 @@ object Sber {
     private suspend fun categoryOf(op: BankSms.Op): Long? {
         val cats = Graph.dao.categoriesNow().filter { it.income == (op.kind == BankSms.Kind.INCOME) }
         val name = op.category
+        if (name == BankSms.TRANSFERS) return transferCategory(op.kind == BankSms.Kind.INCOME)
         return (name?.let { n -> cats.firstOrNull { it.name.equals(n, true) } ?: cats.firstOrNull { it.name.startsWith(n, true) } ?: cats.firstOrNull { n.lowercase() in it.name.lowercase() } }
             ?: cats.firstOrNull { it.name == "Другое" })?.id
+    }
+
+    /** Категория «Переводы» (для доходов подойдёт и «Переводы от людей» из выписки); нет — создаётся. */
+    suspend fun transferCategory(income: Boolean): Long {
+        val dao = Graph.dao
+        val cats = dao.categoriesNow()
+        val same = cats.filter { it.income == income }
+        return (same.firstOrNull { it.name.equals(BankSms.TRANSFERS, true) } ?: same.firstOrNull { it.name.startsWith(BankSms.TRANSFERS, true) })?.id
+            ?: dao.upsertCategory(Category(name = BankSms.TRANSFERS, emoji = "ui:card", color = cats.size, income = income, sort = 50 + cats.size))
     }
 
     /**
@@ -180,6 +197,15 @@ object Sber {
             dao.upsertTxn(t.copy(type = TxnType.INCOME, categoryId = incomeCat?.id))
             flipped++
         }
+        // Реклама, записанная доходом старой версией («Сбер: А ещё возможность»), убирается.
+        dao.txnsNow().filter { it.accountId == acc && it.type == TxnType.INCOME && it.note.startsWith("Сбер") && BankSms.noteLooksAd(it.note) }
+            .forEach { dao.deleteTxn(it) }
+        // Переводы, попавшие в «Другое», — в «Переводы».
+        val other = dao.categoriesNow().filter { it.name == "Другое" }.mapTo(HashSet()) { it.id }
+        dao.txnsNow().filter {
+            it.accountId == acc && it.type != TxnType.TRANSFER && it.note.startsWith("Сбер") && BankSms.noteLooksTransfer(it.note) &&
+                (it.categoryId == null || it.categoryId in other)
+        }.forEach { dao.upsertTxn(it.copy(categoryId = transferCategory(it.type == TxnType.INCOME))) }
         val records = x.importRecordsOf(KIND)
         val byTxn = records.groupBy { it.targetId }
         fun channels(id: Long) = byTxn[id].orEmpty().mapNotNull { channelOf(it.key) }.toSet()
