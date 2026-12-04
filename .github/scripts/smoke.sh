@@ -37,7 +37,7 @@ sleep 5
 adb exec-out screencap -p > shots/00_fin_check.png
 adb shell am start -n $PKG/.MainActivity --es route "finance"
 sleep 5
-tap_text "Проверить"
+tap_text "Убрать дубли"
 adb exec-out screencap -p > shots/00_fin_check_button.png
 adb shell am start -n $PKG/.MainActivity --es route "calendar"
 sleep 6

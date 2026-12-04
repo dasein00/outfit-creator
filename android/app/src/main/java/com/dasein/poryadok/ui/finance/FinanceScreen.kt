@@ -244,7 +244,7 @@ private fun Operations(nav: NavHostController, monthAll: List<Txn>, cats: List<C
             Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Pill("Выписка", false, glyph = "ui:document") { nav.navigate(STATEMENT_ROUTE) }
                 Pill("ИИ", false, glyph = "ui:stats") { nav.navigate(FIN_AI_ROUTE) }
-                Pill(if (checking) "Проверяю…" else "Проверить", checking) {
+                Pill(if (checking) "Проверяю…" else "Убрать дубли", checking) {
                     if (!checking) {
                         checking = true
                         scope.launch {
