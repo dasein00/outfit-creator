@@ -32,7 +32,14 @@ tap_text() {
   sleep 3
 }
 # Ровные ряды плашек — в начале, пока эмулятор жив.
-for r in finance tutor healthHub appearance "tutorCards" "health?tab=0" "wellbeing?tab=2" "review" "today"; do
+# Системные окна эмулятора («Pixel Launcher не отвечает») закрывают снимки — прячем их.
+adb shell settings put global hide_error_dialogs 1 || true
+adb shell input keyevent KEYCODE_BACK
+adb shell am start -n $PKG/.MainActivity --es route "tutor"
+sleep 6
+tap_text "Сохранить"
+adb exec-out screencap -p > shots/00_even_tutor_ready.png
+for r in finance healthHub appearance "tutorCards" "health?tab=0" "wellbeing?tab=2" "review" "today"; do
   adb shell "am start -n $PKG/.MainActivity --es route '$r'"
   sleep 5
   adb exec-out screencap -p > "shots/00_even_$(echo "$r" | tr '?=/' '___').png"
