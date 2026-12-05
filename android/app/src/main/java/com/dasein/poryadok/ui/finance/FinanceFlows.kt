@@ -84,8 +84,8 @@ private fun PeriodPicker(period: FinPeriod, first: Long, onPick: (FinPeriod) -> 
     val extra = LocalExtra.current
     Box {
         Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).border(1.dp, extra.line, RoundedCornerShape(12.dp))
-                .clickable { open = true }.padding(horizontal = 12.dp, vertical = 10.dp),
+            Modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(12.dp)).border(1.dp, extra.line, RoundedCornerShape(12.dp))
+                .clickable { open = true }.padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(btnLabel("Период: "), fontSize = 14.sp, color = extra.dim)

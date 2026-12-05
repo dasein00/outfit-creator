@@ -2,6 +2,8 @@
 
 package com.dasein.poryadok.ui.health
 
+import com.dasein.poryadok.ui.common.evenCell
+import com.dasein.poryadok.ui.common.evenRow
 import com.dasein.poryadok.ui.common.swipeTabs
 import com.dasein.poryadok.ui.common.tabSlide
 import com.dasein.poryadok.ui.common.swipeTabsOf
@@ -146,10 +148,10 @@ private fun MoodTab() {
     val last30 = moods.filter { it.day > today - 30 }
     val avg = if (last30.isEmpty()) 0.0 else last30.map { it.level }.average()
     SectionTitle("30 дней")
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Stat(if (avg > 0) "%.1f".format(avg) else "—", "среднее из 5", Modifier.weight(1f))
-        Stat("${last30.map { it.day }.distinct().size}", "дней с записью", Modifier.weight(1f))
-        Stat("${last30.count { it.level >= 4 }}", "хороших", Modifier.weight(1f))
+    Row(modifier = Modifier.evenRow(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Stat(if (avg > 0) "%.1f".format(avg) else "—", "среднее из 5", Modifier.weight(1f).evenCell())
+        Stat("${last30.map { it.day }.distinct().size}", "дней с записью", Modifier.weight(1f).evenCell())
+        Stat("${last30.count { it.level >= 4 }}", "хороших", Modifier.weight(1f).evenCell())
     }
     Gap()
     Tile {
@@ -269,10 +271,10 @@ private fun SleepTab() {
     val last14 = list.filter { it.day > today - 14 }
     val avg = if (last14.isEmpty()) 0 else last14.map { sleepMinutes(it) }.average().toInt()
     SectionTitle("2 недели")
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Stat("${avg / 60}ч ${avg % 60}м", "в среднем", Modifier.weight(1f), if (avg >= goal - 30) extra.ok else extra.warn)
-        Stat(if (last14.isEmpty()) "—" else Dates.time(last14.map { (it.bedMin + 12 * 60) % (24 * 60) }.average().toInt().let { (it + 12 * 60) % (24 * 60) }), "отбой", Modifier.weight(1f))
-        Stat(if (last14.isEmpty()) "—" else "%.1f".format(last14.map { it.quality }.average()), "качество /5", Modifier.weight(1f))
+    Row(modifier = Modifier.evenRow(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Stat("${avg / 60}ч ${avg % 60}м", "в среднем", Modifier.weight(1f).evenCell(), if (avg >= goal - 30) extra.ok else extra.warn)
+        Stat(if (last14.isEmpty()) "—" else Dates.time(last14.map { (it.bedMin + 12 * 60) % (24 * 60) }.average().toInt().let { (it + 12 * 60) % (24 * 60) }), "отбой", Modifier.weight(1f).evenCell())
+        Stat(if (last14.isEmpty()) "—" else "%.1f".format(last14.map { it.quality }.average()), "качество /5", Modifier.weight(1f).evenCell())
     }
     Gap()
     Tile {

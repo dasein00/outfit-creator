@@ -2,6 +2,8 @@
 
 package com.dasein.poryadok.ui.productivity
 
+import com.dasein.poryadok.ui.common.evenCell
+import com.dasein.poryadok.ui.common.evenRow
 import com.dasein.poryadok.ui.common.cardViewport
 import com.dasein.poryadok.ui.common.Hint
 import com.dasein.poryadok.ui.common.btnLabel
@@ -390,11 +392,11 @@ fun HabitDetailScreen(nav: NavHostController, id: Long) {
                 color = extra.dim,
             )
             Gap()
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Stat("${s.streak}", "серия, ${s.streakUnit}", Modifier.weight(1f))
-                Stat("${s.best}", "рекорд", Modifier.weight(1f))
-                Stat("${s.rate30}%", "за 30 дней", Modifier.weight(1f))
-                Stat("${s.totalDone}", "всего", Modifier.weight(1f))
+            Row(modifier = Modifier.evenRow(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Stat("${s.streak}", "серия, ${s.streakUnit}", Modifier.weight(1f).evenCell())
+                Stat("${s.best}", "рекорд", Modifier.weight(1f).evenCell())
+                Stat("${s.rate30}%", "за 30 дней", Modifier.weight(1f).evenCell())
+                Stat("${s.totalDone}", "всего", Modifier.weight(1f).evenCell())
             }
             SectionTitle("Последние полгода")
             Tile {

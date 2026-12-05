@@ -1,5 +1,7 @@
 package com.dasein.poryadok.ui.today
 
+import com.dasein.poryadok.ui.common.evenCell
+import com.dasein.poryadok.ui.common.evenRow
 import com.dasein.poryadok.ui.common.chartDot
 import com.dasein.poryadok.ui.common.FitText
 import com.dasein.poryadok.ui.common.btnLabel
@@ -157,11 +159,11 @@ fun HomePressureCard(nav: NavHostController, size: Int) {
         val byDay = remember(rs) { rs.filter { it.time > now - 14 * 86_400_000L }.groupBy { Pressure.day(it) }.toSortedMap() }
         val daySys = remember(byDay) { byDay.values.map { l -> l.map { it.sys }.average().toFloat() } }
         val dayDia = remember(byDay) { byDay.values.map { l -> l.map { it.dia }.average().toFloat() } }
-        Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            MiniStat("7 дней", s.last7?.let { "${it.sys}/${it.dia}" } ?: "—", Modifier.weight(1f))
-            MiniStat("30 дней", s.last30?.let { "${it.sys}/${it.dia}" } ?: "—", Modifier.weight(1f))
-            MiniStat("В норме", s.inTargetShare?.let { "${(it * 100).roundToInt()} %" } ?: "—", Modifier.weight(1f))
-            MiniStat("Пульс", s.last7?.pulse?.toString() ?: s.last30?.pulse?.toString() ?: "—", Modifier.weight(1f))
+        Row(Modifier.padding(top = 8.dp).evenRow(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            MiniStat("7 дней", s.last7?.let { "${it.sys}/${it.dia}" } ?: "—", Modifier.weight(1f).evenCell())
+            MiniStat("30 дней", s.last30?.let { "${it.sys}/${it.dia}" } ?: "—", Modifier.weight(1f).evenCell())
+            MiniStat("В норме", s.inTargetShare?.let { "${(it * 100).roundToInt()} %" } ?: "—", Modifier.weight(1f).evenCell())
+            MiniStat("Пульс", s.last7?.pulse?.toString() ?: s.last30?.pulse?.toString() ?: "—", Modifier.weight(1f).evenCell())
         }
         if (daySys.size >= 2) {
             Box(Modifier.fillMaxWidth().padding(top = 8.dp).height(if (size >= 2) 70.dp else 52.dp)) {

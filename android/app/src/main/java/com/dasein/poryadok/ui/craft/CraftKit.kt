@@ -2,6 +2,8 @@
 
 package com.dasein.poryadok.ui.craft
 
+import com.dasein.poryadok.ui.common.evenCell
+import com.dasein.poryadok.ui.common.evenRow
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -120,9 +122,9 @@ internal fun MaterialPicker(selected: Int, counts: Map<PaintByNumbers.Medium, In
     }
     // Виды — плитками по два в ряд, как техники в «Рукоделии»: названия не обрезаются и видов можно добавлять сколько угодно.
     PaintByNumbers.Kind.entries.chunked(2).forEachIndexed { r, row ->
-        Row(Modifier.padding(top = if (r == 0) 0.dp else 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.padding(top = if (r == 0) 0.dp else 8.dp).evenRow(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             row.forEach { k ->
-                ChoiceCard(k.icon, k.title, k.media.joinToString(", ") { it.variant.lowercase() }, k == cur.kind, Modifier.weight(1f)) {
+                ChoiceCard(k.icon, k.title, k.media.joinToString(", ") { it.variant.lowercase() }, k == cur.kind, Modifier.weight(1f).evenCell()) {
                     if (k != cur.kind) pick(PaintByNumbers.Medium.of(sp.getInt(variantKey(k), k.media.first().ordinal)).takeIf { it.kind == k } ?: k.media.first())
                 }
             }

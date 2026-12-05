@@ -1,5 +1,7 @@
 package com.dasein.poryadok.ui.more
 
+import com.dasein.poryadok.ui.common.evenCell
+import com.dasein.poryadok.ui.common.evenRow
 import com.dasein.poryadok.ui.common.cardViewport
 import com.dasein.poryadok.ui.common.Hint
 import com.dasein.poryadok.ui.common.btnLabel
@@ -341,14 +343,14 @@ fun ReviewScreen(nav: NavHostController, settings: Settings) {
                         modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(enabled = offset > 0) { offset-- }.padding(horizontal = 14.dp))
                 }
                 Gap()
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Stat("${doneTasks.size}", plural(doneTasks.size, "задача", "задачи", "задач") + " сделано", Modifier.weight(1f))
-                    Stat(if (scheduled == 0) "—" else "${hits * 100 / scheduled}%", "привычки", Modifier.weight(1f), extra.ok)
+                Row(modifier = Modifier.evenRow(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Stat("${doneTasks.size}", plural(doneTasks.size, "задача", "задачи", "задач") + " сделано", Modifier.weight(1f).evenCell())
+                    Stat(if (scheduled == 0) "—" else "${hits * 100 / scheduled}%", "привычки", Modifier.weight(1f).evenCell(), extra.ok)
                 }
                 Gap(8.dp)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Stat("${weekWorkouts.size}", "тренировок", Modifier.weight(1f))
-                    Stat("${weekSleep.size}", "ночей со сном", Modifier.weight(1f))
+                Row(modifier = Modifier.evenRow(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Stat("${weekWorkouts.size}", "тренировок", Modifier.weight(1f).evenCell())
+                    Stat("${weekSleep.size}", "ночей со сном", Modifier.weight(1f).evenCell())
                 }
                 SectionTitle("Деньги")
                 Tile {

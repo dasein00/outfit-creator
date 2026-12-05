@@ -2,6 +2,9 @@
 
 package com.dasein.poryadok.ui.finance
 
+import androidx.compose.foundation.layout.height
+import com.dasein.poryadok.ui.common.evenCell
+import com.dasein.poryadok.ui.common.evenRow
 import kotlinx.coroutines.launch
 import android.widget.Toast
 import com.dasein.poryadok.ui.common.cardViewport
@@ -228,10 +231,10 @@ private fun Operations(nav: NavHostController, monthAll: List<Txn>, cats: List<C
     val exp = month.filter { it.type == TxnType.EXPENSE }.sumOf { it.amount }
     LazyColumn(modifier = Modifier.cardViewport(), contentPadding = PaddingValues(bottom = 96.dp)) {
         item {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Stat(Money.format(inc, cur), "доход", Modifier.weight(1f), extra.ok)
-                Stat(Money.format(exp, cur), "расход", Modifier.weight(1f), extra.danger)
-                Stat(Money.format(inc - exp, cur), "итог", Modifier.weight(1f))
+            Row(modifier = Modifier.evenRow(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Stat(Money.format(inc, cur), "доход", Modifier.weight(1f).evenCell(), extra.ok)
+                Stat(Money.format(exp, cur), "расход", Modifier.weight(1f).evenCell(), extra.danger)
+                Stat(Money.format(inc - exp, cur), "итог", Modifier.weight(1f).evenCell())
             }
             Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Pill("− Расход", false) { nav.navigate(Routes.txn(0)) }
@@ -239,7 +242,13 @@ private fun Operations(nav: NavHostController, monthAll: List<Txn>, cats: List<C
             }
             Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 CategoryDropdown(cats, monthAll.filter { it.type != TxnType.TRANSFER }.groupingBy { it.categoryId ?: -1L }.eachCount(), catFilter, Modifier.weight(1f)) { catFilter = it }
-                com.dasein.poryadok.ui.common.TextInput(query, { query = it }, "Поиск", Modifier.weight(1f))
+                // Без всплывающей подписи: иначе поле сдвигалось вниз относительно списка категорий.
+                androidx.compose.material3.OutlinedTextField(
+                    query, { query = it }, Modifier.weight(1f).height(56.dp), singleLine = true,
+                    placeholder = { Text(btnLabel("Поиск"), fontSize = 14.sp) }, shape = RoundedCornerShape(12.dp),
+                    textStyle = MaterialTheme.typography.bodyMedium,
+                    colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(unfocusedBorderColor = extra.line),
+                )
             }
             Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Pill("Выписка", false, glyph = "ui:document") { nav.navigate(STATEMENT_ROUTE) }

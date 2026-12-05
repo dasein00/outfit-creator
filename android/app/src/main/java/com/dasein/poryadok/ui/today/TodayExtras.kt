@@ -1,5 +1,7 @@
 package com.dasein.poryadok.ui.today
 
+import com.dasein.poryadok.ui.common.evenCell
+import com.dasein.poryadok.ui.common.evenRow
 import android.content.Context
 import com.dasein.poryadok.ui.common.btnLabel
 import android.widget.Toast
@@ -348,8 +350,8 @@ fun DayMetrics(nav: NavHostController, currency: String) {
     }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         shown.chunked(3).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                row.forEach { m -> MetricTile(m, Modifier.weight(1f)) }
+            Row(modifier = Modifier.evenRow(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                row.forEach { m -> MetricTile(m, Modifier.weight(1f).evenCell()) }
                 repeat(3 - row.size) { Box(Modifier.weight(1f)) }
             }
         }

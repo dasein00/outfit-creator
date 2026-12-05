@@ -2,6 +2,8 @@
 
 package com.dasein.poryadok.ui.training
 
+import com.dasein.poryadok.ui.common.evenCell
+import com.dasein.poryadok.ui.common.evenRow
 import com.dasein.poryadok.ui.common.swipeTabs
 import com.dasein.poryadok.ui.common.tabSlide
 import com.dasein.poryadok.ui.common.swipeTabsOf
@@ -798,13 +800,13 @@ private fun ExerciseViewBody(
         }
         if (h.isNotEmpty()) {
             Gap(12.dp)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                com.dasein.poryadok.ui.common.Stat("${h.sumOf { d -> d.sets.size }}", "подходов", Modifier.weight(1f))
+            Row(modifier = Modifier.evenRow(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                com.dasein.poryadok.ui.common.Stat("${h.sumOf { d -> d.sets.size }}", "подходов", Modifier.weight(1f).evenCell())
                 com.dasein.poryadok.ui.common.Stat(
                     when (ex.kind) { ExKind.TIME -> "${h.maxOf { it.bestSeconds }} с"; ExKind.REPS -> "${h.maxOf { it.bestReps }}"; else -> TrainingRepo.e1rmText(h.maxOf { it.best1rm }) },
-                    if (ex.kind == ExKind.WEIGHT) "1ПМ, рекорд" else "рекорд", Modifier.weight(1f),
+                    if (ex.kind == ExKind.WEIGHT) "1ПМ, рекорд" else "рекорд", Modifier.weight(1f).evenCell(),
                 )
-                com.dasein.poryadok.ui.common.Stat(Dates.label(h.last().day), "последний раз", Modifier.weight(1f))
+                com.dasein.poryadok.ui.common.Stat(Dates.label(h.last().day), "последний раз", Modifier.weight(1f).evenCell())
             }
         }
         if (ex.description.isNotBlank()) {

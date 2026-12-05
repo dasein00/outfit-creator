@@ -2,6 +2,8 @@
 
 package com.dasein.poryadok.ui.tutor
 
+import com.dasein.poryadok.ui.common.evenCell
+import com.dasein.poryadok.ui.common.evenRow
 import com.dasein.poryadok.ui.common.cardViewport
 import android.speech.tts.TextToSpeech
 import com.dasein.poryadok.ui.common.btnLabel
@@ -170,41 +172,41 @@ fun TutorHomeScreen(nav: NavHostController) {
         IconAction("ui:sliders", "Настройки") { settings = true }
     }) { pad ->
         Column(Modifier.padding(pad).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                StatTile("tutor/06", "$streak", "дней подряд", Modifier.weight(1f))
-                StatTile("tutor/07", "${stats.learned}", "выучено", Modifier.weight(1f))
-                StatTile("tutor/08", "${s.xp}", "очков", Modifier.weight(1f))
+            Row(modifier = Modifier.evenRow(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                StatTile("tutor/06", "$streak", "дней подряд", Modifier.weight(1f).evenCell())
+                StatTile("tutor/07", "${stats.learned}", "выучено", Modifier.weight(1f).evenCell())
+                StatTile("tutor/08", "${s.xp}", "очков", Modifier.weight(1f).evenCell())
             }
             Gap(10.dp)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Tile(Modifier.weight(1f), onClick = { nav.navigate(TutorRoutes.translate(0)) }, padding = 12.dp) {
+            Row(modifier = Modifier.evenRow(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Tile(Modifier.weight(1f).evenCell(), onClick = { nav.navigate(TutorRoutes.translate(0)) }, padding = 12.dp) {
                     Glyph("tutor/04", 26.dp, badge = false)
                     Text(btnLabel("Переводчик"), fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 6.dp))
-                    Text(btnLabel("слова с подсказками, фразы и предложения"), fontSize = 11.sp, color = extra.dim, lineHeight = 14.sp)
+                    Text(btnLabel("слова, фразы и предложения"), fontSize = 11.sp, color = extra.dim, lineHeight = 14.sp, minLines = 2, maxLines = 2)
                 }
-                Tile(Modifier.weight(1f), onClick = { nav.navigate(TutorRoutes.translate(1)) }, padding = 12.dp) {
+                Tile(Modifier.weight(1f).evenCell(), onClick = { nav.navigate(TutorRoutes.translate(1)) }, padding = 12.dp) {
                     Glyph("tutor/17", 26.dp, badge = false)
                     Text(btnLabel("Идиомы и фразы"), fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 6.dp))
-                    Text(btnLabel("устойчивые выражения с примерами"), fontSize = 11.sp, color = extra.dim, lineHeight = 14.sp)
+                    Text(btnLabel("выражения с примерами"), fontSize = 11.sp, color = extra.dim, lineHeight = 14.sp, minLines = 2, maxLines = 2)
                 }
             }
             Gap(8.dp)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(modifier = Modifier.evenRow(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 val dueMine = remember(s.progress, s.custom) { Tutor.due(words, s.progress, today).size }
-                Tile(Modifier.weight(1f), onClick = { nav.navigate(TUTOR_CARDS_ROUTE) }, padding = 12.dp) {
+                Tile(Modifier.weight(1f).evenCell(), onClick = { nav.navigate(TUTOR_CARDS_ROUTE) }, padding = 12.dp) {
                     Glyph("tutor/05", 26.dp, badge = false)
-                    Text("Карточки", fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 6.dp))
-                    Text(if (dueMine > 0) "на повтор: $dueMine" else "как в Anki — по кривой забывания", fontSize = 11.sp, color = extra.dim, lineHeight = 14.sp)
+                    com.dasein.poryadok.ui.common.FitText(btnLabel("Карточки"), Modifier.padding(top = 6.dp), fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                    Text(if (dueMine > 0) "на повтор: $dueMine" else "как в Anki", fontSize = 11.sp, color = extra.dim, lineHeight = 14.sp, minLines = 2, maxLines = 2)
                 }
-                Tile(Modifier.weight(1f), onClick = { nav.navigate(tutorChat(0)) }, padding = 12.dp) {
+                Tile(Modifier.weight(1f).evenCell(), onClick = { nav.navigate(tutorChat(0)) }, padding = 12.dp) {
                     Glyph("tutor/14", 26.dp, badge = false)
-                    Text("Разговор с ИИ", fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 6.dp))
-                    Text("диалог и исправление ошибок", fontSize = 11.sp, color = extra.dim, lineHeight = 14.sp)
+                    com.dasein.poryadok.ui.common.FitText(btnLabel("Разговор"), Modifier.padding(top = 6.dp), fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                    Text("диалог с ИИ", fontSize = 11.sp, color = extra.dim, lineHeight = 14.sp, minLines = 2, maxLines = 2)
                 }
-                Tile(Modifier.weight(1f), onClick = { nav.navigate(tutorChat(1)) }, padding = 12.dp) {
+                Tile(Modifier.weight(1f).evenCell(), onClick = { nav.navigate(tutorChat(1)) }, padding = 12.dp) {
                     Glyph("tutor/12", 26.dp, badge = false)
-                    Text("Проверка", fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 6.dp))
-                    Text("ошибки и правила в вашем тексте", fontSize = 11.sp, color = extra.dim, lineHeight = 14.sp)
+                    com.dasein.poryadok.ui.common.FitText(btnLabel("Проверка"), Modifier.padding(top = 6.dp), fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                    Text("ошибки в тексте", fontSize = 11.sp, color = extra.dim, lineHeight = 14.sp, minLines = 2, maxLines = 2)
                 }
             }
             Gap(8.dp)
@@ -256,12 +258,12 @@ fun TutorHomeScreen(nav: NavHostController) {
                 Triple("sprint", "Спринт", "tutor/06") to "Верно или нет за 60 секунд",
             )
             modes.chunked(2).forEach { row ->
-                Row(Modifier.padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.padding(bottom = 8.dp).evenRow(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     row.forEach { (m, sub) ->
-                        Tile(Modifier.weight(1f), onClick = { nav.navigate(TutorRoutes.session(m.first)) }, padding = 10.dp) {
+                        Tile(Modifier.weight(1f).evenCell(), onClick = { nav.navigate(TutorRoutes.session(m.first)) }, padding = 10.dp) {
                             Glyph(m.third, 30.dp)
                             Text(m.second, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, modifier = Modifier.padding(top = 4.dp))
-                            Text(sub, fontSize = 11.sp, color = extra.dim, maxLines = 2)
+                            Text(sub, fontSize = 11.sp, color = extra.dim, minLines = 2, maxLines = 2)
                         }
                     }
                     if (row.size == 1) Box(Modifier.weight(1f))

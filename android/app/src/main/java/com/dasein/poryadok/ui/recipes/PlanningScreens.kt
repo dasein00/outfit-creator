@@ -2,6 +2,8 @@
 
 package com.dasein.poryadok.ui.recipes
 
+import com.dasein.poryadok.ui.common.evenCell
+import com.dasein.poryadok.ui.common.evenRow
 import com.dasein.poryadok.ui.common.cardViewport
 import com.dasein.poryadok.ui.common.Hint
 import com.dasein.poryadok.ui.common.btnLabel
@@ -467,10 +469,10 @@ fun CookHistoryScreen(nav: NavHostController) {
                 val avgK = if (days.isEmpty()) 0 else (last30.sumOf { it.kcal * it.servings } / days.size).roundToInt()
                 val avgP = if (days.isEmpty()) 0 else (last30.sumOf { it.protein * it.servings } / days.size).roundToInt()
                 val eaten = last30.count { it.status == PlanStatus.EATEN }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Stat("$avgK", "ккал/день в плане", Modifier.weight(1f))
-                    Stat("$avgP г", "белка/день", Modifier.weight(1f))
-                    Stat(if (last30.isEmpty()) "—" else "${eaten * 100 / last30.size}%", "плана съедено", Modifier.weight(1f))
+                Row(modifier = Modifier.evenRow(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Stat("$avgK", "ккал/день в плане", Modifier.weight(1f).evenCell())
+                    Stat("$avgP г", "белка/день", Modifier.weight(1f).evenCell())
+                    Stat(if (last30.isEmpty()) "—" else "${eaten * 100 / last30.size}%", "плана съедено", Modifier.weight(1f).evenCell())
                 }
                 Gap(8.dp)
                 val factDays = food.filter { it.day in days }.groupBy { it.day }

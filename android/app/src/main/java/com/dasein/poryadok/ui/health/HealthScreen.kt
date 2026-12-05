@@ -2,6 +2,8 @@
 
 package com.dasein.poryadok.ui.health
 
+import com.dasein.poryadok.ui.common.evenCell
+import com.dasein.poryadok.ui.common.evenRow
 import com.dasein.poryadok.ui.common.swipeTabs
 import com.dasein.poryadok.ui.common.tabSlide
 import com.dasein.poryadok.ui.common.swipeTabsOf
@@ -197,16 +199,16 @@ private fun CalcTab(p: BodyProfile, current: Double, plan: NutritionPlan, onEdit
     Hint("calc_macros", "Белок: 1.6 минимум · 1.8 стандарт на дефиците · 2.0–2.2 при силовых. Жир: 0.7–1.0 г/кг.", title = "Как считаются белки, жиры и углеводы")
 
     SectionTitle("Ваша норма")
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Stat("${plan.bmr.roundToInt()}", "базовый обмен", Modifier.weight(1f))
-        Stat("${plan.tdee.roundToInt()}", "расход в день", Modifier.weight(1f))
-        Stat("${plan.targetKcal}", "цель, ккал", Modifier.weight(1f), MaterialTheme.colorScheme.primary)
+    Row(modifier = Modifier.evenRow(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Stat("${plan.bmr.roundToInt()}", "базовый обмен", Modifier.weight(1f).evenCell())
+        Stat("${plan.tdee.roundToInt()}", "расход в день", Modifier.weight(1f).evenCell())
+        Stat("${plan.targetKcal}", "цель, ккал", Modifier.weight(1f).evenCell(), MaterialTheme.colorScheme.primary)
     }
     Gap(8.dp)
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Stat("${plan.proteinG} г", "белки", Modifier.weight(1f))
-        Stat("${plan.fatG} г", "жиры", Modifier.weight(1f))
-        Stat("${plan.carbsG} г", "углеводы", Modifier.weight(1f))
+    Row(modifier = Modifier.evenRow(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Stat("${plan.proteinG} г", "белки", Modifier.weight(1f).evenCell())
+        Stat("${plan.fatG} г", "жиры", Modifier.weight(1f).evenCell())
+        Stat("${plan.carbsG} г", "углеводы", Modifier.weight(1f).evenCell())
     }
     Gap(8.dp)
     Tile {
@@ -503,16 +505,16 @@ internal fun BodyParamsForm(nav: NavHostController, p: BodyProfile, current: Dou
     Tile {
         Text(btnLabel("Рассчитано по сохранённым параметрам"), fontWeight = FontWeight.SemiBold)
         Gap(8.dp)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Stat("%.1f".format(b).replace('.', ','), "ИМТ · $bmiLabel", Modifier.weight(1f))
-            if (waist != null) Stat("%.2f".format(waist / p.heightCm).replace('.', ','), "талия / рост", Modifier.weight(1f))
-            Stat("%.0f%%".format(fat), "жир · $method", Modifier.weight(1f))
+        Row(modifier = Modifier.evenRow(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Stat("%.1f".format(b).replace('.', ','), "ИМТ · $bmiLabel", Modifier.weight(1f).evenCell())
+            if (waist != null) Stat("%.2f".format(waist / p.heightCm).replace('.', ','), "талия / рост", Modifier.weight(1f).evenCell())
+            Stat("%.0f%%".format(fat), "жир · $method", Modifier.weight(1f).evenCell())
         }
         Gap(8.dp)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Stat("${plan.bmr.roundToInt()}", "базовый обмен", Modifier.weight(1f))
-            Stat("${plan.tdee.roundToInt()}", "расход в день", Modifier.weight(1f))
-            Stat("${plan.targetKcal}", "норма, ккал", Modifier.weight(1f), MaterialTheme.colorScheme.primary)
+        Row(modifier = Modifier.evenRow(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Stat("${plan.bmr.roundToInt()}", "базовый обмен", Modifier.weight(1f).evenCell())
+            Stat("${plan.tdee.roundToInt()}", "расход в день", Modifier.weight(1f).evenCell())
+            Stat("${plan.targetKcal}", "норма, ккал", Modifier.weight(1f).evenCell(), MaterialTheme.colorScheme.primary)
         }
         TextButton(onClick = { nav.navigate(com.dasein.poryadok.ui.Routes.BODY_SCIENCE) }) { Text(btnLabel("Все показатели и источники")) }
     }
@@ -535,10 +537,10 @@ internal fun WorkoutTab(nav: NavHostController, inTraining: Boolean = false) {
     Gap(8.dp)
     Button(onClick = { edit = Workout(day = today, type = WORKOUT_TYPES.first()) }, modifier = Modifier.fillMaxWidth()) { Text(btnLabel("+ Быстрая запись тренировки")) }
     Gap(8.dp)
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Stat("${thisWeek.size}", "на этой неделе", Modifier.weight(1f))
-        Stat("${thisWeek.sumOf { it.minutes }}", "минут", Modifier.weight(1f))
-        Stat("${thisWeek.sumOf { it.kcal }}", "ккал", Modifier.weight(1f))
+    Row(modifier = Modifier.evenRow(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Stat("${thisWeek.size}", "на этой неделе", Modifier.weight(1f).evenCell())
+        Stat("${thisWeek.sumOf { it.minutes }}", "минут", Modifier.weight(1f).evenCell())
+        Stat("${thisWeek.sumOf { it.kcal }}", "ккал", Modifier.weight(1f).evenCell())
     }
     SectionTitle("8 недель")
     Tile {

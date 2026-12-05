@@ -2,6 +2,8 @@
 
 package com.dasein.poryadok.ui.craft
 
+import com.dasein.poryadok.ui.common.evenCell
+import com.dasein.poryadok.ui.common.evenRow
 import android.content.Intent
 import com.dasein.poryadok.ui.common.btnLabel
 import android.graphics.Bitmap
@@ -155,10 +157,10 @@ fun CraftHomeScreen(nav: NavHostController) {
             Column(Modifier.padding(horizontal = 16.dp)) {
                 // Техники — плитками 2×2: видно все сразу и сколько в каждой работ.
                 CraftTab.entries.chunked(2).forEach { row ->
-                    Row(Modifier.padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(Modifier.padding(bottom = 8.dp).evenRow(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         row.forEach { t ->
                             val n = if (t.kind == null) pbnCount else all.count { it.kindEnum == t.kind }
-                            ChoiceCard(t.icon, t.title, if (n > 0) "работ: $n" else "пока нет работ", tab == t, Modifier.weight(1f)) {
+                            ChoiceCard(t.icon, t.title, if (n > 0) "работ: $n" else "пока нет работ", tab == t, Modifier.weight(1f).evenCell()) {
                                 tab = t; sp.edit().putInt("craft_tab", t.ordinal).apply()
                             }
                         }

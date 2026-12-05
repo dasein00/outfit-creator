@@ -2,6 +2,7 @@
 
 package com.dasein.poryadok.ui
 
+import androidx.compose.foundation.layout.height
 import com.dasein.poryadok.ui.common.cardViewport
 import com.dasein.poryadok.ui.common.swipeTabs
 import com.dasein.poryadok.ui.common.tabSlide
@@ -192,7 +193,8 @@ fun HealthHubScreen(nav: NavHostController) {
                     }
                     Text(t.value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 6.dp), maxLines = 1)
                     Text(t.sub, fontSize = 11.sp, color = extra.dim, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    t.progress?.let { Bar(it, extra.ok, Modifier.padding(top = 6.dp), height = 5.dp) }
+                    // Плашки без шкалы — той же высоты, что и со шкалой.
+                    Box(Modifier.padding(top = 6.dp).height(5.dp)) { t.progress?.let { Bar(it, extra.ok, height = 5.dp) } }
                 }
             }
             item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) { HowTo("health_hub") }

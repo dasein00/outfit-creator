@@ -1,5 +1,7 @@
 package com.dasein.poryadok.ui.more
 
+import com.dasein.poryadok.ui.common.evenCell
+import com.dasein.poryadok.ui.common.evenRow
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -873,19 +875,19 @@ private fun AppearanceHub(nav: NavHostController, settings: Settings) {
     }
     SectionTitle("Разделы")
     LOOK_SECTIONS.chunked(2).forEach { row ->
-        Row(Modifier.padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            row.forEach { s -> hubTile(s.title, s.desc, Modifier.weight(1f), { nav.navigate("look/${s.key}") }) { mark(s.key) } }
+        Row(Modifier.padding(bottom = 10.dp).evenRow(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            row.forEach { s -> hubTile(s.title, s.desc, Modifier.weight(1f).evenCell(), { nav.navigate("look/${s.key}") }) { mark(s.key) } }
             if (row.size == 1) Box(Modifier.weight(1f))
         }
     }
     SectionTitle("Праздничные темы")
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    Row(modifier = Modifier.evenRow(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         val ny = com.dasein.poryadok.ui.theme.Holiday.active
         val hw = com.dasein.poryadok.ui.theme.Halloween.active
-        hubTile("Новогодний режим", "15 декабря — 15 января" + if (ny) " · сейчас включён" else "", Modifier.weight(1f), { nav.navigate(HOLIDAY_ROUTE) }) {
+        hubTile("Новогодний режим", "15 декабря — 15 января" + if (ny) " · сейчас включён" else "", Modifier.weight(1f).evenCell(), { nav.navigate(HOLIDAY_ROUTE) }) {
             Box(Modifier.size(width = 44.dp, height = 26.dp).clip(RoundedCornerShape(8.dp)).background(androidx.compose.ui.graphics.Brush.radialGradient(com.dasein.poryadok.ui.theme.Holiday.bg().dark)))
         }
-        hubTile("Хэллоуин", "15 октября — 2 ноября" + if (hw) " · сейчас включён" else "", Modifier.weight(1f), { nav.navigate(HALLOWEEN_ROUTE) }) {
+        hubTile("Хэллоуин", "15 октября — 2 ноября" + if (hw) " · сейчас включён" else "", Modifier.weight(1f).evenCell(), { nav.navigate(HALLOWEEN_ROUTE) }) {
             Box(Modifier.size(width = 44.dp, height = 26.dp).clip(RoundedCornerShape(8.dp)).background(androidx.compose.ui.graphics.Brush.radialGradient(com.dasein.poryadok.ui.theme.Halloween.bg().dark)))
         }
     }

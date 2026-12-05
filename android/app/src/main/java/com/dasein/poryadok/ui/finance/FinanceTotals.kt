@@ -1,5 +1,7 @@
 package com.dasein.poryadok.ui.finance
 
+import com.dasein.poryadok.ui.common.evenCell
+import com.dasein.poryadok.ui.common.evenRow
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -223,9 +225,9 @@ fun OverviewTab(
                     }
                 }
             }
-            Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                KpiCard("Получено", "+" + Money.format(income, cur), extra.ok, change(income, prevIncome), goodUp = true, Modifier.weight(1f))
-                KpiCard("Потрачено", "−" + Money.format(spent, cur), extra.danger, change(spent, prevSpent), goodUp = false, Modifier.weight(1f))
+            Row(Modifier.fillMaxWidth().padding(top = 10.dp).evenRow(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                KpiCard("Получено", "+" + Money.format(income, cur), extra.ok, change(income, prevIncome), goodUp = true, Modifier.weight(1f).evenCell())
+                KpiCard("Потрачено", "−" + Money.format(spent, cur), extra.danger, change(spent, prevSpent), goodUp = false, Modifier.weight(1f).evenCell())
             }
             Row(Modifier.fillMaxWidth().padding(top = 10.dp)) {
                 Small(Money.format(spent / (if (longPeriod) monthCount else p.days.toDouble()), cur), if (longPeriod) "трат в месяц" else "трат в день", Modifier.weight(1f))

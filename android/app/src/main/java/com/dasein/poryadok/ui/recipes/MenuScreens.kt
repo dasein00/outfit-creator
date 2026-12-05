@@ -2,6 +2,8 @@
 
 package com.dasein.poryadok.ui.recipes
 
+import com.dasein.poryadok.ui.common.evenCell
+import com.dasein.poryadok.ui.common.evenRow
 import com.dasein.poryadok.ui.common.Hint
 import com.dasein.poryadok.ui.common.btnLabel
 import com.dasein.poryadok.ui.common.HowTo
@@ -275,10 +277,10 @@ private fun WeekView(
     val avgProtein = if (plannedDays.isEmpty()) 0.0 else weekItems.protein() / plannedDays.size
     val eatenCount = weekItems.count { it.status == PlanStatus.EATEN }
     val factWeek = food.filter { it.day in start..start + 6 }
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Stat("${avgKcal.roundToInt()}", "ккал/день в плане", Modifier.weight(1f))
-        Stat("${avgProtein.roundToInt()} г", "белка/день", Modifier.weight(1f))
-        Stat("$eatenCount/${weekItems.size}", "съедено из плана", Modifier.weight(1f))
+    Row(modifier = Modifier.evenRow(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Stat("${avgKcal.roundToInt()}", "ккал/день в плане", Modifier.weight(1f).evenCell())
+        Stat("${avgProtein.roundToInt()} г", "белка/день", Modifier.weight(1f).evenCell())
+        Stat("$eatenCount/${weekItems.size}", "съедено из плана", Modifier.weight(1f).evenCell())
     }
     Gap(8.dp)
     Text(

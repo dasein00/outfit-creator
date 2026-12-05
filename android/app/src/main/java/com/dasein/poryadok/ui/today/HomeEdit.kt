@@ -1,5 +1,7 @@
 package com.dasein.poryadok.ui.today
 
+import com.dasein.poryadok.ui.common.evenCell
+import com.dasein.poryadok.ui.common.evenRow
 import com.dasein.poryadok.ui.common.cardViewport
 import androidx.compose.foundation.background
 import com.dasein.poryadok.ui.common.btnLabel
@@ -66,7 +68,7 @@ fun homeTitle(id: String): Triple<String, String, String> {
 /** Ряд ярлыков на разделы: треть, половина или во всю ширину. */
 @Composable
 fun ShortcutRow(nav: NavHostController, entries: List<HomeLayout.Entry>) {
-    Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(Modifier.fillMaxWidth().padding(top = 10.dp).evenRow(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         var used = 0f
         entries.forEach { e ->
             val w = when (e.size) { 0 -> 1f / 3; 1 -> .5f; else -> 1f }
@@ -74,7 +76,7 @@ fun ShortcutRow(nav: NavHostController, entries: List<HomeLayout.Entry>) {
             val (title0, glyph0, sub) = homeTitle(e.id)
             val look = com.dasein.poryadok.ui.common.rememberSection(e.id.removePrefix("go:"), title0, glyph0)
             val title = look.name; val glyph = look.icon
-            Tile(Modifier.weight(w), onClick = { nav.navigate(e.id.removePrefix("go:")) }, padding = 10.dp) {
+            Tile(Modifier.weight(w).evenCell(), onClick = { nav.navigate(e.id.removePrefix("go:")) }, padding = 10.dp) {
                 if (e.size == 0) Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                     Glyph(glyph, 30.dp)
                     Text(title, fontSize = 12.sp, maxLines = 2, textAlign = TextAlign.Center, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
