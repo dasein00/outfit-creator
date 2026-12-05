@@ -117,6 +117,9 @@ private fun trendIcon(key: String) = when (key) {
     else -> "train/11"
 }
 
+/** Дата цифрами: диапазон периода должен помещаться между стрелками. */
+private fun numeric(day: Long) = Dates.day(day).let { "%02d.%02d.%02d".format(it.dayOfMonth, it.monthValue, it.year % 100) }
+
 private fun withUnit(v: Double, m: Trends.Metric) = fmt(v, m.decimals) + if (m.unit.isBlank()) "" else " " + m.unit
 
 /** «↓ 0,3» — изменение; меньше половины последнего знака считаем нулём. */
@@ -369,7 +372,7 @@ fun TrendsScreen(nav: NavHostController) {
                     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                         TextButton(onClick = { shift++ }, enabled = older) { Text("‹", fontSize = 22.sp) }
                         Text(
-                            "${Dates.full(window.first)} – ${Dates.full(window.last)}", Modifier.weight(1f),
+                            "${numeric(window.first)} – ${numeric(window.last)}", Modifier.weight(1f),
                             fontSize = 13.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, maxLines = 1,
                         )
                         TextButton(onClick = { shift-- }, enabled = shift > 0) { Text("›", fontSize = 22.sp) }

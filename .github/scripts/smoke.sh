@@ -42,6 +42,13 @@ adb exec-out screencap -p > shots/00_trend_1_card.png
 adb shell "am start -n $PKG/.MainActivity --es route 'weightTrend'"
 sleep 6
 adb exec-out screencap -p > shots/00_trend_2_screen.png
+tap_text "Месяц"
+adb exec-out screencap -p > shots/00_trend_2_month.png
+tap_text "Год"
+tap_text "+"
+tap_text "+"
+adb exec-out screencap -p > shots/00_trend_2_year_zoom.png
+tap_text "Неделя"
 adb shell input swipe 540 1800 540 800 600
 sleep 2
 adb exec-out screencap -p > shots/00_trend_3_carousel.png
