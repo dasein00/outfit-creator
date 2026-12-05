@@ -101,7 +101,7 @@ import java.io.File
 
 /** Квадратик цвета с тем же кодом или символом, что на клетках схемы. */
 @Composable
-fun ColorChip(t: CraftPattern.Thread, index: Int, size: Int = 28) {
+fun ColorChip(t: CraftPattern.Thread, index: Int, size: Int = 28, pattern: CraftPattern.Pattern? = null) {
     val extra = LocalExtra.current
     Box(
         Modifier.size(size.dp).clip(RoundedCornerShape(6.dp)).background(Color(t.rgb or (0xFF shl 24))).border(1.dp, extra.line, RoundedCornerShape(6.dp)),
@@ -110,7 +110,11 @@ fun ColorChip(t: CraftPattern.Thread, index: Int, size: Int = 28) {
         val ctx = LocalContext.current
         val ver = CraftStore.labelsVersion.intValue
         val codes = remember(ver) { CraftStore.codes(ctx) }
-        val label = if (codes) CraftPattern.cellCode(t) else CraftPattern.symbol(index)
+        val label = when {
+            !codes -> CraftPattern.symbol(index)
+            pattern != null -> CraftStore.cellLabel(pattern, index, true)
+            else -> CraftPattern.cellCode(t)
+        }
         Text(label, fontSize = CraftPattern.labelSize(size.toFloat(), label.length.coerceAtLeast(2)).coerceAtMost(size * .5f).sp, maxLines = 1, softWrap = false, fontWeight = FontWeight.Bold, color = if (CraftPattern.symbolDark(t.rgb)) Color.Black else Color.White)
     }
 }
@@ -390,14 +394,16 @@ fun CraftEditorScreen(nav: NavHostController, id: Long) {
                 Pill("Коды цветов", codes) { CraftStore.setCodes(ctx, true); view = 1 }
                 Pill("Значки", !codes) { CraftStore.setCodes(ctx, false); view = 1 }
             }
+            if (pattern?.colors?.any { it.custom } == true) Text("У ваших страз показан ближайший код DMC (подобран по цвету), № — номер в «Моих стразах»", fontSize = 12.sp, color = extra.dim, modifier = Modifier.padding(top = 4.dp))
             Text("Двумя пальцами — приблизить и рассмотреть подписи", fontSize = 12.sp, color = extra.dim, modifier = Modifier.padding(top = 4.dp))
             // Цвета с символами — сразу под схемой, как таблица в наборе.
             pattern?.let { pt ->
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     pt.colors.forEachIndexed { i, t ->
                         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable { colorEdit = i }) {
-                            ColorChip(t, i, 30)
-                            Text(if (t.custom) "Мой №" + t.code.removePrefix(CraftPattern.MINE) else t.code, fontSize = 10.sp, color = extra.dim)
+                            ColorChip(t, i, 30, pt)
+                            Text(CraftStore.cellCodes(pt)[i], fontSize = 10.sp, color = extra.dim)
+                            if (t.custom) Text("№" + t.code.removePrefix(CraftPattern.MINE), fontSize = 9.sp, color = extra.dim)
                         }
                     }
                 }
@@ -501,7 +507,7 @@ fun CraftEditorScreen(nav: NavHostController, id: Long) {
                     val n = CraftPattern.need(kind, counts[i], p0.count)
                     Row(Modifier.fillMaxWidth().clickable { colorEdit = i }.padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text("${i + 1}", Modifier.width(26.dp), fontSize = 12.sp, color = extra.dim)
-                        ColorChip(t, i)
+                        ColorChip(t, i, pattern = pat)
                         Column(Modifier.weight(1f).padding(start = 10.dp)) {
                             Text("${t.label} · ${t.name}", fontSize = 14.sp, fontWeight = FontWeight.Medium)
                             Text(
@@ -570,7 +576,7 @@ fun CraftEditorScreen(nav: NavHostController, id: Long) {
             val t = pat.colors[i]
             AlertDialog(
                 onDismissRequest = { colorEdit = null },
-                title = { Row(verticalAlignment = Alignment.CenterVertically) { ColorChip(t, i); Text("  ${t.label}") } },
+                title = { Row(verticalAlignment = Alignment.CenterVertically) { ColorChip(t, i, pattern = pat); Text("  ${t.label}") } },
                 text = {
                     Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState())) {
                         Text(t.name, color = extra.dim)
@@ -584,7 +590,7 @@ fun CraftEditorScreen(nav: NavHostController, id: Long) {
                         Text(btnLabel("Слить с цветом схемы:"), fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
                         pat.colors.forEachIndexed { j, o ->
                             if (j != i) Row(Modifier.fillMaxWidth().clickable { update { it.copy(replace = it.replace + (t.code to o.code)) }; colorEdit = null }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                                ColorChip(o, j, 24)
+                                ColorChip(o, j, 24, pat)
                                 Text("  ${o.label} · ${o.name}", fontSize = 14.sp)
                             }
                         }
@@ -611,7 +617,7 @@ fun CraftEditorScreen(nav: NavHostController, id: Long) {
                     matches.forEachIndexed { i, m ->
                         val same = m.from.code == m.to.code
                         Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                            ColorChip(m.from, i, 26)
+                            ColorChip(m.from, i, 26, pat)
                             Text(btnLabel(" →  "), color = extra.dim)
                             Box(Modifier.size(26.dp).clip(RoundedCornerShape(6.dp)).background(Color(m.to.rgb or (0xFF shl 24))))
                             Column(Modifier.weight(1f).padding(start = 8.dp)) {

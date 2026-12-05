@@ -62,7 +62,10 @@ data class CraftProject(
 /** Свой цвет страз: определён по фото или добавлен вручную. [n] — номер (код «М{n}»), [dmc] — ближайший номер каталога для справки. */
 @Serializable
 data class MyStone(val n: Int, val rgb: Int, val name: String = "", val dmc: String = "", val auto: Boolean = false) {
-    fun thread() = CraftPattern.Thread(CraftPattern.MINE + n, name.ifBlank { "Мой цвет $n" }, rgb)
+    fun thread() = CraftPattern.Thread(
+        CraftPattern.MINE + n, name.ifBlank { "Мой цвет $n" }, rgb,
+        dmc.ifBlank { CraftPattern.DMC[CraftPattern.nearestDmc(rgb)].code },
+    )
 }
 
 object CraftStore {
@@ -278,7 +281,12 @@ object CraftStore {
     fun setCodes(ctx: Context, on: Boolean) { sp(ctx).edit().putBoolean("craft_codes", on).apply(); labelsVersion.intValue++ }
 
     /** Подпись цвета [idx]: код или символ. */
-    fun cellLabel(p: CraftPattern.Pattern, idx: Int, codes: Boolean): String = if (codes) CraftPattern.cellCode(p.colors[idx]) else CraftPattern.symbol(idx)
+    fun cellLabel(p: CraftPattern.Pattern, idx: Int, codes: Boolean): String = if (codes) cellCodes(p)[idx] else CraftPattern.symbol(idx)
+
+    // Подписи считаются один раз на схему: клеток десятки тысяч.
+    private var codesCache: Pair<CraftPattern.Pattern, List<String>>? = null
+    fun cellCodes(p: CraftPattern.Pattern): List<String> =
+        codesCache?.takeIf { it.first === p }?.second ?: CraftPattern.cellCodes(p.colors).also { codesCache = p to it }
 
     /** Клетка схемы: фон по стилю и код или символ цвета. */
     fun drawCell(c: Canvas, l: Float, t: Float, cell: Float, idx: Int, p: CraftPattern.Pattern, style: Int, fill: Paint, sym: Paint, codes: Boolean) {
@@ -335,7 +343,11 @@ object CraftStore {
                 if (i >= p.colors.size) continue
                 c.drawText("${i + 1}", x0 + 24, y + 40, txt)
                 drawCell(c, cx[1] + 30, y + 4, rowH - 8f, i, p, 0, fill, sym, codes)
-                c.drawText(p.colors[i].code, cx[2] + 20, y + 40, txt)
+                val t = p.colors[i]
+                if (t.custom) {
+                    c.drawText(cellCodes(p)[i], cx[2] + 16, y + 28, txt)
+                    c.drawText(t.mineLabel, cx[2] + 16, y + 52, small)
+                } else c.drawText(t.code, cx[2] + 20, y + 40, txt)
                 val n = CraftPattern.need(kind, counts[i], pr.count)
                 c.drawText("${counts[i]} · ${fmt(n.amount)} ${n.unit}", cx[3] + 14, y + 38, small)
             }

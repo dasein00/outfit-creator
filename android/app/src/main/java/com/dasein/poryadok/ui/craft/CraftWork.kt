@@ -243,8 +243,9 @@ fun CraftWorkScreen(nav: NavHostController, id: Long) {
                             .clickable { selected = if (on) null else i }.padding(6.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        ColorChip(t, i, 30)
-                        Text(if (t.custom) "Мой №" + t.code.removePrefix(CraftPattern.MINE) else t.code, fontSize = 10.sp)
+                        ColorChip(t, i, 30, pat)
+                        Text(CraftStore.cellCodes(pat)[i], fontSize = 10.sp)
+                        if (t.custom) Text("№" + t.code.removePrefix(CraftPattern.MINE), fontSize = 9.sp, color = extra.dim)
                         Text(if (doneBy[i] >= counts[i]) "✓" else "${counts[i] - doneBy[i]}", fontSize = 10.sp, color = if (doneBy[i] >= counts[i]) extra.ok else extra.dim)
                     }
                 }

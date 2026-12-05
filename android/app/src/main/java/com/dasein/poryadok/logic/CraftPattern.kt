@@ -17,11 +17,18 @@ object CraftPattern {
     }
 
     /** Цвет палитры: номер DMC (по нему продаются нитки и стразы), название, RGB. Свои стразы — код «М1», «М2»… */
-    data class Thread(val code: String, val name: String, val rgb: Int) {
+    data class Thread(val code: String, val name: String, val rgb: Int, /** Для своих страз — ближайший номер DMC. */ val dmc: String = "") {
         /** Свой цвет из «Мои стразы» (определён по фото или добавлен вручную), а не номер каталога. */
         val custom get() = code.startsWith(MINE)
-        /** Подпись цвета: «DMC 321» или «Мой №3». */
-        val label get() = if (custom) "Мой №" + code.removePrefix(MINE) else "DMC $code"
+        /** Номер своих страз: «Мой №3»; у цветов каталога пусто. */
+        val mineLabel get() = if (custom) "Мой №" + code.removePrefix(MINE) else ""
+        /** Подпись цвета: «DMC 321», для своих страз — «DMC 321 · Мой №3». */
+        val label get() = when {
+            !custom -> "DMC $code"
+            ownCode(this) != null -> "Код ${ownCode(this)} · $mineLabel"
+            dmc.isNotBlank() -> "DMC $dmc · $mineLabel"
+            else -> mineLabel
+        }
     }
 
     /** Приставка кода своих страз. */
@@ -368,15 +375,27 @@ object CraftPattern {
     /** Символ цвета с номером [i]; если цветов больше, чем символов, — двузначные номера. */
     fun symbol(i: Int): String = SYMBOLS.getOrNull(i) ?: "${i + 1}"
 
-    /**
-     * Что писать на клетке в режиме «коды цветов»: номер DMC, а для своих страз — их собственный код, если он вписан
-     * в название (короткое, с цифрой: «3865», «A12»), иначе номер из «Моих страз» («3» — это «Мой №3»).
-     */
-    fun cellCode(t: Thread): String {
-        if (!t.custom) return t.code
+    /** Код, который пользователь сам вписал в название своих страз (короткий, с цифрой: «3865», «A12»). */
+    fun ownCode(t: Thread): String? {
         val name = t.name.trim()
-        val own = name.length in 1..6 && name.any { it.isDigit() } && name.none { it.isWhitespace() }
-        return if (own) name else t.code.removePrefix(MINE)
+        return name.takeIf { t.custom && it.length in 1..6 && it.any { c -> c.isDigit() } && it.none { c -> c.isWhitespace() } }
+    }
+
+    /** Что писать на клетке в режиме «коды цветов»: номер DMC, а для своих страз — вписанный код или ближайший DMC. */
+    fun cellCode(t: Thread): String = if (!t.custom) t.code else ownCode(t) ?: t.dmc.ifBlank { t.code.removePrefix(MINE) }
+
+    /**
+     * Подписи всех цветов схемы без повторов: если два разных цвета (обычно свои стразы) подобрались к одному номеру,
+     * второй получает «·2», чтобы клетки не путались.
+     */
+    fun cellCodes(colors: List<Thread>): List<String> {
+        val seen = HashMap<String, Int>()
+        return colors.map { t ->
+            val c = cellCode(t)
+            val n = (seen[c] ?: 0) + 1
+            seen[c] = n
+            if (n == 1) c else "$c·$n"
+        }
     }
 
     /** Размер подписи в клетке: длинный код уменьшается, чтобы помещаться по ширине. */
