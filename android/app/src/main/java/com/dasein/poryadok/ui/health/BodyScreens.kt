@@ -185,33 +185,6 @@ internal fun BodyHeaderCard(last: BodyMetric, readings: List<BodyMetric>, profil
     }
 }
 
-/** Карточка тренда (область 2): изменение за год и маленький график. Нажатие открывает экран тренда. */
-@Composable
-fun WeightTrendCard(readings: List<BodyMetric>, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val extra = LocalExtra.current
-    val today = Dates.today()
-    val pts = readings.filter { it.day > today - 365 }.let { if (it.size >= 2) it else readings.takeLast(30) }
-    Tile(modifier, onClick = onClick, padding = 12.dp) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Glyph("ui:stats", 22.dp)
-                    Text(btnLabel("  Тренд веса"), fontWeight = FontWeight.SemiBold)
-                }
-                if (pts.size >= 2) {
-                    val change = pts.last().weight - pts.first().weight
-                    Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.padding(top = 6.dp)) {
-                        Text(signed(change), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = if (change > 0) extra.warn else extra.ok)
-                        Text(btnLabel(" кг"), fontSize = 12.sp, color = extra.dim, modifier = Modifier.padding(bottom = 3.dp))
-                    }
-                    Text("с ${Dates.short(pts.first().day)} · сейчас ${fmt(pts.last().weight)} кг", fontSize = 11.sp, color = extra.dim)
-                } else Text(btnLabel("Нужно хотя бы два взвешивания"), fontSize = 12.sp, color = extra.dim, modifier = Modifier.padding(top = 6.dp))
-            }
-            if (pts.size >= 2) Sparkline(pts.map { it.weight.toFloat() }, Modifier.width(140.dp).height(56.dp))
-        }
-    }
-}
-
 private val WD = listOf("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс")
 
 /**
@@ -417,93 +390,6 @@ private fun AdviceCard(r: BodyReading, p: Person) {
         Line("train/26", "Жиры", a.fatDelta, "кг")
         Hint("body_advice", "Цель по жиру — верхняя граница здоровой зоны (${fmt(BodyComp.healthyFatTop(p))}%) при идеальном весе. Мышечная масса — сколько её нужно добавить до такого состава (терять мышцы не нужно: если их больше — 0). Это ориентир, а не норма: при силовых тренировках нормально весить больше идеального.", title = "Как считается")
     }
-}
-
-private enum class TrendPeriod(val label: String) { DAY("День"), WEEK("Неделя"), MONTH("Месяц"), CUSTOM("Свои") }
-
-/** Экран тренда (область 2): период, график с подписями точек, среднее, изменение, максимум и минимум. */
-@Composable
-fun WeightTrendScreen(nav: NavHostController) {
-    val data = rememberBodyData()
-    val extra = LocalExtra.current
-    val today = Dates.today()
-    var period by rememberSaveable { mutableStateOf(TrendPeriod.CUSTOM) }
-    var metric by rememberSaveable { mutableStateOf("weight") }
-    val first = data.readings.firstOrNull()?.day ?: today - 30
-    var from by rememberSaveable(first) { mutableStateOf(maxOf(first, today - 365)) }
-    var to by rememberSaveable { mutableStateOf(today) }
-    var pick by remember { mutableIntStateOf(0) }
-    val range = when (period) {
-        TrendPeriod.DAY -> today - 6..today
-        TrendPeriod.WEEK -> today - 7 * 12 + 1..today
-        TrendPeriod.MONTH -> today - 364..today
-        TrendPeriod.CUSTOM -> from..maxOf(from, to)
-    }
-    fun value(m: BodyMetric): Double? = when (metric) {
-        "weight" -> m.weight
-        "fat" -> m.fatPct
-        "bmi" -> BodyComp.bmi(m.weight, data.profile.heightCm)
-        "muscle" -> m.muscleKg ?: m.musclePct?.let { m.weight * it / 100 }
-        "visceral" -> m.visceral
-        else -> m.waterPct
-    }
-    val pts = data.readings.filter { it.day in range }.mapNotNull { m -> value(m)?.let { m.day to it } }
-    // День — каждое взвешивание (последнее за день), неделя и месяц — средние.
-    val series: List<Pair<Long, Double>> = when (period) {
-        TrendPeriod.WEEK -> pts.groupBy { Dates.weekStart(it.first) }.toSortedMap().map { (w, l) -> w to l.map { it.second }.average() }
-        TrendPeriod.MONTH -> pts.groupBy { Dates.day(it.first).withDayOfMonth(1).toEpochDay() }.toSortedMap().map { (m, l) -> m to l.map { it.second }.average() }
-        else -> pts.groupBy { it.first }.toSortedMap().map { (d, l) -> d to l.last().second }
-    }
-    Screen("Тренд", onBack = { nav.popBackStack() }) { pad ->
-        Column(Modifier.padding(pad).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
-            Segments(TrendPeriod.entries.map { it to it.label }, period, { period = it })
-            Gap(8.dp)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf("weight" to "Вес", "fat" to "Жир %", "bmi" to "ИМТ")
-                    .forEach { (k, l) -> Pill(l, metric == k) { metric = k } }
-            }
-            if (period == TrendPeriod.CUSTOM) Row(Modifier.padding(top = 8.dp)) {
-                FieldButton("С", Dates.full(from), Modifier.weight(1f)) { pick = 1 }
-                HGap(8.dp)
-                FieldButton("По", Dates.full(to), Modifier.weight(1f)) { pick = 2 }
-            }
-            Gap(10.dp)
-            Tile {
-                Text("${Dates.full(range.first)} — ${Dates.full(range.last)}", fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
-                Gap(8.dp)
-                if (series.size < 2) Text("Для графика нужно хотя бы два значения за период.", color = extra.dim, fontSize = 13.sp)
-                else {
-                    TrendChart(
-                        series, period == TrendPeriod.MONTH, Modifier.fillMaxWidth().height(260.dp), zoomable = true,
-                        unit = when (metric) { "weight", "muscle" -> "кг"; "fat", "water" -> "%"; else -> "" },
-                    )
-                    if (series.size >= 4) Text("Нажмите на точку — появится значение. Разведите два пальца, чтобы увеличить; листайте одним пальцем; двойное касание — весь период.", fontSize = 11.sp, color = extra.dim, modifier = Modifier.padding(top = 4.dp))
-                }
-            }
-            val t = BodyComp.trend(pts, range.first, range.last)
-            if (t != null) {
-                Gap(10.dp)
-                Tile {
-                    Text("За ${range.last - range.first + 1} дн. · ${t.count} измерений", fontSize = 12.sp, color = extra.dim)
-                    Row(Modifier.fillMaxWidth().padding(top = 10.dp)) {
-                        Column(Modifier.weight(1f)) { Text(fmt(t.avg), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold); Text(btnLabel("Среднее"), fontSize = 12.sp, color = extra.dim) }
-                        Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
-                            Text((if (t.change < 0) "↓ " else if (t.change > 0) "↑ " else "") + fmt(abs(t.change)), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold, color = if (t.change > 0 && metric != "muscle") extra.warn else extra.ok)
-                            Text(btnLabel("Изменение"), fontSize = 12.sp, color = extra.dim)
-                        }
-                    }
-                    Row(Modifier.fillMaxWidth().padding(top = 12.dp)) {
-                        Column(Modifier.weight(1f)) { Text(fmt(t.max.second), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold); Text("Максимум · ${Dates.full(t.max.first)}", fontSize = 12.sp, color = extra.dim) }
-                        Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) { Text(fmt(t.min.second), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold); Text("Минимум · ${Dates.full(t.min.first)}", fontSize = 12.sp, color = extra.dim) }
-                    }
-                }
-            }
-            HowTo("weight_trend")
-            Gap(24.dp)
-        }
-    }
-    if (pick == 1) DatePickDialog(from, { pick = 0 }, { it?.let { d -> from = d } }, allowClear = false)
-    if (pick == 2) DatePickDialog(to, { pick = 0 }, { it?.let { d -> to = d } }, allowClear = false)
 }
 
 /**

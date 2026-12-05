@@ -31,6 +31,31 @@ tap_text() {
   if [ -n "$xy" ]; then adb shell input tap $xy; else echo "не найдено: $1"; fi
   sleep 3
 }
+# Тенденции веса: плашка во вкладке «Вес», подробный раздел, свайп показателей, история.
+adb shell settings put global hide_error_dialogs 1 || true
+adb shell input keyevent KEYCODE_BACK
+adb shell "am start -n $PKG/.MainActivity --es route 'health?tab=1'"
+sleep 6
+adb shell input swipe 540 1700 540 900 600
+sleep 2
+adb exec-out screencap -p > shots/00_trend_1_card.png
+adb shell "am start -n $PKG/.MainActivity --es route 'weightTrend'"
+sleep 6
+adb exec-out screencap -p > shots/00_trend_2_screen.png
+adb shell input swipe 540 1800 540 800 600
+sleep 2
+adb exec-out screencap -p > shots/00_trend_3_carousel.png
+adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+cy=$(adb shell cat /sdcard/ui.xml 2>/dev/null | tr '>' '\n' | grep -m1 -F 'text="ИМТ"' | sed -E 's/.*bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]".*/\2 \4/' | awk 'NF==2{print int(($1+$2)/2)}')
+if [ -n "$cy" ]; then adb shell input swipe 900 $cy 200 $cy 250; sleep 3; fi
+adb exec-out screencap -p > shots/00_trend_4_swiped.png
+adb shell input swipe 540 1800 540 700 600
+sleep 2
+adb exec-out screencap -p > shots/00_trend_5_analysis.png
+tap_text "Исторические записи"
+adb exec-out screencap -p > shots/00_trend_6_history.png
+adb shell input keyevent KEYCODE_BACK
+
 # Ровные ряды плашек — в начале, пока эмулятор жив.
 # Системные окна эмулятора («Pixel Launcher не отвечает») закрывают снимки — прячем их.
 adb shell settings put global hide_error_dialogs 1 || true

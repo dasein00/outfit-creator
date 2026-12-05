@@ -94,7 +94,7 @@ object SectionIndex {
             }
             add(Dest("Сон", Routes.wellbeing(1), "d08/06", health))
             add(Dest("Вода", Routes.wellbeing(2), "d08/05", health))
-            add(Dest("Тренд веса", Routes.WEIGHT_TREND, "d08/02", health, "график веса"))
+            add(Dest("Тенденции", Routes.WEIGHT_TREND, "d08/02", health, "тренд веса график веса"))
             add(Dest("Сравнение замеров тела", Routes.BODY_COMPARE, "d08/02", health))
             add(Dest("Научный анализ тела", Routes.BODY_SCIENCE, "d08/02", health, "имт телосложение жир талия рост"))
             listOf("Программы", "Упражнения", "История тренировок", "Прогресс и рекорды", "Журнал").forEachIndexed { i, t ->

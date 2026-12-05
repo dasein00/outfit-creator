@@ -215,6 +215,8 @@ fun BodyTab(nav: NavHostController, profile: BodyProfile, weights: List<WeightEn
         fontSize = 12.sp, color = extra.dim, modifier = Modifier.padding(top = 4.dp),
     )
     Gap(8.dp)
+    TrendsCard(readings, profile, { nav.navigate(Routes.WEIGHT_TREND) })
+    Gap(8.dp)
     WeightGoalCard(profile, readings)
     Gap(8.dp)
     Tile(onClick = { nav.navigate(Routes.BODY_SCIENCE) }) { // открывает «Детали» → «Аналитика»
@@ -227,8 +229,6 @@ fun BodyTab(nav: NavHostController, profile: BodyProfile, weights: List<WeightEn
             }
         }
     }
-    Gap(8.dp)
-    WeightTrendCard(readings, { nav.navigate(Routes.WEIGHT_TREND) })
     Gap(8.dp)
     HcLinkCard(syncs, syncing, onSync = { sync() }) { io { Graph.prefs.update { it.copy(bodyHc = true) } }; sync() }
 

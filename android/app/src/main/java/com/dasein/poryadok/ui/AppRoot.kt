@@ -324,7 +324,7 @@ fun AppRoot(settings: Settings, deepLink: MutableState<String?>) {
             composable("kpImport?kind={kind}", arguments = listOf(navArgument("kind") { type = NavType.IntType; defaultValue = 0 })) {
                 com.dasein.poryadok.ui.media.KpImportScreen(nav, it.int("kind"))
             }
-            composable(Routes.WEIGHT_TREND) { com.dasein.poryadok.ui.health.WeightTrendScreen(nav) }
+            composable(Routes.WEIGHT_TREND) { com.dasein.poryadok.ui.health.TrendsScreen(nav) }
             composable(Routes.BODY_COMPARE) { com.dasein.poryadok.ui.health.BodyCompareScreen(nav) }
             composable(Routes.MORE) { MoreScreen(nav) }
 
