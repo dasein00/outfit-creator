@@ -99,7 +99,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
-/** Квадратик цвета с символом — как в таблице цветов набора. */
+/** Квадратик цвета с тем же кодом или символом, что на клетках схемы. */
 @Composable
 fun ColorChip(t: CraftPattern.Thread, index: Int, size: Int = 28) {
     val extra = LocalExtra.current
@@ -107,7 +107,11 @@ fun ColorChip(t: CraftPattern.Thread, index: Int, size: Int = 28) {
         Modifier.size(size.dp).clip(RoundedCornerShape(6.dp)).background(Color(t.rgb or (0xFF shl 24))).border(1.dp, extra.line, RoundedCornerShape(6.dp)),
         contentAlignment = Alignment.Center,
     ) {
-        Text(CraftPattern.symbol(index), fontSize = (size * .5f).sp, fontWeight = FontWeight.Bold, color = if (CraftPattern.symbolDark(t.rgb)) Color.Black else Color.White)
+        val ctx = LocalContext.current
+        val ver = CraftStore.labelsVersion.intValue
+        val codes = remember(ver) { CraftStore.codes(ctx) }
+        val label = if (codes) CraftPattern.cellCode(t) else CraftPattern.symbol(index)
+        Text(label, fontSize = CraftPattern.labelSize(size.toFloat(), label.length.coerceAtLeast(2)).coerceAtMost(size * .5f).sp, maxLines = 1, softWrap = false, fontWeight = FontWeight.Bold, color = if (CraftPattern.symbolDark(t.rgb)) Color.Black else Color.White)
     }
 }
 
@@ -256,10 +260,12 @@ fun CraftEditorScreen(nav: NavHostController, id: Long) {
         val pat = CraftStore.pattern(ctx, p0)
         pattern = pat
         preview = pat?.let { withContext(Dispatchers.Default) { CraftStore.preview(it, p0.kindEnum, (1400 / maxOf(it.width, it.height)).coerceIn(4, 24), p0.round) } }
-        symbols = pat?.let { withContext(Dispatchers.Default) { CraftStore.symbolChart(it, p0.chartStyle) } }
+        symbols = pat?.let { withContext(Dispatchers.Default) { CraftStore.symbolChart(it, p0.chartStyle, CraftStore.codes(ctx)) } }
         busy = false
     }
-    LaunchedEffect(p0.chartStyle) { pattern?.let { pt -> symbols = withContext(Dispatchers.Default) { CraftStore.symbolChart(pt, p0.chartStyle) } } }
+    val labelsVer = CraftStore.labelsVersion.intValue
+    val codes = remember(labelsVer) { CraftStore.codes(ctx) }
+    LaunchedEffect(p0.chartStyle, codes) { pattern?.let { pt -> symbols = withContext(Dispatchers.Default) { CraftStore.symbolChart(pt, p0.chartStyle, codes) } } }
     fun save(n: CraftProject) { project = n; CraftStore.save(ctx, n) }
     /** Изменение, которое пересчитает схему: если уже есть отметки выложенных клеток — сначала спросить. */
     fun update(f: (CraftProject) -> CraftProject) {
@@ -277,7 +283,7 @@ fun CraftEditorScreen(nav: NavHostController, id: Long) {
             busy = true
             message = runCatching {
                 withContext(Dispatchers.IO) {
-                    val b = CraftStore.legendCard(pat, p0)
+                    val b = CraftStore.legendCard(pat, p0, CraftStore.codes(ctx))
                     ctx.contentResolver.openOutputStream(uri)?.use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
                     b.recycle()
                 }
@@ -309,7 +315,7 @@ fun CraftEditorScreen(nav: NavHostController, id: Long) {
             busy = true
             message = runCatching {
                 withContext(Dispatchers.IO) {
-                    val b = CraftStore.chart(pat, p0)
+                    val b = CraftStore.chart(pat, p0, CraftStore.codes(ctx))
                     ctx.contentResolver.openOutputStream(uri)?.use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
                     b.recycle()
                 }
@@ -332,7 +338,7 @@ fun CraftEditorScreen(nav: NavHostController, id: Long) {
                         val pdf = File(dir, "$fileName.pdf")
                         pdf.outputStream().use { CraftStore.pdf(ctx, pat, p0, it) }
                         val png = File(dir, "$fileName — таблица цветов.png")
-                        val b = CraftStore.legendCard(pat, p0)
+                        val b = CraftStore.legendCard(pat, p0, CraftStore.codes(ctx))
                         png.outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
                         b.recycle()
                         listOf(pdf, png)
@@ -379,14 +385,19 @@ fun CraftEditorScreen(nav: NavHostController, id: Long) {
                 }
                 if (busy) CircularProgressIndicator()
             }
-            Text("Двумя пальцами — приблизить и рассмотреть символы", fontSize = 12.sp, color = extra.dim, modifier = Modifier.padding(top = 4.dp))
+            Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("На клетках:", fontSize = 13.sp, color = extra.dim)
+                Pill("Коды цветов", codes) { CraftStore.setCodes(ctx, true); view = 1 }
+                Pill("Значки", !codes) { CraftStore.setCodes(ctx, false); view = 1 }
+            }
+            Text("Двумя пальцами — приблизить и рассмотреть подписи", fontSize = 12.sp, color = extra.dim, modifier = Modifier.padding(top = 4.dp))
             // Цвета с символами — сразу под схемой, как таблица в наборе.
             pattern?.let { pt ->
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     pt.colors.forEachIndexed { i, t ->
                         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable { colorEdit = i }) {
                             ColorChip(t, i, 30)
-                            Text(t.code, fontSize = 10.sp, color = extra.dim)
+                            Text(if (t.custom) "Мой №" + t.code.removePrefix(CraftPattern.MINE) else t.code, fontSize = 10.sp, color = extra.dim)
                         }
                     }
                 }

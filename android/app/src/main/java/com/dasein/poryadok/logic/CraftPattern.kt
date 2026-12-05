@@ -368,6 +368,20 @@ object CraftPattern {
     /** Символ цвета с номером [i]; если цветов больше, чем символов, — двузначные номера. */
     fun symbol(i: Int): String = SYMBOLS.getOrNull(i) ?: "${i + 1}"
 
+    /**
+     * Что писать на клетке в режиме «коды цветов»: номер DMC, а для своих страз — их собственный код, если он вписан
+     * в название (короткое, с цифрой: «3865», «A12»), иначе номер из «Моих страз» («3» — это «Мой №3»).
+     */
+    fun cellCode(t: Thread): String {
+        if (!t.custom) return t.code
+        val name = t.name.trim()
+        val own = name.length in 1..6 && name.any { it.isDigit() } && name.none { it.isWhitespace() }
+        return if (own) name else t.code.removePrefix(MINE)
+    }
+
+    /** Размер подписи в клетке: длинный код уменьшается, чтобы помещаться по ширине. */
+    fun labelSize(cell: Float, length: Int): Float = minOf(cell * .7f, cell * 1.45f / length.coerceAtLeast(1))
+
     /** Чёрный или белый символ поверх цвета — что читается лучше. */
     fun symbolDark(rgb: Int): Boolean = lab(rgb)[0] > 55
 

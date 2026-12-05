@@ -76,6 +76,8 @@ fun CraftWorkScreen(nav: NavHostController, id: Long) {
     var version by remember { mutableIntStateOf(0) }
     var selected by remember { mutableStateOf<Int?>(null) }
     var markMode by remember { mutableStateOf(false) }
+    val labelsVer = CraftStore.labelsVersion.intValue
+    val codes = remember(labelsVer) { CraftStore.codes(ctx) }
     LaunchedEffect(Unit) {
         val p = project ?: return@LaunchedEffect
         val pat = CraftStore.pattern(ctx, p) ?: return@LaunchedEffect
@@ -104,11 +106,14 @@ fun CraftWorkScreen(nav: NavHostController, id: Long) {
             Column(Modifier.padding(horizontal = 12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Готово ${doneTotal} из $total · ${if (total > 0) doneTotal * 100 / total else 0} %", Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+                    Pill(if (codes) "Коды" else "Значки", false) { CraftStore.setCodes(ctx, !codes) }
+                    com.dasein.poryadok.ui.common.HGap(6.dp)
                     Pill(if (markMode) "✓ Отмечаю" else "Отмечать", markMode) { markMode = !markMode }
                 }
                 Bar(if (total > 0) doneTotal.toFloat() / total else 0f, extra.ok, Modifier.padding(vertical = 4.dp))
                 Text(
-                    if (markMode) "Касание или проведение пальцем отмечает клетки" + (selected?.let { " цвета «${CraftPattern.symbol(it)}»" } ?: "") + ". Двумя пальцами — двигать и приближать."
+                    if (markMode) "Касание или проведение пальцем отмечает клетки" + (selected?.let { " цвета «${CraftStore.cellLabel(pat, it, codes)}»" } ?: "") + ". Двумя пальцами — двигать и приближать."
+                    else if (codes) "Приблизьте — на клетках появятся коды цветов. Касание клетки подсвечивает её цвет."
                     else "Касание клетки подсвечивает её цвет. Двумя пальцами или одним — двигать, щипок — приблизить.",
                     fontSize = 11.sp, color = extra.dim,
                 )
@@ -186,8 +191,8 @@ fun CraftWorkScreen(nav: NavHostController, id: Long) {
                     val x0 = ((-ox) / cell).toInt().coerceAtLeast(0); val x1 = ((size.width - ox) / cell).toInt().coerceAtMost(pat.width - 1)
                     val y0 = ((-oy) / cell).toInt().coerceAtLeast(0); val y1 = ((size.height - oy) / cell).toInt().coerceAtMost(pat.height - 1)
                     val sel = selected
-                    val showSym = cell >= 11f
-                    symPaint.textSize = cell * .66f
+                    // Код из нескольких знаков читается только в крупной клетке — приблизьте щипком.
+                    val showSym = cell >= if (codes) 20f else 11f
                     drawIntoCanvas { cv ->
                         val nc = cv.nativeCanvas
                         for (y in y0..y1) for (x in x0..x1) {
@@ -209,7 +214,9 @@ fun CraftWorkScreen(nav: NavHostController, id: Long) {
                                     dim -> 0x33000000
                                     else -> 0xFF000000.toInt()
                                 }
-                                nc.drawText(CraftPattern.symbol(c), l + cell / 2, t + cell * .74f, symPaint)
+                                val label = CraftStore.cellLabel(pat, c, codes)
+                                symPaint.textSize = CraftPattern.labelSize(cell, label.length)
+                                nc.drawText(label, l + cell / 2, t + cell / 2 + symPaint.textSize * .36f, symPaint)
                             }
                         }
                     }
@@ -237,7 +244,7 @@ fun CraftWorkScreen(nav: NavHostController, id: Long) {
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         ColorChip(t, i, 30)
-                        Text(t.code, fontSize = 10.sp)
+                        Text(if (t.custom) "Мой №" + t.code.removePrefix(CraftPattern.MINE) else t.code, fontSize = 10.sp)
                         Text(if (doneBy[i] >= counts[i]) "✓" else "${counts[i] - doneBy[i]}", fontSize = 10.sp, color = if (doneBy[i] >= counts[i]) extra.ok else extra.dim)
                     }
                 }

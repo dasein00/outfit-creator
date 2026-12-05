@@ -272,23 +272,32 @@ object CraftStore {
         return bmp
     }
 
-    /** Клетка схемы: фон по стилю и символ цвета. */
-    fun drawCell(c: Canvas, l: Float, t: Float, cell: Float, idx: Int, p: CraftPattern.Pattern, style: Int, fill: Paint, sym: Paint) {
+    /** Что писать на клетках: коды цветов (по умолчанию) или символы. Общая настройка для экрана, работы и печати. */
+    val labelsVersion = androidx.compose.runtime.mutableIntStateOf(0)
+    fun codes(ctx: Context): Boolean = sp(ctx).getBoolean("craft_codes", true)
+    fun setCodes(ctx: Context, on: Boolean) { sp(ctx).edit().putBoolean("craft_codes", on).apply(); labelsVersion.intValue++ }
+
+    /** Подпись цвета [idx]: код или символ. */
+    fun cellLabel(p: CraftPattern.Pattern, idx: Int, codes: Boolean): String = if (codes) CraftPattern.cellCode(p.colors[idx]) else CraftPattern.symbol(idx)
+
+    /** Клетка схемы: фон по стилю и код или символ цвета. */
+    fun drawCell(c: Canvas, l: Float, t: Float, cell: Float, idx: Int, p: CraftPattern.Pattern, style: Int, fill: Paint, sym: Paint, codes: Boolean) {
         if (idx < 0) { fill.color = Color.WHITE; c.drawRect(l, t, l + cell, t + cell, fill); return }
         val rgb = p.colors[idx].rgb
         val bg = when (style) { 1 -> tint(rgb); 2 -> Color.WHITE; else -> rgb or (0xFF shl 24) }
         fill.color = bg
         c.drawRect(l, t, l + cell, t + cell, fill)
         sym.color = if (style == 0 && !CraftPattern.symbolDark(rgb)) Color.WHITE else Color.BLACK
-        sym.textSize = cell * .7f
-        c.drawText(CraftPattern.symbol(idx), l + cell / 2f, t + cell * .75f, sym)
+        val label = cellLabel(p, idx, codes)
+        sym.textSize = CraftPattern.labelSize(cell, label.length)
+        c.drawText(label, l + cell / 2f, t + cell / 2f + sym.textSize * .36f, sym)
     }
 
     /**
      * Карточка «таблица цветов», как в наборах: слева таблица — № цвета, клетка с символом (маркировка на холсте), номер DMC и сколько нужно;
      * справа — миниатюра готовой работы в рамке.
      */
-    fun legendCard(p: CraftPattern.Pattern, pr: CraftProject): Bitmap {
+    fun legendCard(p: CraftPattern.Pattern, pr: CraftProject, codes: Boolean): Bitmap {
         val kind = pr.kindEnum
         val counts = p.counts()
         val rowH = 56
@@ -316,7 +325,7 @@ object CraftStore {
             val cx = floatArrayOf(x0, x0 + 90, x0 + 230, x0 + 380, x0 + colW)
             for (x in cx) c.drawLine(x, y0, x, y0 + 110 + rows * rowH, line)
             c.drawText("№", x0 + 30, y0 + 44, head); c.drawText("цвета", x0 + 8, y0 + 80, small)
-            c.drawText("Символ", cx[1] + 14, y0 + 44, head); c.drawText("на холсте", cx[1] + 12, y0 + 80, small)
+            c.drawText(if (codes) "Код" else "Символ", cx[1] + 14, y0 + 44, head); c.drawText("на холсте", cx[1] + 12, y0 + 80, small)
             c.drawText("DMC", cx[2] + 40, y0 + 44, head); c.drawText(unitTitle, cx[2] + 30, y0 + 80, small)
             c.drawText("Нужно", cx[3] + 60, y0 + 44, head); c.drawText(kind.unit, cx[3] + 60, y0 + 80, small)
             for (r in 0 until rows) {
@@ -325,7 +334,7 @@ object CraftStore {
                 c.drawLine(x0, y + rowH, x0 + colW, y + rowH, line)
                 if (i >= p.colors.size) continue
                 c.drawText("${i + 1}", x0 + 24, y + 40, txt)
-                drawCell(c, cx[1] + 30, y + 4, rowH - 8f, i, p, 0, fill, sym)
+                drawCell(c, cx[1] + 30, y + 4, rowH - 8f, i, p, 0, fill, sym, codes)
                 c.drawText(p.colors[i].code, cx[2] + 20, y + 40, txt)
                 val n = CraftPattern.need(kind, counts[i], pr.count)
                 c.drawText("${counts[i]} · ${fmt(n.amount)} ${n.unit}", cx[3] + 14, y + 38, small)
@@ -348,12 +357,14 @@ object CraftStore {
     }
 
     /** Схема с символами для экрана: клетки в выбранном виде, символы, сетка через 10 (размер ограничен, чтобы хватило памяти). */
-    fun symbolChart(p: CraftPattern.Pattern, style: Int): Bitmap {
-        val cell = (2400 / maxOf(p.width, p.height)).coerceIn(8, 28)
+    fun symbolChart(p: CraftPattern.Pattern, style: Int, codes: Boolean): Bitmap {
+        // Коду из нескольких знаков нужна клетка крупнее; общий размер ограничен (около 9 мегапикселей).
+        val cell = if (codes) kotlin.math.sqrt(9_000_000.0 / (p.width * p.height)).toInt().coerceIn(10, 36)
+        else (2400 / maxOf(p.width, p.height)).coerceIn(8, 28)
         val bmp = Bitmap.createBitmap(p.width * cell, p.height * cell, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp); c.drawColor(Color.WHITE)
         val fill = Paint(); val sym = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; typeface = Typeface.DEFAULT_BOLD }
-        for (y in 0 until p.height) for (x in 0 until p.width) drawCell(c, x * cell.toFloat(), y * cell.toFloat(), cell.toFloat(), p.cells[y * p.width + x], p, style, fill, sym)
+        for (y in 0 until p.height) for (x in 0 until p.width) drawCell(c, x * cell.toFloat(), y * cell.toFloat(), cell.toFloat(), p.cells[y * p.width + x], p, style, fill, sym, codes)
         gridLines(c, 0f, 0f, cell.toFloat(), 0, 0, p.width, p.height)
         return bmp
     }
@@ -366,7 +377,7 @@ object CraftStore {
     }
 
     /** Печатная схема одним PNG: символы, сетка через 10, номера по краям и легенда. */
-    fun chart(p: CraftPattern.Pattern, pr: CraftProject): Bitmap {
+    fun chart(p: CraftPattern.Pattern, pr: CraftProject, codes: Boolean): Bitmap {
         val kind = pr.kindEnum
         val cell = (3000 / maxOf(p.width, p.height)).coerceIn(12, 30)
         val margin = cell * 2
@@ -380,7 +391,7 @@ object CraftStore {
         val c = Canvas(bmp); c.drawColor(Color.WHITE)
         val fill = Paint(); val sym = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; typeface = Typeface.DEFAULT_BOLD }
         val ox = margin.toFloat(); val oy = margin.toFloat()
-        for (y in 0 until p.height) for (x in 0 until p.width) drawCell(c, ox + x * cell, oy + y * cell, cell.toFloat(), p.cells[y * p.width + x], p, pr.chartStyle, fill, sym)
+        for (y in 0 until p.height) for (x in 0 until p.width) drawCell(c, ox + x * cell, oy + y * cell, cell.toFloat(), p.cells[y * p.width + x], p, pr.chartStyle, fill, sym, codes)
         gridLines(c, ox, oy, cell.toFloat(), 0, 0, p.width, p.height)
         val num = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF333333.toInt(); textSize = cell * .7f; textAlign = Paint.Align.CENTER }
         for (x in 10..p.width step 10) { c.drawText("$x", ox + x * cell, oy - cell * .4f, num); c.drawText("$x", ox + x * cell, oy + gridH + cell * 1.1f, num) }
@@ -395,7 +406,7 @@ object CraftStore {
         val colW = (W - ox * 2) / cols
         p.colors.forEachIndexed { i, t ->
             val cx = ox + (i / legendRows) * colW; val cy = ly + (i % legendRows) * rowH
-            drawCell(c, cx, cy - 26, 30f, i, p, pr.chartStyle, fill, sym)
+            drawCell(c, cx, cy - 26, 30f, i, p, pr.chartStyle, fill, sym, codes)
             val n = CraftPattern.need(kind, counts[i], pr.count)
             c.drawText("${t.label}  ${t.name} — ${counts[i]} ${kind.unit}, ${fmt(n.amount)} ${n.unit}", cx + 42, cy, txt)
         }
@@ -433,6 +444,7 @@ object CraftStore {
 
     suspend fun pdf(ctx: Context, p: CraftPattern.Pattern, pr: CraftProject, out: OutputStream, paperW: Int = 210, paperH: Int = 297, mode: Int = PRINT_FIT) = withContext(Dispatchers.IO) {
         val realSize = mode == PRINT_REAL
+        val codes = codes(ctx)
         val doc = PdfDocument()
         val pw = pt(paperW.toDouble()).toInt(); val ph = pt(paperH.toDouble()).toInt()
         val m = pt(8.0)
@@ -462,7 +474,7 @@ object CraftStore {
                 "${pr.name} · вся схема на одном листе · ${paperW}×${paperH} мм${if (land) " (альбомно)" else ""} · ${p.width}×${p.height} клеток · клетка ${fmt(fc * 25.4 / 72.0)} мм",
                 m, m + 9 * scale, txt,
             )
-            for (y in 0 until p.height) for (x in 0 until p.width) drawCell(c, ox + x * fc, oy + y * fc, fc, p.cells[y * p.width + x], p, pr.chartStyle, fill, sym)
+            for (y in 0 until p.height) for (x in 0 until p.width) drawCell(c, ox + x * fc, oy + y * fc, fc, p.cells[y * p.width + x], p, pr.chartStyle, fill, sym, codes)
             gridLines(c, ox, oy, fc, 0, 0, p.width, p.height)
             val num = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF333333.toInt(); textSize = (fc * 1.2f).coerceIn(4f, 8f * scale); textAlign = Paint.Align.CENTER }
             for (x in 9 until p.width step 10) c.drawText("${x + 1}", ox + (x + .5f) * fc, oy - 2, num)
@@ -497,12 +509,12 @@ object CraftStore {
             }
             val rows = if (first) firstRows else nextRows
             val headTxt = Paint(txt).apply { typeface = Typeface.DEFAULT_BOLD }
-            c.drawText("№ · символ · номер DMC · название · клеток · сколько купить", m, y, headTxt); y += rowH
+            c.drawText("№ · на схеме · номер цвета · название · клеток · сколько купить", m, y, headTxt); y += rowH
             repeat(rows) {
                 if (i >= p.colors.size) return@repeat
                 val t = p.colors[i]
                 c.drawText("${i + 1}", m, y, txt)
-                drawCell(c, m + 18 * scale, y - 10 * scale, 12f * scale, i, p, pr.chartStyle, fill, sym)
+                drawCell(c, m + 18 * scale, y - 10 * scale, 12f * scale, i, p, pr.chartStyle, fill, sym, codes)
                 val n = CraftPattern.need(kind, counts[i], pr.count)
                 c.drawText("${t.label}   ${t.name}   ${counts[i]}   ${fmt(n.amount)} ${n.unit}", m + 38 * scale, y, txt)
                 y += rowH; i++
@@ -521,7 +533,7 @@ object CraftStore {
             val cols = minOf(perX, p.width - x0); val rows = minOf(perY, p.height - y0)
             c.drawText("${pr.name} · часть ${sy * sheetsX + sx + 1} из ${sheetsX * sheetsY} (ряд листов ${sy + 1}, колонка ${sx + 1}) · столбцы ${x0 + 1}–${x0 + cols}, ряды ${y0 + 1}–${y0 + rows}", m, m + 10 * scale, txt)
             val ox = m + 14 * scale; val oy = top
-            for (y in 0 until rows) for (x in 0 until cols) drawCell(c, ox + x * cell, oy + y * cell, cell, p.cells[(y0 + y) * p.width + x0 + x], p, pr.chartStyle, fill, sym)
+            for (y in 0 until rows) for (x in 0 until cols) drawCell(c, ox + x * cell, oy + y * cell, cell, p.cells[(y0 + y) * p.width + x0 + x], p, pr.chartStyle, fill, sym, codes)
             gridLines(c, ox, oy, cell, x0, y0, cols, rows)
             for (x in 0 until cols) if ((x0 + x + 1) % 10 == 0) c.drawText("${x0 + x + 1}", ox + (x + .5f) * cell, oy - 2, num)
             num.textAlign = Paint.Align.RIGHT

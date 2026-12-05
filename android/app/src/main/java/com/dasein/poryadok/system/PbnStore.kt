@@ -84,9 +84,16 @@ object PbnStore {
     }
 
     /** Отмеченные цвета из каталога материала. По умолчанию — средний набор (24 карандаша, 24 маркера, 12 красок). */
-    fun owned(ctx: Context, m: PaintByNumbers.Medium = PaintByNumbers.Medium.PENCIL): Set<String> =
-        sp(ctx).getString(ownedKey(m), null)?.split(',')?.filter { it.isNotBlank() }?.toSet()
+    fun owned(ctx: Context, m: PaintByNumbers.Medium = PaintByNumbers.Medium.PENCIL): Set<String> {
+        // Набор акриловых ручек — все 72 цвета: один раз отмечаем их, дальше отметки снова меняются как обычно.
+        if (m == PaintByNumbers.Medium.ACRYLIC_PEN && !sp(ctx).getBoolean("pbn_acrylic_pen_72", false)) {
+            val all = m.catalog.map { it.code }.toSet()
+            sp(ctx).edit().putString(ownedKey(m), all.joinToString(",")).putBoolean("pbn_acrylic_pen_72", true).apply()
+            return all
+        }
+        return sp(ctx).getString(ownedKey(m), null)?.split(',')?.filter { it.isNotBlank() }?.toSet()
             ?: (if (m == PaintByNumbers.Medium.PAINT) m.sets[0] else m.sets[1]).second.toSet()
+    }
 
     fun setOwned(ctx: Context, s: Set<String>, m: PaintByNumbers.Medium = PaintByNumbers.Medium.PENCIL) {
         sp(ctx).edit().putString(ownedKey(m), s.joinToString(",")).apply(); version.intValue++

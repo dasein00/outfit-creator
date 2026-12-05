@@ -229,6 +229,8 @@ internal fun TrendLineChart(
         val perDay = w * z.scale / span
         val step = ceil((sample + 8.dp.toPx()) / perDay).toLong().coerceAtLeast(1L)
         var d = window.last
+        // Подписи идут справа налево; та, что наехала бы на соседнюю, пропускается.
+        var taken = Float.MAX_VALUE
         while (d >= window.first) {
             val px = x(d)
             if (px >= -sample && px <= plotRight) {
@@ -236,7 +238,11 @@ internal fun TrendLineChart(
                 val date = Dates.day(d)
                 val s = if (step > 20) "%02d.%02d".format(date.monthValue, date.year % 100) else "%02d.%02d".format(date.dayOfMonth, date.monthValue)
                 val t = measurer.measure(s, labelStyle)
-                drawText(t, topLeft = Offset((px - t.size.width / 2).coerceIn(0f, plotRight - t.size.width), top + h + 4.dp.toPx()))
+                val left = (px - t.size.width / 2).coerceIn(0f, plotRight - t.size.width)
+                if (left + t.size.width + 4.dp.toPx() <= taken) {
+                    drawText(t, topLeft = Offset(left, top + h + 4.dp.toPx()))
+                    taken = left
+                }
             }
             d -= step
         }

@@ -31,6 +31,46 @@ tap_text() {
   if [ -n "$xy" ]; then adb shell input tap $xy; else echo "не найдено: $1"; fi
   sleep 3
 }
+# Рукоделие: ручки в картинах по номерам и алмазная мозаика с кодами цветов на схеме (фото — нарисованная картинка).
+tap_desc() {
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+  xy=$(adb shell cat /sdcard/ui.xml 2>/dev/null | tr '>' '\n' | grep -m1 -E "content-desc=\"$1" | sed -E 's/.*bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]".*/\1 \2 \3 \4/' | awk 'NF==4{print int(($1+$3)/2), int(($2+$4)/2)}')
+  if [ -n "$xy" ]; then adb shell input tap $xy; else echo "не найдено: $1"; fi
+  sleep 3
+}
+adb shell settings put global hide_error_dialogs 1 || true
+adb shell input keyevent KEYCODE_BACK
+adb push .github/scripts/fixtures/craft_photo.png /sdcard/Pictures/craft_photo.png
+adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Pictures/craft_photo.png
+adb shell "am start -n $PKG/.MainActivity --es route 'craft'"
+sleep 6
+tap_text "Картины по номерам"
+tap_text "Цветные ручки"
+adb shell input swipe 540 1700 540 900 600
+sleep 2
+adb exec-out screencap -p > shots/00_craft_1_pens.png
+adb shell input swipe 540 700 540 2000 300
+sleep 1
+adb shell input swipe 540 700 540 2000 300
+sleep 1
+tap_text "Алмазная мозаика"
+tap_desc "Новая схема"
+sleep 3
+adb exec-out screencap -p > shots/00_craft_2_picker.png
+tap_desc "(Photo|Фото|Media)"
+sleep 8
+adb exec-out screencap -p > shots/00_craft_3_mosaic.png
+adb shell input swipe 540 1800 540 1100 600
+sleep 2
+adb exec-out screencap -p > shots/00_craft_4_mosaic_table.png
+tap_text "Выкладывать"
+sleep 3
+adb exec-out screencap -p > shots/00_craft_5_work.png
+adb shell input keyevent KEYCODE_BACK
+adb shell am force-stop $PKG
+adb shell am start -W -n $PKG/.MainActivity
+sleep 5
+
 # Тенденции веса: плашка во вкладке «Вес», подробный раздел, свайп показателей, история.
 adb shell settings put global hide_error_dialogs 1 || true
 adb shell input keyevent KEYCODE_BACK
