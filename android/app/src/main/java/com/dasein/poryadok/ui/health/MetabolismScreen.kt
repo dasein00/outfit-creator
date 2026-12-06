@@ -84,7 +84,8 @@ fun MetabolismScreen(nav: NavHostController) {
         )
         return Split(b.rest, b.activity, strength, cardio, other)
     }
-    val days = (6 downTo 0).map { today - it }
+    val period = com.dasein.poryadok.ui.common.rememberPeriod("metabolism", 7)
+    val days = period.days
     val perDay = days.map { split(it) }
     val shown = if (week) perDay.reduce { a, b -> a + b } else perDay.last()
 
@@ -98,7 +99,7 @@ fun MetabolismScreen(nav: NavHostController) {
 
     Screen("Метаболизм", onBack = { nav.popBackStack() }) { pad ->
         Column(Modifier.padding(pad).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
-            Segments(listOf(false to "Сегодня", true to "7 дней"), week, { week = it })
+            Segments(listOf(false to "Сегодня", true to "За период"), week, { week = it })
             Gap(12.dp)
             Tile {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -130,19 +131,21 @@ fun MetabolismScreen(nav: NavHostController) {
                     Bar(share, c, Modifier.padding(top = 4.dp, bottom = 4.dp))
                 }
                 Text(
-                    if (week) "За 7 дней, включая сегодняшний неполный." else "Базовый обмен учитывается по мере прошедшего времени: за сутки он составит ${restDay.toInt()} ккал.",
+                    if (week) "За выбранный период (${days.size} дн.), включая сегодняшний неполный." else "Базовый обмен учитывается по мере прошедшего времени: за сутки он составит ${restDay.toInt()} ккал.",
                     fontSize = 12.sp, color = extra.dim, modifier = Modifier.padding(top = 6.dp),
                 )
             }
             SectionTitle("Сожжено по дням")
             Tile {
+                com.dasein.poryadok.ui.common.PeriodChooser(period)
+                Gap(8.dp)
                 BarChart(
-                    perDay.map { it.total.toFloat() }, days.map { Dates.short(it) }, Palette.item(0), highlight = days.lastIndex,
+                    perDay.map { it.total.toFloat() }, days.map { Dates.short(it) }, Palette.item(0), highlight = days.lastIndex, thin = true,
                     target = restDay.toFloat().takeIf { it > 0 },
                     format = { "${it.toInt()} ккал" },
                     bubble = { i -> val s = perDay[i]; "${Dates.short(days[i])}: ${s.total} ккал\nбазовый обмен ${s.rest}\nходьба ${s.steps} · тренировки ${s.strength + s.cardio + s.other}" },
                 )
-                Text(btnLabel("Пунктир — ваш базовый обмен за сутки."), fontSize = 12.sp, color = extra.dim, modifier = Modifier.padding(top = 6.dp))
+                Text(btnLabel("Пунктир — ваш базовый обмен за сутки. Два пальца — масштаб, двойное касание — весь период."), fontSize = 12.sp, color = extra.dim, modifier = Modifier.padding(top = 6.dp))
             }
             SectionTitle("Как это считается")
             Tile {

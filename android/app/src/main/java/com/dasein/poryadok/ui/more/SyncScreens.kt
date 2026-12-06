@@ -169,15 +169,19 @@ fun StepsScreen(nav: NavHostController, settings: AppSettings) {
             val lastKg by observe<Double?>(null) { Graph.dao.weights().map { it.lastOrNull()?.kg } }
             StepsByHour(today, dayLogs.firstOrNull { it.day == today }?.steps ?: 0, profile?.heightCm, lastKg ?: profile?.startWeight ?: 70.0, settings.stepsSyncedAt, settings)
 
-            SectionTitle("Последние 14 дней")
-            val days = (13 downTo 0).map { today - it }
+            SectionTitle("Шаги по дням")
+            val period = com.dasein.poryadok.ui.common.rememberPeriod("steps", 14)
+            com.dasein.poryadok.ui.common.PeriodChooser(period)
+            Gap(8.dp)
+            val days = period.days
             BarChart(
                 days.map { d -> (dayLogs.firstOrNull { it.day == d }?.steps ?: 0).toFloat() },
                 days.map { Dates.day(it).dayOfMonth.toString() },
-                extra.ok, highlight = 13, target = goal.toFloat(),
+                extra.danger, highlight = days.lastIndex, target = goal.toFloat(), thin = true,
                 format = { v -> chartNumber(v) + " " + com.dasein.poryadok.logic.plural(v.toInt(), "шаг", "шага", "шагов") },
+                bubble = { i -> Dates.full(days[i]) + "\n" + chartNumber((dayLogs.firstOrNull { it.day == days[i] }?.steps ?: 0).toFloat()) + " " + com.dasein.poryadok.logic.plural(dayLogs.firstOrNull { it.day == days[i] }?.steps ?: 0, "шаг", "шага", "шагов") },
             )
-            Text("Нажмите на столбик — над ним появится число шагов. Разведите два пальца, чтобы увеличить; двойное касание — все 14 дней.", fontSize = 11.sp, color = extra.dim, modifier = Modifier.padding(top = 4.dp))
+            Text("Нажмите на столбик — появится плашка с датой и шагами. Два пальца — масштаб, двойное касание — весь период. Пунктир — цель.", fontSize = 11.sp, color = extra.dim, modifier = Modifier.padding(top = 4.dp))
 
             SectionTitle("Health Connect — любые фитнес-приложения")
             Tile {

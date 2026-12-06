@@ -81,6 +81,7 @@ fun BarChart(
     target: Float? = null,
     format: (Float) -> String = { chartNumber(it) },
     bubble: ((Int) -> String)? = null,
+    thin: Boolean = false,
 ) {
     val extra = LocalExtra.current
     val dim = extra.dim
@@ -127,7 +128,19 @@ fun BarChart(
                 if (x0 + slot < ax || x0 > size.width) return@forEachIndexed
                 val bh = h * (v / maxV)
                 val active = if (sel >= 0) i == sel else (highlight == -1 || i == highlight)
-                drawRoundRect(
+                if (thin) {
+                    // Тонкий скруглённый столбик с градиентом от светлого к насыщенному.
+                    val tw = bw.coerceAtMost(9.dp.toPx()).coerceAtLeast(2f)
+                    val th = bh.coerceAtLeast(tw)
+                    val al = if (active) 1f else .45f
+                    val top = topPad + h - th
+                    drawRoundRect(
+                        androidx.compose.ui.graphics.Brush.verticalGradient(
+                            listOf(androidx.compose.ui.graphics.lerp(color, Color.White, .35f).copy(alpha = al), color.copy(alpha = al)), startY = top, endY = topPad + h,
+                        ),
+                        Offset(x0 + (slot - tw) / 2, top), Size(tw, th), CornerRadius(tw / 2, tw / 2),
+                    )
+                } else drawRoundRect(
                     if (active) color else color.copy(alpha = .45f), Offset(x0 + (slot - bw) / 2, topPad + h - bh), Size(bw, bh.coerceAtLeast(2f)),
                     CornerRadius(6f, 6f),
                 )
