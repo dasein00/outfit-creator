@@ -17,6 +17,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
@@ -484,3 +485,91 @@ fun Radar(values: List<Float>, labels: List<String>, color: Color, modifier: Mod
         }
     }
 }
+
+/**
+ * Почасовой график (шаги за день): тонкие скруглённые столбики с градиентом, справа подписи оси и тонкие линии сетки,
+ * снизу часы 0, 4, … 24. Нажатие на столбик показывает плашку с двумя строками ([title] и [subtitle]),
+ * соединённую с вершиной столбика тонкой вертикальной линией; повторное нажатие скрывает её.
+ */
+@Composable
+fun HourlyBarChart(
+    values: List<Float>,
+    color: Color,
+    modifier: Modifier = Modifier,
+    height: Dp = 150.dp,
+    title: (Int) -> String,
+    subtitle: (Int) -> String,
+) {
+    val extra = LocalExtra.current
+    val dim = extra.dim
+    val measurer = rememberTextMeasurer()
+    val axisStyle = TextStyle(fontSize = 10.sp, color = dim)
+    val boldStyle = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.White, textAlign = TextAlign.Center)
+    val smallStyle = TextStyle(fontSize = 12.sp, color = Color.White, textAlign = TextAlign.Center)
+    var sel by androidx.compose.runtime.remember(values) { androidx.compose.runtime.mutableIntStateOf(-1) }
+    val ticks = axisTicks(values.maxOrNull() ?: 0f)
+    val maxV = ticks.last().coerceAtLeast(1f)
+    val tickLabels = ticks.map { axisNumber(it) }
+    val n = values.size.coerceAtLeast(1)
+    val d = LocalDensity.current
+    val axW = (tickLabels.maxOfOrNull { measurer.measure(it, axisStyle).size.width } ?: 0) + with(d) { 8.dp.toPx() }
+    val labelH = with(d) { 18.dp.toPx() }
+    val topPad = with(d) { 52.dp.toPx() }
+    val light = androidx.compose.ui.graphics.lerp(color, Color.White, .35f)
+    Canvas(
+        modifier.fillMaxWidth().height(height + 18.dp + 52.dp)
+            .androidx_pointerTap(n, axW) { i -> sel = if (i == sel) -1 else i },
+    ) {
+        val pw = size.width - axW
+        val h = size.height - labelH - topPad
+        val slot = pw / n
+        val bw = (slot * .42f).coerceAtMost(with(d) { 9.dp.toPx() })
+        ticks.forEachIndexed { i, t ->
+            val y = topPad + h * (1 - t / maxV)
+            drawLine(dim.copy(alpha = .25f), Offset(0f, y), Offset(pw, y), 1f)
+            val tl = measurer.measure(tickLabels[i], axisStyle)
+            drawText(tl, topLeft = Offset(pw + 6f, y - tl.size.height / 2))
+        }
+        values.forEachIndexed { i, v ->
+            if (v <= 0f) return@forEachIndexed
+            val bh = (h * (v / maxV)).coerceAtLeast(bw)
+            val x = i * slot + (slot - bw) / 2
+            val top = topPad + h - bh
+            val a = if (sel < 0 || i == sel) 1f else .45f
+            drawRoundRect(
+                androidx.compose.ui.graphics.Brush.verticalGradient(listOf(light.copy(alpha = a), color.copy(alpha = a)), startY = top, endY = topPad + h),
+                Offset(x, top), Size(bw, bh), CornerRadius(bw / 2, bw / 2),
+            )
+        }
+        for (hr in 0..24 step 4) {
+            val t = measurer.measure(hr.toString(), axisStyle)
+            val cx = hr * slot
+            drawText(t, topLeft = Offset((cx - t.size.width / 2).coerceIn(0f, (pw - t.size.width).coerceAtLeast(0f)), topPad + h + 4f))
+        }
+        if (sel in values.indices) {
+            val cx = sel * slot + slot / 2
+            val barTop = topPad + h - (h * (values[sel] / maxV)).coerceAtLeast(bw)
+            val t1 = measurer.measure(title(sel), boldStyle)
+            val t2 = measurer.measure(subtitle(sel), smallStyle)
+            val padX = 10.dp.toPx()
+            val padY = 6.dp.toPx()
+            val w = maxOf(t1.size.width, t2.size.width) + padX * 2
+            val bh = t1.size.height + t2.size.height + padY * 2
+            val bx = (cx - w / 2).coerceIn(0f, (pw - w).coerceAtLeast(0f))
+            val by = 0f
+            drawLine(color, Offset(cx, by + bh), Offset(cx, barTop), 1.dp.toPx())
+            drawRoundRect(color, Offset(bx, by), Size(w, bh), CornerRadius(12.dp.toPx()))
+            drawText(t1, topLeft = Offset(bx + (w - t1.size.width) / 2, by + padY))
+            drawText(t2, topLeft = Offset(bx + (w - t2.size.width) / 2, by + padY + t1.size.height))
+        }
+    }
+}
+
+private fun Modifier.androidx_pointerTap(n: Int, axW: Float, onPick: (Int) -> Unit): Modifier =
+    pointerInput(n, axW) {
+        androidx.compose.foundation.gestures.detectTapGestures { o ->
+            val slot = (size.width - axW) / n
+            val i = (o.x / slot).toInt()
+            onPick(if (o.x <= size.width - axW && i in 0 until n) i else -1)
+        }
+    }

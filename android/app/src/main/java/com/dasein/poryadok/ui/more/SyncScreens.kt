@@ -58,6 +58,11 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.NavHostController
 import com.dasein.poryadok.Graph
+import androidx.compose.foundation.background
+import androidx.compose.material.icons.filled.LocalFireDepartment
+import androidx.compose.material.icons.filled.Place
+import androidx.compose.material.icons.filled.Schedule
+import com.dasein.poryadok.ui.common.HourlyBarChart
 import com.dasein.poryadok.data.Settings as AppSettings
 import com.dasein.poryadok.logic.Dates
 import com.dasein.poryadok.system.Sber
@@ -367,28 +372,27 @@ private fun StepsByHour(today: Long, todayTotal: Int, heightCm: Double?, weightK
             "За этот день нет разбивки по часам. Она приходит из Health Connect, а с датчика телефона копится с этой версии приложения.",
             color = extra.dim, fontSize = 13.sp, modifier = Modifier.padding(vertical = 12.dp),
         ) else {
-            BarChart(
-                h.map { it.toFloat() }, (0..23).map { it.toString() }, extra.ok, height = 150.dp,
-                highlight = if (day == today) java.time.LocalTime.now().hour else -1,
-                format = { v -> chartNumber(v) },
-                bubble = { i -> "%02d:00–%02d:00 · ".format(i, (i + 1) % 24) + chartNumber(h[i].toFloat()) + " " + com.dasein.poryadok.logic.plural(h[i], "шаг", "шага", "шагов") },
+            HourlyBarChart(
+                h.map { it.toFloat() }, extra.danger, height = 150.dp,
+                title = { i -> "%02d:00-%02d:00".format(i, (i + 1) % 24) },
+                subtitle = { i -> h[i].toString() + " " + com.dasein.poryadok.logic.plural(h[i], "шаг", "шага", "шагов") },
             )
             val sum = com.dasein.poryadok.logic.StepHours.summary(h, heightCm)
             val total = maxOf(sum.total, if (day == today) todayTotal else 0)
             Row(Modifier.fillMaxWidth().padding(top = 12.dp)) {
-                HourStat("${sum.activeMinutes / 60} ч ${sum.activeMinutes % 60} мин", "в движении", Modifier.weight(1f))
-                HourStat("%.1f км".format(total * (sum.km / sum.total.coerceAtLeast(1))).replace('.', ','), "расстояние", Modifier.weight(1f))
+                IconStat(Icons.Filled.Schedule, extra.ok, "${sum.activeMinutes / 60} ч ${sum.activeMinutes % 60} мин", "Длительность", Modifier.weight(1f))
+                IconStat(Icons.Filled.Place, extra.warn, "%.1f км".format(total * (sum.km / sum.total.coerceAtLeast(1))).replace('.', ','), "Расстояние", Modifier.weight(1f))
                 val walk = minutes?.takeIf { it.sum() > 0 }?.let { com.dasein.poryadok.logic.WalkEnergy.byMinutes(it, weightKg, heightCm) }
                 // Шаги, которых нет в поминутных данных (датчик телефона), считаются по обычному темпу.
                 val rest = (total - (minutes?.sum() ?: 0)).coerceAtLeast(0)
                 val kcal = (walk?.kcal ?: 0) + com.dasein.poryadok.logic.Energy.stepsKcal(if (walk != null) rest else total, weightKg, heightCm, settings.walkPace)
-                HourStat("$kcal ккал", "калории", Modifier.weight(1f))
+                IconStat(Icons.Filled.LocalFireDepartment, extra.danger, "$kcal ккал", "Калории", Modifier.weight(1f))
             }
             if (sum.peakHour >= 0) Text(
                 "Самый активный час — %02d:00–%02d:00. Активных часов (от 250 шагов): %d.".format(sum.peakHour, (sum.peakHour + 1) % 24, sum.activeHours),
                 fontSize = 12.sp, color = extra.dim, modifier = Modifier.padding(top = 8.dp),
             )
-            Text("Нажмите на столбик — над ним появится число шагов за час. Два пальца — увеличить.", fontSize = 11.sp, color = extra.dim, modifier = Modifier.padding(top = 4.dp))
+            Text("Нажмите на столбик — появится плашка со временем и числом шагов за час.", fontSize = 11.sp, color = extra.dim, modifier = Modifier.padding(top = 4.dp))
         }
         // Темп и способ расчёта калорий видны всегда — даже если за день нет разбивки по часам.
         WalkPaceBlock(minutes, weightKg, heightCm, settings)
@@ -430,6 +434,19 @@ private fun WalkPaceBlock(minutes: IntArray?, weightKg: Double, heightCm: Double
                 "Если есть данные Health Connect по минутам — каждая минута считается по своей скорости, иначе — по обычному темпу.",
             fontSize = 11.sp, color = extra.dim, lineHeight = 15.sp, modifier = Modifier.padding(top = 6.dp),
         )
+    }
+}
+
+/** Показатель дня с круглой цветной иконкой над значением. */
+@Composable
+private fun IconStat(icon: androidx.compose.ui.graphics.vector.ImageVector, tint: androidx.compose.ui.graphics.Color, value: String, label: String, modifier: Modifier) {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        androidx.compose.foundation.layout.Box(
+            Modifier.size(40.dp).clip(androidx.compose.foundation.shape.CircleShape).background(tint.copy(alpha = .15f)),
+            contentAlignment = Alignment.Center,
+        ) { Icon(icon, null, tint = tint, modifier = Modifier.size(22.dp)) }
+        Text(value, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, modifier = Modifier.padding(top = 6.dp))
+        Text(label, fontSize = 12.sp, color = LocalExtra.current.dim)
     }
 }
 
