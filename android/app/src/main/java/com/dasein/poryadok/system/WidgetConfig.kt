@@ -317,7 +317,7 @@ object WidgetModels {
                     rows += WRow(if (b.style == 1) 1 else 0, null, "Вода", fmt1(ml / 1000.0) + " л", "из " + fmt1(goal / 1000.0), if (ml >= goal) TONE_GOOD else TONE_TEXT, ml / goal.toFloat(), route = Routes.wellbeing(2))
                 }
                 "steps" -> rows += WRow(if (b.style == 1) 1 else 0, "sport/19", "Шаги", thousands(steps), "из ${thousands(stepsGoal)}", if (steps >= stepsGoal) TONE_GOOD else TONE_TEXT, steps / stepsGoal.coerceAtLeast(1).toFloat(), route = Routes.STEPS)
-                "burned" -> rows += WRow(0, "sport/22", "Сожжено", "$burned ккал", route = Routes.STEPS)
+                "burned" -> rows += WRow(0, "sport/22", "Сожжено", "$burned ккал", route = Routes.METABOLISM)
                 "sleep" -> {
                     val s = dao.sleepNow(today) ?: dao.sleepNow(today - 1)
                     if (s != null) {

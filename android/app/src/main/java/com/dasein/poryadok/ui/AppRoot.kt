@@ -137,6 +137,7 @@ object Routes {
     const val TOPS_HUB = "topsHub"
     const val MEDIA_SEARCH = "mediaSearch"
     const val WEIGHT_TREND = "weightTrend"
+    const val METABOLISM = "metabolism"
     const val BODY_COMPARE = "bodyCompare"
     const val BODY_SCIENCE = "bodyScience"
     const val WIDGET_EDITOR = "widgetEditor"
@@ -324,6 +325,7 @@ fun AppRoot(settings: Settings, deepLink: MutableState<String?>) {
             composable("kpImport?kind={kind}", arguments = listOf(navArgument("kind") { type = NavType.IntType; defaultValue = 0 })) {
                 com.dasein.poryadok.ui.media.KpImportScreen(nav, it.int("kind"))
             }
+            composable(Routes.METABOLISM) { com.dasein.poryadok.ui.health.MetabolismScreen(nav) }
             composable(Routes.WEIGHT_TREND) { com.dasein.poryadok.ui.health.TrendsScreen(nav) }
             composable(Routes.BODY_COMPARE) { com.dasein.poryadok.ui.health.BodyCompareScreen(nav) }
             composable(Routes.MORE) { MoreScreen(nav) }

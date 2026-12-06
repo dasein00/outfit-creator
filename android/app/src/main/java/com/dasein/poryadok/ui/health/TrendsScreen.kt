@@ -324,12 +324,20 @@ fun TrendsScreen(nav: NavHostController) {
     val p = data.person
     val inputs = remember(data.readings) { data.readings.map { it.trendInput() } }
     val anchor = inputs.lastOrNull()?.day ?: Dates.today()
-    var period by rememberSaveable { mutableStateOf(Trends.Period.WEEK) }
+    // Период, время суток, свои даты и показатель запоминаются: при следующем входе всё как было.
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    fun saved(k: String, d: String) = com.dasein.poryadok.ui.common.UiState.str(ctx, "trend_$k", d)
+    var period by rememberSaveable { mutableStateOf(runCatching { Trends.Period.valueOf(saved("period", "WEEK")) }.getOrDefault(Trends.Period.WEEK)) }
     var shift by rememberSaveable { mutableIntStateOf(0) }
-    var part by rememberSaveable { mutableStateOf(Trends.DayPart.ALL) }
-    var key by rememberSaveable { mutableStateOf("weight") }
-    var from by rememberSaveable { mutableStateOf(Dates.today() - 29) }
-    var to by rememberSaveable { mutableStateOf(Dates.today()) }
+    var part by rememberSaveable { mutableStateOf(runCatching { Trends.DayPart.valueOf(saved("part", "ALL")) }.getOrDefault(Trends.DayPart.ALL)) }
+    var key by rememberSaveable { mutableStateOf(saved("key", "weight")) }
+    var from by rememberSaveable { mutableStateOf(saved("from", "").toLongOrNull() ?: (Dates.today() - 29)) }
+    var to by rememberSaveable { mutableStateOf(saved("to", "").toLongOrNull() ?: Dates.today()) }
+    androidx.compose.runtime.LaunchedEffect(period, part, key, from, to) {
+        val u = com.dasein.poryadok.ui.common.UiState
+        u.setStr(ctx, "trend_period", period.name); u.setStr(ctx, "trend_part", part.name); u.setStr(ctx, "trend_key", key)
+        u.setStr(ctx, "trend_from", from.toString()); u.setStr(ctx, "trend_to", to.toString())
+    }
     var pick by remember { mutableIntStateOf(0) }
     var all by remember { mutableStateOf(false) }
     var info by remember { mutableStateOf(false) }

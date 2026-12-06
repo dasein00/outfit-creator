@@ -171,7 +171,7 @@ fun HealthHubScreen(nav: NavHostController) {
             horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             item(span = { GridItemSpan(2) }) {
-                Tile(padding = 12.dp) {
+                Tile(onClick = { nav.navigate(Routes.METABOLISM) }, padding = 12.dp) {
                     Text(btnLabel("Баланс за сегодня"), fontSize = 12.sp, color = extra.dim)
                     Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.Top) {
                         Column(Modifier.weight(1f)) {
