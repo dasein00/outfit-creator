@@ -195,7 +195,7 @@ fun TodayScreen(nav: NavHostController, settings: Settings) {
                                         Column(Modifier.padding(start = 10.dp)) {
                                             FitText("${burned.total}", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
                                             Text(
-                                                "ккал сожжено" + (if (burned.rest > 0) " · покой ${burned.rest}" else "") + if (burned.workouts > 0) " · трен. ${burned.workouts}" else "",
+                                                "ккал сожжено",
                                                 fontSize = 11.sp, color = extra.dim, maxLines = 2,
                                             )
                                         }

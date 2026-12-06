@@ -89,12 +89,12 @@ fun MetabolismScreen(nav: NavHostController) {
     val shown = if (week) perDay.reduce { a, b -> a + b } else perDay.last()
 
     val parts = listOf(
-        Triple("Покой — жизнедеятельность", shown.rest, Palette.item(0)),
-        Triple("Шаги и повседневная активность", shown.steps, Palette.item(2)),
+        Triple("Базовый обмен", shown.rest, Palette.item(0)),
+        Triple("Ходьба и бытовая активность", shown.steps, Palette.item(2)),
         Triple("Силовые тренировки", shown.strength, Palette.item(4)),
-        Triple("Кардио", shown.cardio, Palette.item(6)),
+        Triple("Кардионагрузки", shown.cardio, Palette.item(6)),
         Triple("Йога, растяжка и прочее", shown.other, Palette.item(8)),
-    ).filter { it.second > 0 || it.first.startsWith("Покой") }
+    ).filter { it.second > 0 || it.first == "Базовый обмен" }
 
     Screen("Метаболизм", onBack = { nav.popBackStack() }) { pad ->
         Column(Modifier.padding(pad).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
@@ -130,7 +130,7 @@ fun MetabolismScreen(nav: NavHostController) {
                     Bar(share, c, Modifier.padding(top = 4.dp, bottom = 4.dp))
                 }
                 Text(
-                    if (week) "За 7 дней, включая сегодняшний неполный." else "Сегодняшний покой набегает по часам: к вечеру будет ${restDay.toInt()} ккал за сутки.",
+                    if (week) "За 7 дней, включая сегодняшний неполный." else "Базовый обмен учитывается по мере прошедшего времени: за сутки он составит ${restDay.toInt()} ккал.",
                     fontSize = 12.sp, color = extra.dim, modifier = Modifier.padding(top = 6.dp),
                 )
             }
@@ -140,17 +140,17 @@ fun MetabolismScreen(nav: NavHostController) {
                     perDay.map { it.total.toFloat() }, days.map { Dates.short(it) }, Palette.item(0), highlight = days.lastIndex,
                     target = restDay.toFloat().takeIf { it > 0 },
                     format = { "${it.toInt()} ккал" },
-                    bubble = { i -> val s = perDay[i]; "${Dates.short(days[i])}: ${s.total} ккал · покой ${s.rest} · шаги ${s.steps} · тренировки ${s.strength + s.cardio + s.other}" },
+                    bubble = { i -> val s = perDay[i]; "${Dates.short(days[i])}: ${s.total} ккал · базовый обмен ${s.rest} · ходьба ${s.steps} · тренировки ${s.strength + s.cardio + s.other}" },
                 )
                 Text(btnLabel("Пунктир — ваш базовый обмен за сутки."), fontSize = 12.sp, color = extra.dim, modifier = Modifier.padding(top = 6.dp))
             }
             SectionTitle("Как это считается")
             Tile {
                 Text(
-                    (if (bmr != null) "Покой — базовый обмен из вашего последнего замера на весах: ${restDay.toInt()} ккал в сутки. "
-                    else "Покой — базовый обмен по росту, возрасту, полу и весу (формула Миффлина — Сан-Жеора): ${restDay.toInt()} ккал в сутки. Внесите замер с весов, и значение станет точнее. ") +
-                        "Шаги считаются по темпу ходьбы (или берутся из Health Connect, если часы насчитали больше). " +
-                        "Тренировки — калории, записанные в журнале. Силовые — «Силовая» и «Турник», остальное — кардио, а йога и растяжка идут отдельно.",
+                    (if (bmr != null) "Базовый обмен — энергия, которую организм тратит в состоянии покоя на дыхание, кровообращение и поддержание температуры тела. Взят из вашего последнего замера на весах: ${restDay.toInt()} ккал в сутки. "
+                    else "Базовый обмен — энергия, которую организм тратит в состоянии покоя на дыхание, кровообращение и поддержание температуры тела. Рассчитан по росту, возрасту, полу и массе тела (формула Миффлина — Сан-Жеора): ${restDay.toInt()} ккал в сутки. Внесите замер с весов, и значение станет точнее. ") +
+                        "Энергозатраты на ходьбу рассчитываются по числу шагов и темпу (или берутся из Health Connect, если часы насчитали больше). " +
+                        "Тренировочные затраты — калории из журнала тренировок: к силовым относятся «Силовая» и «Турник», остальные виды — к кардионагрузкам, а йога и растяжка учитываются отдельно.",
                     fontSize = 13.sp, color = extra.dim,
                 )
             }

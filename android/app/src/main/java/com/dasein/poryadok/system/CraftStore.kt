@@ -383,9 +383,9 @@ object CraftStore {
 
     private fun gridLines(c: Canvas, ox: Float, oy: Float, cell: Float, x0: Int, y0: Int, cols: Int, rows: Int) {
         val thin = Paint().apply { color = 0x66000000; strokeWidth = cell * .04f }
-        val thick = Paint().apply { color = 0xFF000000.toInt(); strokeWidth = cell * .1f }
-        for (x in 0..cols) c.drawLine(ox + x * cell, oy, ox + x * cell, oy + rows * cell, if ((x0 + x) % 10 == 0) thick else thin)
-        for (y in 0..rows) c.drawLine(ox, oy + y * cell, ox + cols * cell, oy + y * cell, if ((y0 + y) % 10 == 0) thick else thin)
+        // Сетка ровная, без жирных линий через каждые 10 клеток: номера строк и столбцов остаются на полях.
+        for (x in 0..cols) c.drawLine(ox + x * cell, oy, ox + x * cell, oy + rows * cell, thin)
+        for (y in 0..rows) c.drawLine(ox, oy + y * cell, ox + cols * cell, oy + y * cell, thin)
     }
 
     /** Печатная схема одним PNG: символы, сетка через 10, номера по краям и легенда. */
