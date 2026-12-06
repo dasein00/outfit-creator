@@ -11,6 +11,7 @@
     const bg = dark ? "#1C1A22" : "#FBF7F2";
     document.querySelector('meta[name="theme-color"]').content = bg;
     if (A.native) try { A.native.setBars(bg, !dark); } catch (e) {}
+    if (A.lookApply) A.lookApply();
     if (A.holApply) A.holApply(true);
   };
   if (window.matchMedia) matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => A.applyTheme());

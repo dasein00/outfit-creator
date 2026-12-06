@@ -612,3 +612,8 @@ html.hol-hw .menu-grid a:nth-child(3n) .i { color: #8A5CB8; }
 html.hol-hw[data-theme="dark"] .menu-grid a:nth-child(3n+2) .i { color: #C9F05A; }
 html.hol-hw[data-theme="dark"] .menu-grid a:nth-child(3n) .i { color: #B996DC; }
 @media print { .hol-cv { display: none !important; } }
+
+/* Оформление: образцы цвета */
+.lk-sws { display: flex; flex-wrap: wrap; gap: 10px; }
+.lk-sw { width: 40px; height: 40px; border-radius: 50%; border: 2px solid var(--line); }
+.lk-sw.on { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent2); }
