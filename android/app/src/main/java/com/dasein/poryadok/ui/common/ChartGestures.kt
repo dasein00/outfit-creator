@@ -91,19 +91,29 @@ fun Modifier.chartGestures(z: ChartZoom, key: Any?, left: Float, maxScale: Float
         )
     }
 
-/** Подсказка со значением над точкой: плашка, которая не выходит за края графика. */
+/**
+ * Подсказка над точкой: коралловая плашка у верхнего края графика (первая строка — жирная, " · " переносит строку),
+ * от неё к вершине столбика/точке ведёт тонкая вертикальная линия. Не выходит за края графика.
+ */
 fun DrawScope.chartBubble(measurer: TextMeasurer, text: String, anchor: Offset, bg: Color, fg: Color, style: TextStyle) {
-    // Длинная подпись переносится на несколько строк и не выходит за край графика.
+    val coral = Color(0xFFFF6B5E)
     val maxW = (size.width - 16f * density).coerceAtLeast(80f * density).toInt()
-    val t = measurer.measure(text, style.copy(color = fg), constraints = androidx.compose.ui.unit.Constraints(maxWidth = maxW))
-    val padX = 8f * density
-    val padY = 4f * density
-    val w = t.size.width + padX * 2
-    val h = t.size.height + padY * 2
+    val c = androidx.compose.ui.unit.Constraints(maxWidth = maxW)
+    val lines = text.replace(" · ", "\n").split('\n')
+    val first = measurer.measure(lines.first(), style.copy(color = Color.White, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, textAlign = androidx.compose.ui.text.style.TextAlign.Center), constraints = c)
+    val rest = if (lines.size > 1) measurer.measure(lines.drop(1).joinToString("\n"), style.copy(color = Color.White, fontWeight = androidx.compose.ui.text.font.FontWeight.Normal, textAlign = androidx.compose.ui.text.style.TextAlign.Center), constraints = c) else null
+    val padX = 10f * density
+    val padY = 5f * density
+    val w = maxOf(first.size.width, rest?.size?.width ?: 0) + padX * 2
+    val h = first.size.height + (rest?.size?.height ?: 0) + padY * 2
     val x = (anchor.x - w / 2).coerceIn(0f, (size.width - w).coerceAtLeast(0f))
-    val y = (anchor.y - h - 8f * density).let { if (it < 0f) anchor.y + 10f * density else it }
-    drawRoundRect(bg, Offset(x, y), Size(w, h), CornerRadius(8f * density))
-    drawText(t, topLeft = Offset(x + padX, y + padY))
+    val atTop = 2f * density
+    val y = if (atTop + h + 4f * density <= anchor.y) atTop else (anchor.y - h - 8f * density).let { if (it < 0f) anchor.y + 10f * density else it }
+    if (y + h < anchor.y) drawLine(coral, Offset(anchor.x, y + h), Offset(anchor.x, anchor.y), 1f * density)
+    else if (y > anchor.y) drawLine(coral, Offset(anchor.x, anchor.y), Offset(anchor.x, y), 1f * density)
+    drawRoundRect(coral, Offset(x, y), Size(w, h), CornerRadius(12f * density))
+    drawText(first, topLeft = Offset(x + (w - first.size.width) / 2, y + padY))
+    if (rest != null) drawText(rest, topLeft = Offset(x + (w - rest.size.width) / 2, y + padY + first.size.height))
 }
 
 /** Число для подписи: целые — с пробелами между тысячами, дробные — с одним знаком. */

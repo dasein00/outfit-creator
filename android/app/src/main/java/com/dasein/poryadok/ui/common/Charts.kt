@@ -133,7 +133,7 @@ fun BarChart(
                 )
                 // Значение над столбиком (если помещается в слот).
                 if (v > 0f && i != sel) {
-                    val vt = measurer.measure(barValueLabel(v, maxV), valueStyle)
+                    val vt = measurer.measure(barValueLabel(v, maxV, z.scale >= 1.8f), valueStyle)
                     if (vt.size.width <= slot - 2f) drawText(vt, topLeft = Offset(x0 + (slot - vt.size.width) / 2, (topPad + h - bh.coerceAtLeast(2f) - vt.size.height - 2f).coerceAtLeast(0f)))
                 }
             }
@@ -241,7 +241,7 @@ fun DualBarChart(
                     val room = if (both) bw + gap * 2 else slot - 2f
                     listOf(Triple(a.getOrElse(i) { 0f }, ha, xa).takeIf { showA }, Triple(b.getOrElse(i) { 0f }, hb, xb).takeIf { showB }).forEach { e ->
                         if (e == null || e.first <= 0f) return@forEach
-                        val vt = measurer.measure(barValueLabel(e.first, maxV), valueStyle)
+                        val vt = measurer.measure(barValueLabel(e.first, maxV, z.scale >= 1.8f), valueStyle)
                         if (vt.size.width <= room) drawText(vt, topLeft = Offset(e.third + w1 / 2 - vt.size.width / 2, (topPad + h - e.second.coerceAtLeast(2f) - vt.size.height - 2f).coerceAtLeast(0f)))
                     }
                 }
@@ -281,7 +281,9 @@ fun axisTicks(maxValue: Float, parts: Int = 4): List<Float> {
  * Значение над столбиком в тех же единицах, что и ось: если ось в тысячах — 2567 пишется «2,6», в миллионах — «1,2»,
  * иначе число как есть («950»). [scaleMax] — верх оси.
  */
-fun barValueLabel(v: Float, scaleMax: Float): String {
+fun barValueLabel(v: Float, scaleMax: Float, full: Boolean = false): String {
+    // При увеличении — точное значение: 2,9 → 2894.
+    if (full) return if (kotlin.math.abs(v - Math.round(v)) < 0.05f) Math.round(v).toString() else "%.1f".format(java.util.Locale.US, v).replace('.', ',')
     fun one(x: Float): String {
         val r = Math.round(x * 10f) / 10f
         return if (r == Math.round(r).toFloat()) Math.round(r).toString() else "%.1f".format(java.util.Locale.US, r).replace('.', ',')
