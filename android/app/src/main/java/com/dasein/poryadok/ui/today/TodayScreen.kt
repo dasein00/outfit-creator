@@ -174,7 +174,11 @@ fun TodayScreen(nav: NavHostController, settings: Settings) {
                             val weightKg = weightsAll.lastOrNull()?.kg ?: profile?.startWeight ?: 70.0
                             val stepsNow = water?.steps ?: 0
                             val stepsGoalNow = profile?.stepsGoal ?: 8000
-                            val burned = Energy.burned(stepsNow, weightKg, workoutsAll.filter { it.day == today }.sumOf { it.kcal }, energyAll.firstOrNull { it.day == today }?.activeKcal, profile?.heightCm, settings.walkPace)
+                            val bmrNow by observe(null) { Graph.extra.lastBmrFlow() }
+                            val burned = Energy.burned(
+                                stepsNow, weightKg, workoutsAll.filter { it.day == today }.sumOf { it.kcal }, energyAll.firstOrNull { it.day == today }?.activeKcal, profile?.heightCm, settings.walkPace,
+                                profile?.let { Energy.restDay(bmrNow, it.male, it.heightCm, it.age, weightKg) } ?: 0.0, Energy.dayFractionNow(),
+                            )
                             Row(Modifier.fillMaxWidth().evenRow(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Tile(Modifier.weight(1f).evenCell(), onClick = { nav.navigate(Routes.STEPS) }, padding = 12.dp, caps = false) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -187,11 +191,11 @@ fun TodayScreen(nav: NavHostController, settings: Settings) {
                                 }
                                 Tile(Modifier.weight(1f).evenCell(), onClick = { nav.navigate(Routes.training(4)) }, padding = 12.dp, caps = false) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
-                                        ProgressRing(burned.total / 600f, Palette.item(0), size = 54.dp, stroke = 6.dp) { Glyph("sport/22", 24.dp, badge = false) }
+                                        ProgressRing(burned.total / (burned.restDay + 600f), Palette.item(0), size = 54.dp, stroke = 6.dp) { Glyph("sport/22", 24.dp, badge = false) }
                                         Column(Modifier.padding(start = 10.dp)) {
                                             FitText("${burned.total}", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
                                             Text(
-                                                "ккал сожжено" + if (burned.workouts > 0) " · трен. ${burned.workouts}" else "",
+                                                "ккал сожжено" + (if (burned.rest > 0) " · покой ${burned.rest}" else "") + if (burned.workouts > 0) " · трен. ${burned.workouts}" else "",
                                                 fontSize = 11.sp, color = extra.dim, maxLines = 2,
                                             )
                                         }

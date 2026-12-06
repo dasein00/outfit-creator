@@ -259,6 +259,7 @@ object WidgetModels {
         val burned = Energy.burned(
             steps, lastW?.kg ?: profile?.startWeight ?: 70.0, dao.workoutKcalOn(today), Graph.extra.dayEnergyOf(today)?.activeKcal,
             profile?.heightCm, Graph.prefs.now().walkPace,
+            Widgets.restKcalDay(), Energy.dayFractionNow(),
         ).total
 
         val rows = mutableListOf<WRow>()

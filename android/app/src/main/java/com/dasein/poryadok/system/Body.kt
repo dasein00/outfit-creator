@@ -101,7 +101,27 @@ object Body {
         return id
     }
 
+    // Удалённые взвешивания: Health Connect хранит их у себя и при каждой синхронизации привёз бы заново.
+    private fun tomb() = Graph.app.getSharedPreferences("ui_state", Context.MODE_PRIVATE)
+    private fun tombs(): List<String> = tomb().getString("body_deleted", "").orEmpty().lines().filter { it.isNotBlank() }
+
+    /** Запомнить удалённое взвешивание: по номеру записи Health Connect, а у записей без номера — по времени и весу. */
+    private fun rememberDeleted(m: BodyMetric) {
+        val line = m.extId?.let { "ext\t$it" } ?: "at\t${m.at}\t${m.weight}"
+        tomb().edit().putString("body_deleted", (tombs() + line).distinct().takeLast(2000).joinToString("\n")).apply()
+    }
+
+    private fun wasDeleted(ext: String, at: Long, kg: Double): Boolean = tombs().any { t ->
+        val p = t.split('\t')
+        when (p[0]) {
+            "ext" -> p.getOrNull(1) == ext
+            "at" -> p.size == 3 && abs((p[1].toLongOrNull() ?: 0L) - at) <= 10 * 60_000 && abs((p[2].toDoubleOrNull() ?: 0.0) - kg) < 0.3
+            else -> false
+        }
+    }
+
     suspend fun delete(m: BodyMetric) {
+        rememberDeleted(m)
         Graph.extra.deleteBodyMetric(m)
         val rest = Graph.extra.bodyMetricsNow().filter { it.day == m.day }
         if (rest.isEmpty()) Graph.dao.deleteWeightOfDay(m.day) else syncWeightOfDay(m.day)
@@ -140,6 +160,8 @@ object Body {
             val kg = w.weight.inKilograms
             // Взвешивание уже записано (или перенесено) в аккаунт другого человека.
             if (BodyAccounts.isForeign(others, ext, at, kg)) return@forEach
+            // Вы это взвешивание удалили — не возвращаем.
+            if (wasDeleted(ext, at, kg)) return@forEach
             val fat = near(fats, w.time) { it.time }?.percentage?.value
             val bone = near(bones, w.time) { it.time }?.mass?.inKilograms
             val lean = near(leans, w.time) { it.time }?.mass?.inKilograms

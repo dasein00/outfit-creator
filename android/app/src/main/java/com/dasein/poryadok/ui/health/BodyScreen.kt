@@ -252,6 +252,9 @@ fun BodyTab(nav: NavHostController, profile: BodyProfile, weights: List<WeightEn
                 Text(TIME.format(Date(m.at)) + " · " + m.source, fontSize = 12.sp, color = extra.dim)
             }
             TextButton(onClick = { edit = m }) { Text(btnLabel("Изменить"), fontSize = 12.sp) }
+            TextButton(onClick = { io { if (m.source == LEGACY) Graph.dao.deleteWeightOfDay(m.day) else Body.delete(m) } }) {
+                Text(btnLabel("Удалить"), fontSize = 12.sp, color = extra.danger)
+            }
         }
     }
     if (ruler) WeightRulerDialog(last?.weight ?: profile.startWeight, { ruler = false }) { m -> ruler = false; edit = m }

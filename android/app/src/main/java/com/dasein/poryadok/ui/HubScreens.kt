@@ -139,7 +139,12 @@ fun HealthHubScreen(nav: NavHostController) {
     val waterGoal = profile?.waterGoalMl ?: 2000
     val weight = weights.lastOrNull()
     val pace by observe(4.8) { Graph.prefs.settings.map { it.walkPace } }
-    val burned = Energy.burned(steps, weight?.kg ?: profile?.startWeight ?: 70.0, workouts.filter { it.day == today }.sumOf { it.kcal }, energy.firstOrNull { it.day == today }?.activeKcal, profile?.heightCm, pace)
+    val bmrNow by observe(null) { Graph.extra.lastBmrFlow() }
+    val burnedKg = weight?.kg ?: profile?.startWeight ?: 70.0
+    val burned = Energy.burned(
+        steps, burnedKg, workouts.filter { it.day == today }.sumOf { it.kcal }, energy.firstOrNull { it.day == today }?.activeKcal, profile?.heightCm, pace,
+        profile?.let { Energy.restDay(bmrNow, it.male, it.heightCm, it.age, burnedKg) } ?: 0.0, Energy.dayFractionNow(),
+    )
     val lastSleep = sleep.maxByOrNull { it.day }?.takeIf { it.day >= today - 1 }
     val weekStart = Dates.weekStart(today)
     val pctx = androidx.compose.ui.platform.LocalContext.current

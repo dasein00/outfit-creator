@@ -72,3 +72,21 @@ class BackupAndWalkTest {
         assertEquals(4.8, WalkEnergy.typicalPace(m, 175.0)!!, 0.11)
     }
 }
+
+class RestEnergyTest {
+    @org.junit.Test fun restAddsToBurned() {
+        val noRest = Energy.burned(0, 70.0, 0, null)
+        assertEquals(0, noRest.total)
+        val half = Energy.burned(0, 70.0, 200, null, restDayKcal = 1600.0, dayFraction = 0.5)
+        assertEquals(800, half.rest)
+        assertEquals(1000, half.total)
+        assertEquals(1600, half.restDay)
+        assertEquals(1600, Energy.burned(0, 70.0, 0, null, restDayKcal = 1600.0, dayFraction = 2.0).total)
+    }
+
+    @org.junit.Test fun measuredBmrWinsOverFormula() {
+        assertEquals(1500.0, Energy.restDay(1500.0, false, 168.0, 30, 65.0), 0.001)
+        assertEquals(Nutrition.bmr(false, 168.0, 30, 65.0), Energy.restDay(null, false, 168.0, 30, 65.0), 0.001)
+        assertEquals(Nutrition.bmr(false, 168.0, 30, 65.0), Energy.restDay(90.0, false, 168.0, 30, 65.0), 0.001)
+    }
+}

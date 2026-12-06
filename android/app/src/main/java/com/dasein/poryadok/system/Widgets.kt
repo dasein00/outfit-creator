@@ -55,6 +55,13 @@ import com.dasein.poryadok.logic.HabitSchedule
 import com.dasein.poryadok.ui.Routes
 
 object Widgets {
+    /** Базовый обмен за сутки для подсчёта сожжённого: из замера весов или по формуле. */
+    suspend fun restKcalDay(): Double {
+        val p = Graph.dao.profileNow() ?: return 0.0
+        val kg = Graph.dao.lastWeight()?.kg ?: p.startWeight
+        return Energy.restDay(Graph.extra.lastBmr(), p.male, p.heightCm, p.age, kg)
+    }
+
     /** Картинка кольца как на виджете — для предпросмотра в приложении. */
     suspend fun ringPreview(ctx: Context): Bitmap {
         val dao = Graph.dao
@@ -63,6 +70,7 @@ object Widgets {
         val burned = Energy.burned(
             steps, dao.lastWeight()?.kg ?: dao.profileNow()?.startWeight ?: 70.0, dao.workoutKcalOn(today), Graph.extra.dayEnergyOf(today)?.activeKcal,
             dao.profileNow()?.heightCm, Graph.prefs.now().walkPace,
+            restKcalDay(), Energy.dayFractionNow(),
         ).total
         return WidgetRing.render(ctx, steps, dao.profileNow()?.stepsGoal ?: 8000, burned)
     }

@@ -491,6 +491,8 @@ interface ExtraDao {
     @Query("SELECT * FROM body_metrics ORDER BY at") suspend fun bodyMetricsNow(): List<BodyMetric>
     @Query("SELECT COUNT(*) FROM body_metrics WHERE extId = :extId") suspend fun bodyExtCount(extId: String): Int
     @Query("SELECT * FROM body_metrics WHERE extId = :extId LIMIT 1") suspend fun bodyByExt(extId: String): BodyMetric?
+    @Query("SELECT bmr FROM body_metrics WHERE bmr IS NOT NULL AND bmr > 0 ORDER BY at DESC LIMIT 1") suspend fun lastBmr(): Double?
+    @Query("SELECT bmr FROM body_metrics WHERE bmr IS NOT NULL AND bmr > 0 ORDER BY at DESC LIMIT 1") fun lastBmrFlow(): Flow<Double?>
     @Upsert suspend fun upsertBodyMetric(m: BodyMetric): Long
     @Delete suspend fun deleteBodyMetric(m: BodyMetric)
 
