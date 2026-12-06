@@ -145,7 +145,6 @@ fun FinanceScreen(nav: NavHostController, settings: Settings, initialTab: Int, o
         onBack = onBack,
         actions = {
             IconAction(Ic.bank, "Сбербанк") { nav.navigate(Routes.SBER) }
-            IconAction(Ic.document, "Тетрадь финансов") { nav.navigate(Routes.FIN_NOTEBOOK) }
         },
         fab = {
             FloatingActionButton(elevation = com.dasein.poryadok.ui.common.fabElevation(), 
@@ -181,7 +180,7 @@ fun FinanceScreen(nav: NavHostController, settings: Settings, initialTab: Int, o
             if (tab == 0 && monthNotes.isNotEmpty()) {
                 val undated = monthNotes.filter { it.kind == NoteKind.UNDATED_EXPENSE }
                 val written = monthNotes.filter { it.kind == NoteKind.WRITTEN_TOTAL }
-                Tile(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), onClick = { nav.navigate(Routes.FIN_NOTEBOOK) }, padding = 10.dp) {
+                Tile(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), padding = 10.dp) {
                     Text(btnLabel("Тетрадь за месяц"), fontSize = 12.sp, color = LocalExtra.current.dim)
                     Text(
                         (if (undated.isNotEmpty()) "Расходы без даты: ${Money.format(undated.sumOf { it.amount ?: 0.0 }, cur)} (${undated.size})" else "") +

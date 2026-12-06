@@ -61,7 +61,6 @@ import com.dasein.poryadok.ui.common.Ic
 import com.dasein.poryadok.ui.calendar.CalendarScreen
 import com.dasein.poryadok.ui.calendar.EventEditScreen
 import com.dasein.poryadok.ui.finance.FinanceScreen
-import com.dasein.poryadok.ui.finance.NotebookScreen
 import com.dasein.poryadok.ui.finance.TxnEditScreen
 import com.dasein.poryadok.ui.health.HealthScreen
 import com.dasein.poryadok.ui.health.WellbeingScreen
@@ -131,7 +130,6 @@ object Routes {
     const val COOK_HISTORY = "cookHistory"
     const val STEPS = "steps"
     const val SBER = "sber"
-    const val FIN_NOTEBOOK = "finNotebook"
     const val PLAN = "plan"
     const val HEALTH_HUB = "healthHub"
     const val TOPS_HUB = "topsHub"
@@ -325,7 +323,7 @@ fun AppRoot(settings: Settings, deepLink: MutableState<String?>) {
             composable("kpImport?kind={kind}", arguments = listOf(navArgument("kind") { type = NavType.IntType; defaultValue = 0 })) {
                 com.dasein.poryadok.ui.media.KpImportScreen(nav, it.int("kind"))
             }
-            composable(Routes.METABOLISM) { com.dasein.poryadok.ui.health.MetabolismScreen(nav) }
+            composable(Routes.METABOLISM) { com.dasein.poryadok.ui.more.StepsCaloriesPager(nav, settings, 1) }
             composable(Routes.WEIGHT_TREND) { com.dasein.poryadok.ui.health.TrendsScreen(nav) }
             composable(Routes.BODY_COMPARE) { com.dasein.poryadok.ui.health.BodyCompareScreen(nav) }
             composable(Routes.MORE) { MoreScreen(nav) }
@@ -487,9 +485,8 @@ fun AppRoot(settings: Settings, deepLink: MutableState<String?>) {
             }
             composable(Routes.SHOPPING) { ShoppingScreen(nav) }
             composable(Routes.COOK_HISTORY) { CookHistoryScreen(nav) }
-            composable(Routes.STEPS) { StepsScreen(nav, settings) }
+            composable(Routes.STEPS) { com.dasein.poryadok.ui.more.StepsCaloriesPager(nav, settings, 0) }
             composable(Routes.SBER) { SberScreen(nav, settings) }
-            composable(Routes.FIN_NOTEBOOK) { NotebookScreen(nav, settings) }
             composable(com.dasein.poryadok.ui.finance.STATEMENT_ROUTE) { com.dasein.poryadok.ui.finance.StatementImportScreen(nav, settings) }
             composable(com.dasein.poryadok.ui.finance.FIN_AI_ROUTE) { com.dasein.poryadok.ui.finance.FinanceAiScreen(nav, settings) }
             composable(com.dasein.poryadok.ui.reader.READER_ROUTE) { com.dasein.poryadok.ui.reader.ReaderLibraryScreen(nav) }

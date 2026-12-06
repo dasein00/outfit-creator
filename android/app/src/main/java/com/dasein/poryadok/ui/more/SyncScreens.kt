@@ -153,19 +153,6 @@ fun StepsScreen(nav: NavHostController, settings: AppSettings) {
                 }
             }
             Gap(10.dp)
-            val ring by produceState<android.graphics.Bitmap?>(null, todaySteps) { value = runCatching { com.dasein.poryadok.system.Widgets.ringPreview(ctx) }.getOrNull() }
-            Tile(color = androidx.compose.ui.graphics.Color(0xFF211D18)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    ring?.let { androidx.compose.foundation.Image(it.asImageBitmap(), "Виджет", Modifier.size(132.dp)) }
-                    Column(Modifier.padding(start = 14.dp).weight(1f)) {
-                        Text(btnLabel("Виджет «Сегодня»"), color = androidx.compose.ui.graphics.Color(0xFFF0ECE3), fontWeight = FontWeight.SemiBold)
-                        Text(
-                            "Кольцо заполняется по мере выполнения плана шагов и зеленеет, когда цель достигнута. Добавьте виджет: долгое нажатие на рабочий стол → «Виджеты» → DASEIN.",
-                            color = androidx.compose.ui.graphics.Color(0xFFA79E90), fontSize = 12.sp,
-                        )
-                    }
-                }
-            }
             val lastKg by observe<Double?>(null) { Graph.dao.weights().map { it.lastOrNull()?.kg } }
             StepsByHour(today, dayLogs.firstOrNull { it.day == today }?.steps ?: 0, profile?.heightCm, lastKg ?: profile?.startWeight ?: 70.0, settings.stepsSyncedAt, settings)
 

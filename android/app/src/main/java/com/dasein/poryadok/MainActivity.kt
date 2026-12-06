@@ -18,7 +18,6 @@ import com.dasein.poryadok.system.SleepTracker
 import com.dasein.poryadok.system.Steps
 import com.dasein.poryadok.ui.AppRoot
 import com.dasein.poryadok.ui.Routes
-import com.dasein.poryadok.ui.finance.NotebookInbox
 import com.dasein.poryadok.ui.LockScreen
 import com.dasein.poryadok.ui.theme.PoryadokTheme
 import kotlinx.coroutines.launch
@@ -134,7 +133,7 @@ class MainActivity : FragmentActivity() {
                     com.dasein.poryadok.system.ScaleOcr.process(this, uri)
                     return Routes.health(1)
                 }
-                uri?.let { NotebookInbox.pending.value = it; Routes.FIN_NOTEBOOK }
+                null
             }
             else -> null
         }
