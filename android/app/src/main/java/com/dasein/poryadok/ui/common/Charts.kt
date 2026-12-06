@@ -1,6 +1,7 @@
 package com.dasein.poryadok.ui.common
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -11,6 +12,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import com.dasein.poryadok.ui.common.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -567,7 +570,7 @@ fun HourlyBarChart(
 
 private fun Modifier.androidx_pointerTap(n: Int, axW: Float, onPick: (Int) -> Unit): Modifier =
     pointerInput(n, axW) {
-        androidx.compose.foundation.gestures.detectTapGestures { o ->
+        detectTapGestures { o ->
             val slot = (size.width - axW) / n
             val i = (o.x / slot).toInt()
             onPick(if (o.x <= size.width - axW && i in 0 until n) i else -1)
