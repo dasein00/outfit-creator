@@ -92,6 +92,7 @@ fun BarChart(
     val maxV = ticks.last().coerceAtLeast(1f)
     val tickLabels = ticks.map { axisNumber(it) }
     val axisStyle = TextStyle(fontSize = 9.sp, color = dim)
+    val valueStyle = TextStyle(fontSize = 9.sp, color = onSurface, fontWeight = FontWeight.Medium)
     val ax = (tickLabels.maxOfOrNull { measurer.measure(it, axisStyle).size.width } ?: 0) + with(LocalDensity.current) { 6.dp.toPx() }
     val n = values.size.coerceAtLeast(1)
     val labelH = with(LocalDensity.current) { 18.dp.toPx() }
@@ -126,6 +127,11 @@ fun BarChart(
                     if (active) color else color.copy(alpha = .45f), Offset(x0 + (slot - bw) / 2, topPad + h - bh), Size(bw, bh.coerceAtLeast(2f)),
                     CornerRadius(6f, 6f),
                 )
+                // Значение над столбиком (если помещается в слот).
+                if (v > 0f && i != sel) {
+                    val vt = measurer.measure(barValueLabel(v, maxV), valueStyle)
+                    if (vt.size.width <= slot - 2f) drawText(vt, topLeft = Offset(x0 + (slot - vt.size.width) / 2, (topPad + h - bh.coerceAtLeast(2f) - vt.size.height - 2f).coerceAtLeast(0f)))
+                }
             }
             // Подписи под столбиками: все, если помещаются, иначе через одну-две.
             val maxLabelW = labels.maxOfOrNull { measurer.measure(it, labelStyle).size.width } ?: 0
@@ -187,6 +193,7 @@ fun DualBarChart(
     val maxV = ticks.last().coerceAtLeast(1f)
     val tickLabels = ticks.map { axisNumber(it) }
     val axisStyle = TextStyle(fontSize = 9.sp, color = dim)
+    val valueStyle = TextStyle(fontSize = 8.sp, color = onSurface, fontWeight = FontWeight.Medium)
     val ax = (tickLabels.maxOfOrNull { measurer.measure(it, axisStyle).size.width } ?: 0) + with(LocalDensity.current) { 6.dp.toPx() }
     val labelH = with(LocalDensity.current) { 18.dp.toPx() }
     val topPad = with(LocalDensity.current) { 38.dp.toPx() }
@@ -225,6 +232,15 @@ fun DualBarChart(
                 val xb = if (both) cx + gap else cx - w1 / 2
                 if (ha > 0f) drawRoundRect(if (dimmed) colorA.copy(alpha = .35f) else colorA, Offset(xa, topPad + h - ha), Size(w1, ha.coerceAtLeast(2f)), CornerRadius(5f, 5f))
                 if (hb > 0f) drawRoundRect(if (dimmed) colorB.copy(alpha = .35f) else colorB, Offset(xb, topPad + h - hb), Size(w1, hb.coerceAtLeast(2f)), CornerRadius(5f, 5f))
+                // Значения над столбиками; в тесном слоте пропускаются (приблизьте график — появятся).
+                if (i != sel) {
+                    val room = if (both) bw + gap * 2 else slot - 2f
+                    listOf(Triple(a.getOrElse(i) { 0f }, ha, xa).takeIf { showA }, Triple(b.getOrElse(i) { 0f }, hb, xb).takeIf { showB }).forEach { e ->
+                        if (e == null || e.first <= 0f) return@forEach
+                        val vt = measurer.measure(barValueLabel(e.first, maxV), valueStyle)
+                        if (vt.size.width <= room) drawText(vt, topLeft = Offset(e.third + w1 / 2 - vt.size.width / 2, (topPad + h - e.second.coerceAtLeast(2f) - vt.size.height - 2f).coerceAtLeast(0f)))
+                    }
+                }
             }
             val maxLabelW = labels.maxOfOrNull { measurer.measure(it, labelStyle).size.width } ?: 0
             val every = if (slot <= 0f) 1 else kotlin.math.ceil((maxLabelW + 6f) / slot).toInt().coerceAtLeast(1)
@@ -255,6 +271,22 @@ fun axisTicks(maxValue: Float, parts: Int = 4): List<Float> {
     val step = listOf(1f, 2f, 2.5f, 5f, 10f).map { it * mag }.first { it >= raw }
     val top = kotlin.math.ceil(maxValue / step) * step
     return generateSequence(0f) { it + step }.takeWhile { it <= top + step / 2 }.toList()
+}
+
+/**
+ * Значение над столбиком в тех же единицах, что и ось: если ось в тысячах — 2567 пишется «2,6», в миллионах — «1,2»,
+ * иначе число как есть («950»). [scaleMax] — верх оси.
+ */
+fun barValueLabel(v: Float, scaleMax: Float): String {
+    fun one(x: Float): String {
+        val r = Math.round(x * 10f) / 10f
+        return if (r == Math.round(r).toFloat()) Math.round(r).toString() else "%.1f".format(java.util.Locale.US, r).replace('.', ',')
+    }
+    return when {
+        scaleMax >= 1_000_000f -> one(v / 1_000_000f)
+        scaleMax >= 1_000f -> one(v / 1_000f)
+        else -> chartNumber(v)
+    }
 }
 
 /** Коротко для оси: 950, 1,5 тыс, 12 тыс, 1,2 млн. */

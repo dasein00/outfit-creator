@@ -93,7 +93,9 @@ fun Modifier.chartGestures(z: ChartZoom, key: Any?, left: Float, maxScale: Float
 
 /** Подсказка со значением над точкой: плашка, которая не выходит за края графика. */
 fun DrawScope.chartBubble(measurer: TextMeasurer, text: String, anchor: Offset, bg: Color, fg: Color, style: TextStyle) {
-    val t = measurer.measure(text, style.copy(color = fg))
+    // Длинная подпись переносится на несколько строк и не выходит за край графика.
+    val maxW = (size.width - 16f * density).coerceAtLeast(80f * density).toInt()
+    val t = measurer.measure(text, style.copy(color = fg), constraints = androidx.compose.ui.unit.Constraints(maxWidth = maxW))
     val padX = 8f * density
     val padY = 4f * density
     val w = t.size.width + padX * 2

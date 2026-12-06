@@ -140,7 +140,7 @@ fun MetabolismScreen(nav: NavHostController) {
                     perDay.map { it.total.toFloat() }, days.map { Dates.short(it) }, Palette.item(0), highlight = days.lastIndex,
                     target = restDay.toFloat().takeIf { it > 0 },
                     format = { "${it.toInt()} ккал" },
-                    bubble = { i -> val s = perDay[i]; "${Dates.short(days[i])}: ${s.total} ккал · базовый обмен ${s.rest} · ходьба ${s.steps} · тренировки ${s.strength + s.cardio + s.other}" },
+                    bubble = { i -> val s = perDay[i]; "${Dates.short(days[i])}: ${s.total} ккал\nбазовый обмен ${s.rest}\nходьба ${s.steps} · тренировки ${s.strength + s.cardio + s.other}" },
                 )
                 Text(btnLabel("Пунктир — ваш базовый обмен за сутки."), fontSize = 12.sp, color = extra.dim, modifier = Modifier.padding(top = 6.dp))
             }
