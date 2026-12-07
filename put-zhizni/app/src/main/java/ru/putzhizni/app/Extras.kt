@@ -131,6 +131,36 @@ object Photos {
     fun file(ctx: Context, name: String): File? { val f = File(dir(ctx), safe(name.removeSuffix(".jpg")) + ".jpg"); return if (f.exists()) f else null }
 }
 
+/* ---------------- Видео к рецептам (свои файлы, хранятся на телефоне) ---------------- */
+object Videos {
+    private val EXT = setOf("mp4", "webm", "mov", "mkv", "3gp", "m4v")
+    fun dir(ctx: Context) = File(ctx.filesDir, "videos").apply { mkdirs() }
+    fun safe(id: String) = id.replace(Regex("[^A-Za-z0-9_-]"), "")
+    fun ext(e: String): String { val x = e.lowercase().replace(".", ""); return if (x in EXT) x else "mp4" }
+    fun mime(e: String): String = when (e) { "webm" -> "video/webm"; "mkv" -> "video/x-matroska"; "3gp" -> "video/3gpp"; "mov" -> "video/quicktime"; else -> "video/mp4" }
+    /** Дописывает кусок файла; first = true — начать файл заново. */
+    fun write(ctx: Context, id: String, ext: String, bytes: ByteArray, first: Boolean) {
+        val f = File(dir(ctx), safe(id) + "." + ext(ext))
+        java.io.FileOutputStream(f, !first).use { it.write(bytes) }
+    }
+    fun delete(ctx: Context, id: String) { dir(ctx).listFiles()?.filter { it.name.substringBeforeLast('.') == safe(id) }?.forEach { it.delete() } }
+    /** name — «id.ext» из адреса /videos/… */
+    fun file(ctx: Context, name: String): File? {
+        val base = safe(name.substringBeforeLast('.')); val e = ext(name.substringAfterLast('.', "mp4"))
+        val f = File(dir(ctx), "$base.$e"); return if (f.exists()) f else null
+    }
+}
+
+/** Читает не больше limit байт от текущей позиции (для ответов с Range). */
+class LimitedStream(private val src: java.io.InputStream, private var left: Long) : java.io.InputStream() {
+    override fun read(): Int { if (left <= 0) return -1; val b = src.read(); if (b >= 0) left--; return b }
+    override fun read(b: ByteArray, off: Int, len: Int): Int {
+        if (left <= 0) return -1
+        val n = src.read(b, off, minOf(len.toLong(), left).toInt()); if (n > 0) left -= n; return n
+    }
+    override fun close() = src.close()
+}
+
 /* ---------------- Виджет на главном экране ---------------- */
 class LifeWidget : AppWidgetProvider() {
     override fun onUpdate(ctx: Context, mgr: AppWidgetManager, ids: IntArray) { render(ctx); Background.schedule(ctx) }

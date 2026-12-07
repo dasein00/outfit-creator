@@ -11,8 +11,8 @@ android {
         applicationId = "ru.putzhizni.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 21
-        versionName = "2.20"
+        versionCode = 22
+        versionName = "2.21"
     }
 
     // Постоянный ключ подписи: обновления ставятся поверх без потери данных.

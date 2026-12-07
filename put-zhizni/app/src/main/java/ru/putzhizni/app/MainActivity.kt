@@ -93,6 +93,7 @@ class MainActivity : Activity() {
                     return if (f != null) WebResourceResponse("image/jpeg", null, f.inputStream())
                     else WebResourceResponse("text/plain", "utf-8", 404, "Not Found", emptyMap(), ByteArrayInputStream(ByteArray(0)))
                 }
+                if (path.startsWith("/videos/")) return videoResponseFor(this@MainActivity, path.removePrefix("/videos/"), request.requestHeaders)
                 if (path == "/" || path.isEmpty()) path = "/index.html"
                 return try {
                     val stream = assets.open("www" + path)
@@ -306,6 +307,30 @@ class MainActivity : Activity() {
         const val REQ_HC = 14
         val PERM_NOTIF = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.POST_NOTIFICATIONS else ""
         val PERM_STEPS = if (Build.VERSION.SDK_INT >= 29) Manifest.permission.ACTIVITY_RECOGNITION else ""
+
+        /** Отдаёт своё видео из files/videos с поддержкой перемотки (заголовок Range). */
+        fun videoResponseFor(ctx: android.content.Context, name: String, headers: Map<String, String>): WebResourceResponse {
+            val f = Videos.file(ctx, name)
+                ?: return WebResourceResponse("text/plain", "utf-8", 404, "Not Found", emptyMap(), ByteArrayInputStream(ByteArray(0)))
+            val mime = Videos.mime(f.extension)
+            val total = f.length()
+            val range = headers.entries.firstOrNull { it.key.equals("Range", true) }?.value
+            val m = range?.let { Regex("bytes=(\\d*)-(\\d*)").find(it) }
+            if (m == null) {
+                return WebResourceResponse(mime, null, 200, "OK", mapOf("Accept-Ranges" to "bytes", "Content-Length" to total.toString()), f.inputStream())
+            }
+            val a = m.groupValues[1]; val b = m.groupValues[2]
+            var start = if (a.isEmpty()) 0L else a.toLong()
+            var end = if (b.isEmpty()) total - 1 else minOf(b.toLong(), total - 1)
+            if (a.isEmpty() && b.isNotEmpty()) { start = maxOf(0L, total - b.toLong()); end = total - 1 }
+            if (start > end || start >= total) {
+                return WebResourceResponse(mime, null, 416, "Range Not Satisfiable", mapOf("Content-Range" to "bytes */$total"), ByteArrayInputStream(ByteArray(0)))
+            }
+            val ins = f.inputStream(); ins.skip(start)
+            val len = end - start + 1
+            return WebResourceResponse(mime, null, 206, "Partial Content", mapOf(
+                "Accept-Ranges" to "bytes", "Content-Range" to "bytes $start-$end/$total", "Content-Length" to len.toString()), LimitedStream(ins, len))
+        }
 
         fun mimeOf(path: String): String = when (path.substringAfterLast('.', "").lowercase()) {
             "html" -> "text/html"

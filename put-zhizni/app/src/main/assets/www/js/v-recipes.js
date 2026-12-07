@@ -34,6 +34,7 @@
     const f = A.col("foods").find((p) => p.name.toLowerCase() === n);
     return f ? { name: f.name, cat: "Другое", kcal: f.kcal, p: f.p, f: f.f, c: f.c, fib: f.fib || 0, gpu: 0 } : null;
   };
+  A.gramsOf = (a, u, g) => gramsOf(a, u, g);
   const gramsOf = (amount, unit, gpu) => ({ "г": amount, "мл": amount, "кг": amount * 1000, "л": amount * 1000, "шт": amount * (gpu > 0 ? gpu : 100), "ст.л.": amount * 15, "ч.л.": amount * 5, "стакан": amount * 200, "щепотка": amount }[unit] ?? 0);
   // Приводит ингредиент к полному виду (у старых рецептов есть только граммы).
   const norm = (i) => Object.assign({ amount: i.amount != null ? i.amount : i.g, unit: i.unit || "г", g: i.g != null ? i.g : i.amount, fib: 0, cat: "Другое" }, i, { cat: shopCat(i.cat) });
@@ -120,7 +121,7 @@
   A.edit.recipe = (r0, opts = {}) => {
     const isNew = !r0 || r0.builtin || opts.copy;
     const r = r0 ? JSON.parse(JSON.stringify(r0)) : { name: "", cat: "Обеды", tags: [], meals: ["lunch"], prep: 10, cook: 20, diff: 1, servings: 2, ingr: [], steps: [], tips: "", notes: "" };
-    if (isNew && r0) { delete r.builtin; r.id = null; r.name = r.name + (opts.suffix || (r0.builtin ? " (моя версия)" : " (копия)")); if (r0.img && !r.photo) r.img = r0.img; }
+    if (isNew && r0) { delete r.builtin; r.id = null; r.name = r.name + (opts.suffix != null ? opts.suffix : r0.builtin ? " (моя версия)" : " (копия)"); if (r0.img && !r.photo) r.img = r0.img; }
     const fields = [
       { k: "name", label: "Название", req: true, full: true }, { k: "cat", label: "Категория", type: "select", opts: CATS },
       { k: "diff", label: "Сложность", type: "chips", numeric: true, opts: [[1, DIFF[0]], [2, DIFF[1]], [3, DIFF[2]]] },
@@ -275,6 +276,7 @@
       (Object.keys(subs).length ? '<div class="btns"><button class="btn sm" data-a="subsReset">Вернуть исходный</button><button class="btn sm primary" data-a="subsSave">Сохранить с заменами</button></div>' : "") + "</div>";
     if (mi >= 0) h += '<div class="card peach"><h3>{{i:scale}} Калькулятор граммовки</h3><p class="small">Взвесьте основной продукт — остальные ингредиенты пересчитаются в тех же пропорциях.</p><div class="form"><div class="fld full"><label>Основной продукт</label><select data-c="calcMain">' + list.map((i, n) => (i.unit === "по вкусу" || !i.g ? "" : '<option value="' + n + '"' + (n === mi ? " selected" : "") + ">" + esc(i.name) + " (по рецепту: " + weighLabel(i) + ")</option>")).join("") + '</select></div><div class="fld"><label>У меня есть, ' + (list[mi].unit === "шт" ? "шт" : "г") + '</label><input type="number" inputmode="decimal" data-c="calcHave" value="' + (have || "") + '"></div><div class="fld" style="justify-content:flex-end">' + (factor != null ? '<button class="btn" data-a="calcReset">Сброс</button>' : "") + "</div></div>" + (factor != null ? '<p><b>Получилось порций: ≈ ' + amountFmt(servD) + "</b> · множитель ×" + amountFmt(factor) + "</p>" : "") + "</div>";
     h += '<div class="card"><h3>Приготовление</h3>' + ((rc.steps || []).length ? rc.steps.map((s, i) => '<div style="margin:8px 0"><div class="small muted">Шаг ' + (i + 1) + "</div>" + esc(s) + "</div>").join("") : '<p class="small muted">Шаги не добавлены</p>') + "</div>";
+    h += A.recipeVideosHtml(rc);
     if (rc.tips) h += '<div class="card sage"><h3>{{i:lightbulb}} Советы</h3><p>' + esc(rc.tips) + "</p></div>";
     if (rc.subs) h += '<div class="card peach"><h3>{{i:repeat}} Замены</h3><p>' + esc(rc.subs) + "</p></div>";
     if (rc.notes) h += '<div class="card"><h3>Заметки</h3><p>' + esc(rc.notes) + "</p></div>";
@@ -285,7 +287,7 @@
 
   A.view("recipes", {
     title: (r) => (r.args[0] === "r" ? "Рецепт" : "Рецепты и меню"), tab: "more",
-    actions(el, r) { if (!r.args[0] || r.args[0] === "catalog") el.innerHTML = '<button class="icon-btn" onclick="App.edit.recipe()" aria-label="Новый рецепт">{{i:plus}}</button>'; },
+    actions(el, r) { if (!r.args[0] || r.args[0] === "catalog") el.innerHTML = '<button class="icon-btn" onclick="App.recipeAddMenu()" aria-label="Новый рецепт">{{i:plus}}</button>'; },
     render(el, r) {
       if (!window.DASEIN_RECIPES) { App.need("js/content-dasein-recipes.js").then(() => A.refresh()); return '<div class="card"><p class="muted">Загружаю рецепты…</p></div>'; }
       const sec = r.args[0] || "catalog", P = r.params;
@@ -402,6 +404,7 @@
         },
         subsReset() { A._subs = null; A.refresh(); },
         subsSave() { const copy = Object.assign({}, rc, { ingr: D().list.map((i) => { const o = Object.assign({}, i); delete o.swapped; return o; }) }); A._subs = null; A.edit.recipe(copy, { copy: true, suffix: " (с заменами)" }); },
+        ...A.recipeVideoHandlers(rc),
         editR() { A.edit.recipe(rc); }, copy() { A.edit.recipe(rc, { copy: true }); },
         cooked() {
           const d = D();

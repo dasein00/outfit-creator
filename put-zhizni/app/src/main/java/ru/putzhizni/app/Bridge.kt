@@ -221,6 +221,13 @@ class Bridge(private val act: MainActivity) {
 
     @JavascriptInterface fun deletePhoto(id: String) = Photos.delete(act, id)
 
+    /** Свои видео к рецептам: файл приходит кусками (base64), первый кусок начинает файл заново. */
+    @JavascriptInterface fun saveVideoChunk(id: String, ext: String, b64: String, first: Boolean): Boolean = try {
+        Videos.write(act, id, ext, Base64.decode(b64, Base64.DEFAULT), first); true
+    } catch (_: Throwable) { false }
+
+    @JavascriptInterface fun deleteVideo(id: String) = Videos.delete(act, id)
+
     @JavascriptInterface fun backupNow(json: String) = backup(json)
     @JavascriptInterface fun crashLog(): String = CrashLog.read(act)
     @JavascriptInterface fun liteMode(): Boolean = act.getSharedPreferences("flags", Context.MODE_PRIVATE).getBoolean("lite", false)
