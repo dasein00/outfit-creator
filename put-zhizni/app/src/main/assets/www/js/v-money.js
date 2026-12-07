@@ -11,7 +11,7 @@
     t = Object.assign({ kind: "out", date: today(), amt: "", cat: "Еда", sub: "", acc: (A.col("accounts")[1] || A.col("accounts")[0] || {}).id || "", note: "", src: "" }, t || {});
     const fields = () => [
       { k: "kind", label: "Тип", type: "chips", opts: [["out", "Расход"], ["in", "Доход"], ["move", "Перевод"]] },
-      { k: "amt", label: "Сумма, ₽", type: "number", req: true }, { k: "date", label: "Дата", type: "date" },
+      { k: "amt", label: "Сумма, ₽ (можно считать: 120+45-10)", type: "text", req: true }, { k: "date", label: "Дата", type: "date" },
       { k: "cat", label: "Категория", type: "select", opts: t.kind === "in" ? A.incCats() : A.expCats() },
       { k: "sub", label: t.kind === "in" ? "Источник" : "Подкатегория" },
       { k: "acc", label: t.kind === "move" ? "Со счёта" : "Счёт", type: "select", opts: A.col("accounts").map((a) => [a.id, a.name]) },
@@ -21,6 +21,7 @@
     const open = () => {
       const w = A.formSheet(isNew ? (t.kind === "in" ? "Доход" : t.kind === "move" ? "Перевод" : "Расход") : "Операция", fields(), t, (o) => {
         Object.assign(t, o);
+        const amt = A.parseAmount(t.amt); if (!(amt > 0)) { A.toast("Не получилось посчитать сумму"); return false; } t.amt = amt;
         if (t.kind === "move" && (!t.to || t.to === t.acc)) { A.toast("Выберите другой счёт"); return false; }
         A.upsert("tx", t); A.budgetWarn(t); A.refresh();
       }, isNew ? {} : { onDelete: () => { A.remove("tx", t.id); A.refresh(); } });
@@ -75,8 +76,8 @@
       const tab = r.args[0] || "overview", mk = r.params.m || today().slice(0, 7);
       const tx = A.monthTx(mk), inc = sum(tx.filter((t) => t.kind === "in").map((t) => t.amt)), out = sum(tx.filter((t) => t.kind === "out").map((t) => t.amt));
       const B = A.db().budgets;
-      let h = A.seg([["overview", "Обзор"], ["ops", "Операции"], ["sber", "Сбербанк"], ["budget", "Бюджет"], ["reports", "Отчёты"], ["save", "Накопления"], ["rec", "Регулярные"], ["cats", "Категории"], ["import", "Импорт"], ["plan", "План месяца"]], tab, "tab");
-      if (!["save", "rec", "cats", "import", "reports", "sber"].includes(tab)) h += monthNav(mk);
+      let h = A.seg([["overview", "Обзор"], ["ops", "Операции"], ["fout", "Расходы"], ["fin", "Доходы"], ["fcal", "Календарь"], ["sber", "Сбербанк"], ["budget", "Бюджет"], ["reports", "Отчёты"], ["fcalc", "Калькуляторы"], ["save", "Накопления"], ["rec", "Регулярные"], ["cats", "Категории"], ["import", "Импорт"], ["plan", "План месяца"]], tab, "tab");
+      if (!["save", "rec", "cats", "import", "reports", "sber", "fout", "fin", "fcal", "fcalc"].includes(tab)) h += monthNav(mk);
       const byCat = {}; tx.filter((t) => t.kind === "out").forEach((t) => (byCat[t.cat] = (byCat[t.cat] || 0) + t.amt));
       if (tab === "overview") {
         h += '<div class="grid3"><div class="stat"><small>Доходы</small><b style="color:var(--good)">' + money(inc) + '</b></div><div class="stat"><small>Расходы</small><b style="color:var(--bad)">' + money(out) + '</b></div><div class="stat"><small>Разница</small><b>' + money(inc - out) + "</b></div></div>";
@@ -88,6 +89,8 @@
         const months = []; for (let i = 5; i >= 0; i--) { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - i); const k = d.getFullYear() + "-" + pad(d.getMonth() + 1); const t2 = A.monthTx(k); months.push({ x: A.MON_SHORT[d.getMonth()], i: sum(t2.filter((t) => t.kind === "in").map((t) => t.amt)), o: sum(t2.filter((t) => t.kind === "out").map((t) => t.amt)) }); }
         h += '<div class="card"><h3>Расходы по месяцам</h3>' + A.charts.bars(months.map((m) => ({ x: m.x, v: m.o })), { color: "#E3899A", fmt: money }) + "</div>";
         h += '<div class="card tint"><p class="small">Деньги — средство свободы. Раз в месяц фиксируй доход, обязательные расходы, накопления и свободные деньги. Резерв — это «фонд свободы».</p></div>';
+      } else if (A.finIsExtra(tab)) {
+        h += A.finTabHtml(tab, r);
       } else if (tab === "ops") {
         if (A.native && A.native.bankAccess && !A.native.bankAccess()) h += '<div class="card tint"><div class="row"><span class="grow small">{{i:landmark}} Операции Сбербанка могут попадать сюда сами — из уведомлений СберБанк Онлайн и SMS 900.</span><button class="btn sm primary" data-a="bankSetup">Настроить</button></div></div>';
         const qq = (r.params.q || "").toLowerCase();
@@ -124,7 +127,7 @@
       } else if (tab === "cats") {
         const C = A.db().cats;
         [["out", "Категории расходов"], ["in", "Категории доходов"]].forEach(([k, n]) => {
-          h += '<div class="card"><h3>' + n + '<span class="sp"></span><button class="btn sm" data-a="catAdd" data-k="' + k + '">+</button></h3><div class="list">' + C[k].map((c, i) => '<div class="item"><span class="dot" style="background:' + c.color + ';width:16px;height:16px"></span><div class="tx tap" data-a="catEdit" data-k="' + k + '" data-i="' + i + '"><b>' + esc(c.name) + "</b><small>операций: " + A.col("tx").filter((t) => t.cat === c.name).length + '</small></div><button class="icon-btn" data-a="catUp" data-k="' + k + '" data-i="' + i + '" aria-label="Выше">↑</button></div>').join("") + "</div></div>";
+          h += '<div class="card"><h3>' + n + '<span class="sp"></span><button class="btn sm" data-a="catAdd" data-k="' + k + '">+</button></h3><div class="list">' + C[k].map((c, i) => '<div class="item"><span class="dot" style="background:' + c.color + ';width:16px;height:16px"></span><div class="tx tap" data-a="catEdit" data-k="' + k + '" data-i="' + i + '"><b>' + esc(c.name) + "</b><small>операций: " + A.col("tx").filter((t) => t.cat === c.name).length + '</small></div><button class="icon-btn" data-a="catMerge" data-k="' + k + '" data-i="' + i + '" aria-label="Слить с другой категорией" title="Слить с другой категорией">{{i:layers}}</button><button class="icon-btn" data-a="catUp" data-k="' + k + '" data-i="' + i + '" aria-label="Выше">↑</button></div>').join("") + "</div></div>";
         });
       } else if (tab === "import") {
         const L = A.col("importLog").slice().reverse();
@@ -145,6 +148,7 @@
     bind(el, r) {
       const tab = r.args[0] || "overview";
       const mk = () => A.route().params.m || today().slice(0, 7);
+      if (A.finIsExtra(tab)) A.finTabBind(el, r);
       A.bind(el, {
         tab(b) { A.go("money/" + b.dataset.v + (A.route().params.m ? "?m=" + A.route().params.m : ""), true); },
         mnav(b) { let [y, m] = mk().split("-").map(Number); m += +b.dataset.v; if (m < 1) { m = 12; y--; } if (m > 12) { m = 1; y++; } A.go("money/" + tab + "?m=" + y + "-" + pad(m), true); },
@@ -159,6 +163,7 @@
         cmpA(b) { A.go("money/reports?per=" + (A.route().params.per || "q") + "&a=" + b.value + "&b=" + (A.route().params.b || ""), true); },
         cmpB(b) { A.go("money/reports?per=" + (A.route().params.per || "q") + "&b=" + b.value + "&a=" + (A.route().params.a || ""), true); },
         catAdd(b) { A.editCat(b.dataset.k); }, catEdit(b) { A.editCat(b.dataset.k, +b.dataset.i); },
+        catMerge(b) { A.mergeCatDialog(b.dataset.k, A.db().cats[b.dataset.k][+b.dataset.i].name); },
         catUp(b) { const L = A.db().cats[b.dataset.k], i = +b.dataset.i; if (i > 0) { [L[i - 1], L[i]] = [L[i], L[i - 1]]; A.save(); A.refresh(); } },
         impParse() { A.importPreview(A.parseTxText(el.querySelector("#impT").value), "Тетрадь (текст)"); },
         async impFile() { const t = await A.pickFile(); if (!t) return; let rows; try { const j = JSON.parse(t); rows = (Array.isArray(j) ? j : j.tx || []).map((x) => ({ date: x.date || today(), amt: Math.abs(+x.amt || +x.amount || +x.sum || 0), kind: x.kind || ((+x.amt || +x.amount || 0) < 0 ? "out" : x.type === "income" ? "in" : "out"), cat: x.cat || x.category || "Другое", note: x.note || x.comment || "" })).filter((x) => x.amt); } catch (e) { rows = A.parseTxText(t); } A.importPreview(rows, "Файл"); },

@@ -617,3 +617,12 @@ html.hol-hw[data-theme="dark"] .menu-grid a:nth-child(3n) .i { color: #B996DC; }
 .lk-sws { display: flex; flex-wrap: wrap; gap: 10px; }
 .lk-sw { width: 40px; height: 40px; border-radius: 50%; border: 2px solid var(--line); }
 .lk-sw.on { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent2); }
+
+/* Календарь финансов */
+.fcal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-top: 10px; }
+.fcal i.h { font-style: normal; text-align: center; font-size: 11px; color: var(--ink2); }
+.fcal .d { min-height: 48px; border-radius: 10px; background: var(--bg2); display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 4px 1px; font-size: 12px; }
+.fcal .d span { color: var(--ink2); font-size: 11px; }
+.fcal .d b { font-size: 11px; font-variant-numeric: tabular-nums; }
+.fcal .d.now { outline: 2px solid var(--accent); }
+.fcal .d.sel { outline: 2px solid var(--ink); }
