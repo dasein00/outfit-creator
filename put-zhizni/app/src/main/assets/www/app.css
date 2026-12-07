@@ -626,3 +626,14 @@ html.hol-hw[data-theme="dark"] .menu-grid a:nth-child(3n) .i { color: #B996DC; }
 .fcal .d b { font-size: 11px; font-variant-numeric: tabular-nums; }
 .fcal .d.now { outline: 2px solid var(--accent); }
 .fcal .d.sel { outline: 2px solid var(--ink); }
+
+/* Редактор главной */
+.te-card { border: 2px dashed var(--line); border-radius: var(--radius); margin-bottom: 12px; overflow: hidden; background: var(--bg2); }
+.te-bar { display: flex; align-items: center; gap: 2px; padding: 2px 4px 2px 12px; background: var(--card); border-bottom: 1px solid var(--line); }
+.te-bar .icon-btn[disabled] { opacity: .3; }
+.te-body { max-height: 130px; overflow: hidden; pointer-events: none; opacity: .8; padding: 0 0; position: relative; }
+.te-body::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 36px; background: linear-gradient(transparent, var(--bg2)); }
+.te-body .card { margin: 6px; }
+.te-foot { position: sticky; bottom: -12px; display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 0 calc(8px + env(safe-area-inset-bottom)); background: var(--bg); border-top: 1px solid var(--line); }
+.te-foot .btn { flex: 1 1 40%; }
+.te-foot .btn[disabled] { opacity: .4; }

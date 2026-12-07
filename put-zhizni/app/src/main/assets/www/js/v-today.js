@@ -37,6 +37,7 @@
 
   /* ---------- карточки ---------- */
   const C = {};
+  A.TODAY_CARDS = C;
 
   C.main = (d, day) => {
     const wk = A.db().weeks[A.isoWeek(d)] || {};
@@ -308,12 +309,13 @@
   /* ---------- экран ---------- */
   A.view("today", {
     root: true, title: "Сегодня",
-    actions(el) { el.innerHTML = '<button class="icon-btn" onclick="App.go(\'stats/prime\')" aria-label="PRIME SCORE" title="PRIME SCORE">{{i:gem}}</button><button class="icon-btn" onclick="App.go(\'settings/cards\')" aria-label="Настроить карточки">{{i:settings}}</button>'; },
+    actions(el) { el.innerHTML = '<button class="icon-btn" onclick="App.go(\'stats/prime\')" aria-label="PRIME SCORE" title="PRIME SCORE">{{i:gem}}</button><button class="icon-btn" onclick="App.todayEditStart()" aria-label="Редактировать главную" title="Редактировать главную">{{i:settings}}</button>'; },
     render(el, r) {
       const d = r.params.d || today();
       const day = A.day(d, false) || {};
       const p = A.db().profile;
       const ps = A.primeScore(d);
+      if (r.params.edit === "1") return A.todayEditHtml(d, day);
       let html = A.dateNav(d) + timerBanner();
       const hr = new Date().getHours(), greet = hr < 5 ? "Доброй ночи" : hr < 12 ? "Доброе утро" : hr < 17 ? "Добрый день" : hr < 23 ? "Добрый вечер" : "Доброй ночи";
       html += '<div class="card hero nocollapse"><div class="greet">' + esc(greet + (p.name ? ", " + p.name : "")) + ' {{i:heart}}</div><div class="date" style="font-size:17px;margin-top:4px">' + esc(A.DOW_FULL[A.dow(d) - 1][0].toUpperCase() + A.DOW_FULL[A.dow(d) - 1].slice(1)) + ", " + esc(fmtDate(d, { year: true })) + '</div><div class="phrase">' + esc(p.phrase) + "</div>" +
@@ -324,6 +326,7 @@
     },
     bind(el, r) {
       const getD = () => A.route().params.d || today();
+      if (r.params.edit === "1") { A.bind(el, A.todayEditHandlers()); return; }
       A.bind(el, Object.assign(A.dayHandlers(getD), {
         go(b) { A.go(b.dataset.v); },
         weightAdd() { A.edit.weight(getD()); },
