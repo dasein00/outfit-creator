@@ -57,7 +57,7 @@ private val OTHER = setOf("Йога", "Растяжка", "Другое")
 
 /** Метаболизм: сколько организм сжигает на жизнедеятельность (покой), на шаги и на силовые и кардио тренировки. */
 @Composable
-fun MetabolismScreen(nav: NavHostController) {
+fun MetabolismScreen(nav: NavHostController, header: @Composable () -> Unit = {}) {
     val extra = LocalExtra.current
     val dao = Graph.dao
     val logs by observe(emptyList()) { dao.dayLogs() }
@@ -67,7 +67,6 @@ fun MetabolismScreen(nav: NavHostController) {
     val profile by observe(null) { dao.profile() }
     val bmr by observe(null) { Graph.extra.lastBmrFlow() }
     val pace by observe(4.8) { Graph.prefs.settings.map { it.walkPace } }
-    var week by rememberSaveable { mutableStateOf(false) }
 
     val today = Dates.today()
     val kg = weights.lastOrNull()?.kg ?: profile?.startWeight ?: 70.0
@@ -87,7 +86,7 @@ fun MetabolismScreen(nav: NavHostController) {
     val period = com.dasein.poryadok.ui.common.rememberPeriod("metabolism", 7)
     val days = period.days
     val perDay = days.map { split(it) }
-    val shown = if (week) perDay.reduce { a, b -> a + b } else perDay.last()
+    val shown = perDay.reduce { a, b -> a + b }
 
     val parts = listOf(
         Triple("Базовый обмен", shown.rest, Palette.item(0)),
@@ -99,7 +98,9 @@ fun MetabolismScreen(nav: NavHostController) {
 
     Screen("Метаболизм", onBack = { nav.popBackStack() }) { pad ->
         Column(Modifier.padding(pad).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
-            Segments(listOf(false to "Сегодня", true to "За период"), week, { week = it })
+            header()
+            Gap(8.dp)
+            com.dasein.poryadok.ui.common.PeriodChooser(period)
             Gap(12.dp)
             Tile {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -131,14 +132,12 @@ fun MetabolismScreen(nav: NavHostController) {
                     Bar(share, c, Modifier.padding(top = 4.dp, bottom = 4.dp))
                 }
                 Text(
-                    if (week) "За выбранный период (${days.size} дн.), включая сегодняшний неполный." else "Базовый обмен учитывается по мере прошедшего времени: за сутки он составит ${restDay.toInt()} ккал.",
+                    "За выбранный период (${days.size} дн.). Сегодняшний день неполный: базовый обмен учитывается по мере прошедшего времени, за сутки он составит ${restDay.toInt()} ккал.",
                     fontSize = 12.sp, color = extra.dim, modifier = Modifier.padding(top = 6.dp),
                 )
             }
             SectionTitle("Сожжено по дням")
             Tile {
-                com.dasein.poryadok.ui.common.PeriodChooser(period)
-                Gap(8.dp)
                 BarChart(
                     perDay.map { it.total.toFloat() }, days.map { Dates.short(it) }, Palette.item(0), highlight = days.lastIndex, thin = true,
                     target = restDay.toFloat().takeIf { it > 0 },

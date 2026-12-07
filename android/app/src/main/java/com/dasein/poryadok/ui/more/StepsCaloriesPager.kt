@@ -35,24 +35,14 @@ fun StepsCaloriesPager(nav: NavHostController, settings: AppSettings, start: Int
     val state = rememberPagerState(initialPage = start) { 2 }
     val scope = rememberCoroutineScope()
     val extra = LocalExtra.current
-    Box(Modifier.fillMaxSize()) {
-        HorizontalPager(state, Modifier.fillMaxSize()) { page ->
-            if (page == 0) StepsScreen(nav, settings) else MetabolismScreen(nav)
-        }
-        Row(
-            Modifier.align(Alignment.BottomCenter).safeBottom(extra = 10.dp)
-                .clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.surface.copy(alpha = .92f)).padding(4.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            listOf("Шаги", "Калории").forEachIndexed { i, t ->
-                val on = state.currentPage == i
-                Text(
-                    t, fontSize = 12.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
-                    color = if (on) MaterialTheme.colorScheme.onPrimary else extra.dim,
-                    modifier = Modifier.clip(RoundedCornerShape(50)).background(if (on) MaterialTheme.colorScheme.primary else androidx.compose.ui.graphics.Color.Transparent)
-                        .clickable { scope.launch { state.animateScrollToPage(i) } }.padding(horizontal = 14.dp, vertical = 6.dp),
-                )
-            }
-        }
+    // Классические вкладки сверху: «Шаги / Метаболизм» — синхронны со свайпом.
+    val tabs: @Composable () -> Unit = {
+        com.dasein.poryadok.ui.common.Segments(
+            listOf(0 to "Шаги", 1 to "Метаболизм"), state.currentPage,
+            { i -> scope.launch { state.animateScrollToPage(i) } },
+        )
+    }
+    HorizontalPager(state, Modifier.fillMaxSize()) { page ->
+        if (page == 0) StepsScreen(nav, settings, tabs) else MetabolismScreen(nav, tabs)
     }
 }

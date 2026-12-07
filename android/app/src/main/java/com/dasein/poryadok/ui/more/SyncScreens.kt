@@ -97,7 +97,7 @@ private fun OnResume(block: suspend () -> Unit) {
 }
 
 @Composable
-fun StepsScreen(nav: NavHostController, settings: AppSettings) {
+fun StepsScreen(nav: NavHostController, settings: AppSettings, header: @Composable () -> Unit = {}) {
     val ctx = LocalContext.current
     val extra = LocalExtra.current
     val scope = rememberCoroutineScope()
@@ -136,6 +136,8 @@ fun StepsScreen(nav: NavHostController, settings: AppSettings) {
 
     Screen("Шаги", onBack = { nav.popBackStack() }) { pad ->
         Column(Modifier.padding(pad).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
+            header()
+            Gap(8.dp)
             Tile {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     ProgressRing(todaySteps / goal.coerceAtLeast(1).toFloat(), extra.ok, size = 96.dp, stroke = 9.dp) {
