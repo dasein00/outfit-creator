@@ -109,6 +109,23 @@
     return { recipe, unmatched };
   };
 
-  const R = { CATS, instagramUrl, cleanCaption, parseIngredient, parseText, buildPrompt, parseAi, matchProduct, toRecipe, unitOf };
+  /* Поиск как в DASEIN: слова через пробел (все должны встретиться), "точная фраза", -исключение. */
+  const parseQuery = (q) => {
+    const pos = [], neg = [];
+    String(q || "").replace(/"([^"]+)"|(-?)(\S+)/g, (m, phrase, minus, word) => { const t = norm(phrase || word); if (!t) return m; if (!phrase && minus) neg.push(t); else pos.push(t); return m; });
+    return { pos, neg };
+  };
+  const matches = (hay, pq) => { const h = norm(hay); return pq.pos.every((t) => h.includes(t)) && !pq.neg.some((t) => h.includes(t)); };
+  /* Минуты в тексте шага: «3 минуты», «10–15 мин», «1 час», «полчаса» → число или 0. */
+  const stepMinutes = (text) => {
+    const t = norm(text);
+    if (/полчаса|пол часа/.test(t)) return 30;
+    const m = /(\d+(?:[.,]\d+)?)(?:\s*[-–—]\s*(\d+(?:[.,]\d+)?))?\s*(минут|мин(?![а-яё])|час)/.exec(t);
+    if (!m) return 0;
+    const v = parseFloat((m[2] || m[1]).replace(",", ".")); const x = /час/.test(m[3]) ? v * 60 : v;
+    return Math.min(600, Math.max(0, Math.round(x)));
+  };
+
+  const R = { parseQuery, matches, stepMinutes, CATS, instagramUrl, cleanCaption, parseIngredient, parseText, buildPrompt, parseAi, matchProduct, toRecipe, unitOf };
   if (typeof module !== "undefined" && module.exports) module.exports = R; else root.PzRecipeImport = R;
 })(typeof window !== "undefined" ? window : this);

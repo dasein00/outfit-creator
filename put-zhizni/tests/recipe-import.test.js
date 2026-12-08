@@ -52,3 +52,20 @@ test("toRecipe: КБЖУ из базы, несопоставленные отд�
   assert.equal(recipe.source, "https://www.instagram.com/p/x/");
 });
 test("toRecipe: пустой ответ не ломает", () => { const r = R.toRecipe(null, { products: [], gramsOf }); assert.equal(r.recipe.ingr.length, 0); assert.equal(r.recipe.servings, 2); });
+
+test("поиск: слова, фразы, исключения", () => {
+  const h = "Куриные оладьи Завтраки быстро мука яйцо";
+  assert.ok(R.matches(h, R.parseQuery("оладьи яйцо")));
+  assert.ok(R.matches(h, R.parseQuery('"куриные оладьи"')));
+  assert.ok(!R.matches(h, R.parseQuery('"оладьи куриные"')));
+  assert.ok(!R.matches(h, R.parseQuery("оладьи -мука")));
+  assert.ok(R.matches(h, R.parseQuery("оладьи -сыр")));
+  assert.ok(R.matches(h, R.parseQuery("")));
+});
+test("stepMinutes", () => {
+  assert.equal(R.stepMinutes("Жарьте по 3 минуты с каждой стороны"), 3);
+  assert.equal(R.stepMinutes("Тушите 10–15 мин"), 15);
+  assert.equal(R.stepMinutes("Запекайте 1 час"), 60);
+  assert.equal(R.stepMinutes("Варите полчаса"), 30);
+  assert.equal(R.stepMinutes("Перемешайте"), 0);
+});

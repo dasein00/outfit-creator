@@ -26,8 +26,9 @@
       const { recipe, unmatched } = R.toRecipe(data, ctx);
       if (!recipe.ingr.length && !recipe.steps.length) { msg.textContent = "Не нашла ингредиенты и шаги. Проверьте, что вставлен весь текст рецепта."; return false; }
       A.closeSheet();
-      A.edit.recipe(recipe, { copy: true, suffix: "" });
-      A.toast(how + (unmatched.length ? ". Нет в базе продуктов (КБЖУ не посчитано): " + unmatched.slice(0, 6).join(", ") : ". Проверьте и сохраните"));
+      A.recipeDraftAdd(recipe, data.source || ctx.source);
+      A.go("recipes/drafts");
+      A.toast(how + " — рецепт в черновиках" + (unmatched.length ? ". Нет в базе продуктов: " + unmatched.slice(0, 6).join(", ") : ". Откройте, проверьте и сохраните"));
       return true;
     };
     const plain = () => {

@@ -106,6 +106,7 @@
   A.recipe = (id) => (window.DASEIN_RECIPES || []).find((r) => r.id === id) || A.col("recipes").find((r) => r.id === id) || (window.RECIPES || []).find((r) => r.id === id) || null;
   const recImg = (r, cls, style) => r.photo ? '<img class="' + (cls || "thumb") + '" data-photo="' + r.photo + '" alt="" style="' + (style || "") + '">' : r.img ? '<div class="' + (cls || "thumb") + '" style="display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,var(--peach2),var(--accent2));' + (style || "") + '"><img src="' + r.img + '" alt="" loading="lazy" style="height:82%;max-width:82%;object-fit:contain;image-rendering:auto"></div>' : '<div class="' + (cls || "thumb") + '" style="display:flex;align-items:center;justify-content:center;font-size:40px;color:var(--ink2);background:linear-gradient(135deg,var(--peach2),var(--accent2));' + (style || "") + '">{{i:cooking-pot}}</div>';
   A.recipeThumb = recImg;
+  A.recArchived = archived;
   const hash = (s) => { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return Math.abs(h); };
 
   A.addRecipeToDiary = (r, d, type, servings, factor) => {
@@ -137,7 +138,7 @@
       o.steps = (o.stepsStr || "").split("\n").map((x) => x.trim()).filter(Boolean); delete o.stepsStr;
       o.tags = (o.tagsStr || "").split(",").map((x) => x.trim()).filter(Boolean); delete o.tagsStr;
       Object.assign(r, o); r.ingr = ingr; r.servings = Math.max(1, +r.servings || 1); r.diff = +r.diff || 1;
-      A.upsert("recipes", r); A.toast("Рецепт сохранён"); A.go("recipes/r/" + r.id);
+      A.upsert("recipes", r); if (opts && opts.onSaved) opts.onSaved(r); A.toast("Рецепт сохранён"); A.go("recipes/r/" + r.id);
     }, {
       pre: '<div id="rph" style="margin-bottom:10px"></div>', post: '<div id="ingBox"></div>',
       onDelete: !isNew ? () => { A.confirm("Удалить рецепт?", () => { if (r.photo) A.photos.del(r.photo); A.remove("recipes", r.id); A.go("recipes", true); }, "Удалить", true); } : null,
@@ -250,7 +251,8 @@
   };
 
   /* ---------- экраны ---------- */
-  const TABS = [["catalog", "Рецепты"], ["menu", "Меню"], ["shop", "Покупки"], ["presets", "Шаблоны и повторы"], ["history", "История"]];
+  const TABS = [["catalog", "Каталог"], ["menu", "Меню"], ["fav", "Избранное"], ["mine", "Мои"], ["drafts", "Черновики"], ["arch", "Архив"], ["shop", "Покупки"], ["presets", "Шаблоны"], ["history", "История"]];
+  const PRE = { fav: "Избранное", mine: "Мои", arch: "Архив" };
   const QUICK = [["fast", "Быстрые", (r) => (+r.prep || 0) + (+r.cook || 0) <= 20], ["prot", "Высокобелковые", (r) => A.recipeMacros(r).p >= 30], ["low", "Низкокалорийные", (r) => A.recipeMacros(r).kcal <= 500]];
 
   function detail(rc, P) {
@@ -275,7 +277,7 @@
       scaled.map((i, n) => '<div class="row" style="padding:6px 0;border-bottom:1px solid var(--line)"><span class="grow">' + (n === mi ? "<b>" : "") + esc(i.name) + (n === mi ? "</b>" : "") + (i.swapped ? ' <span class="tag">замена</span>' : "") + (SWAPS[baseList[n].name] ? ' <button class="link" data-a="swap" data-i="' + n + '" style="padding:0 4px">{{i:repeat}}</button>' : "") + '</span><b class="num">' + weighLabel(i) + "</b></div>").join("") +
       (Object.keys(subs).length ? '<div class="btns"><button class="btn sm" data-a="subsReset">Вернуть исходный</button><button class="btn sm primary" data-a="subsSave">Сохранить с заменами</button></div>' : "") + "</div>";
     if (mi >= 0) h += '<div class="card peach"><h3>{{i:scale}} Калькулятор граммовки</h3><p class="small">Взвесьте основной продукт — остальные ингредиенты пересчитаются в тех же пропорциях.</p><div class="form"><div class="fld full"><label>Основной продукт</label><select data-c="calcMain">' + list.map((i, n) => (i.unit === "по вкусу" || !i.g ? "" : '<option value="' + n + '"' + (n === mi ? " selected" : "") + ">" + esc(i.name) + " (по рецепту: " + weighLabel(i) + ")</option>")).join("") + '</select></div><div class="fld"><label>У меня есть, ' + (list[mi].unit === "шт" ? "шт" : "г") + '</label><input type="number" inputmode="decimal" data-c="calcHave" value="' + (have || "") + '"></div><div class="fld" style="justify-content:flex-end">' + (factor != null ? '<button class="btn" data-a="calcReset">Сброс</button>' : "") + "</div></div>" + (factor != null ? '<p><b>Получилось порций: ≈ ' + amountFmt(servD) + "</b> · множитель ×" + amountFmt(factor) + "</p>" : "") + "</div>";
-    h += '<div class="card"><h3>Приготовление</h3>' + ((rc.steps || []).length ? rc.steps.map((s, i) => '<div style="margin:8px 0"><div class="small muted">Шаг ' + (i + 1) + "</div>" + esc(s) + "</div>").join("") : '<p class="small muted">Шаги не добавлены</p>') + "</div>";
+    h += A.recipeStepsHtml(rc) + A.recipeRatingHtml(rc);
     h += A.recipeVideosHtml(rc);
     if (rc.tips) h += '<div class="card sage"><h3>{{i:lightbulb}} Советы</h3><p>' + esc(rc.tips) + "</p></div>";
     if (rc.subs) h += '<div class="card peach"><h3>{{i:repeat}} Замены</h3><p>' + esc(rc.subs) + "</p></div>";
@@ -293,24 +295,26 @@
       const sec = r.args[0] || "catalog", P = r.params;
       if (sec === "r") { const rc = A.recipe(r.args[1]); return rc ? detail(rc, P) : A.empty("Рецепт не найден или удалён"); }
       let h = A.seg(TABS, sec, "sec");
-      if (sec === "catalog") {
-        const q = (P.q || "").toLowerCase(), cat = P.c || "", cz = P.z || "", quick = P.k || "", sort = P.s || "name";
+      if (sec === "catalog" || PRE[sec]) {
+        const q = P.q || "", cat = PRE[sec] || P.c || "", cz = P.z || "", quick = P.k || "", sort = P.s || "name";
         let list = cat === "Архив" ? A.allRecipes(true).filter((x) => archived()[x.id]) : A.allRecipes();
         if (cat === "Избранное") list = list.filter((x) => A.db().favs[x.id]);
         else if (cat === "Мои") list = list.filter((x) => !x.builtin);
         else if (cat && cat !== "Архив") list = list.filter((x) => x.cat === cat);
         if (cz) list = list.filter((x) => cuisineOf(x) === cz);
         if (quick) list = list.filter(QUICK.find((x) => x[0] === quick)[2]);
-        if (q) list = list.filter((x) => (x.name + " " + (x.tags || []).join(" ") + " " + ingrOf(x).map((i) => i.name).join(" ") + " " + (x.meals || []).map((m) => (SLOTS.find((s) => s[0] === m) || [0, ""])[1]).join(" ")).toLowerCase().includes(q));
+        if (q) { const pq = PzRecipeImport.parseQuery(q); list = list.filter((x) => PzRecipeImport.matches(x.name + " " + (x.tags || []).join(" ") + " " + ingrOf(x).map((i) => i.name).join(" ") + " " + (x.meals || []).map((m) => (SLOTS.find((s) => s[0] === m) || [0, ""])[1]).join(" "), pq)); }
         list.sort((a, b) => sort === "diff" ? (a.diff || 1) - (b.diff || 1) : sort === "time" ? ((+a.prep || 0) + (+a.cook || 0)) - ((+b.prep || 0) + (+b.cook || 0)) : sort === "kcal" ? A.recipeMacros(a).kcal - A.recipeMacros(b).kcal : sort === "prot" ? A.recipeMacros(b).p - A.recipeMacros(a).p : a.name.localeCompare(b.name));
-        h += '<input id="rq" placeholder="Поиск: название, ингредиент, тег, приём пищи" value="' + esc(P.q || "") + '" style="margin-bottom:8px">';
+        h += '<input id="rq" placeholder="Поиск: название, ингредиент, тег; «фраза», -исключить" value="' + esc(P.q || "") + '" style="margin-bottom:8px">';
         const chip = (a, v, label, on) => '<button class="chip' + (on ? " on" : "") + '" data-a="' + a + '" data-v="' + esc(v) + '" style="flex:0 0 auto">' + label + "</button>";
-        h += '<div class="chips" style="margin-bottom:6px;flex-wrap:nowrap;overflow-x:auto">' + chip("cat", "", "Все", !cat) + chip("cat", "Избранное", "{{i:star}} Избранное", cat === "Избранное") + chip("cat", "Мои", "Мои", cat === "Мои") + CATS.map((c) => chip("cat", c, c, cat === c)).join("") + chip("cat", "Архив", "{{i:archive}} Архив", cat === "Архив") + "</div>";
+        if (sec === "catalog") h += '<div class="chips" style="margin-bottom:6px;flex-wrap:nowrap;overflow-x:auto">' + chip("cat", "", "Все", !cat) + CATS.map((c) => chip("cat", c, c, cat === c)).join("") + "</div>";
         if (cat === WORLD) { const zs = [...new Set(A.allRecipes().map(cuisineOf).filter(Boolean))].sort(); h += '<div class="chips" style="margin-bottom:6px;flex-wrap:nowrap;overflow-x:auto">' + chip("cz", "", "Все кухни", !cz) + zs.map((z) => chip("cz", z, z, cz === z)).join("") + "</div>"; }
         h += '<div class="chips" style="margin-bottom:6px">' + QUICK.map(([k2, n]) => chip("quick", k2, n, quick === k2)).join("") + "</div>";
         h += A.seg([["name", "А–Я"], ["time", "время"], ["diff", "сложность"], ["kcal", "ккал"], ["prot", "белок"]], sort, "sort");
         h += '<div class="small muted" style="margin:-4px 0 8px">Найдено: ' + list.length + "</div>";
-        h += '<div class="rgrid">' + (list.length ? list.map((x) => { const m = A.recipeMacros(x); return '<a class="rcard" href="#/recipes/r/' + x.id + '">' + recImg(x) + '<div class="rb"><b>' + (A.db().favs[x.id] ? "★ " : "") + esc(x.name) + '</b><span class="muted">' + ((+x.prep || 0) + (+x.cook || 0)) + " мин · " + m.kcal + " ккал · Б " + Math.round(m.p) + "</span></div></a>"; }).join("") : A.empty(cat === "Избранное" ? "Избранного пока нет" : cat === "Мои" ? "Своих рецептов пока нет" : "Ничего не нашлось. Измените запрос или фильтры — или добавьте свой рецепт.")) + "</div>";
+        h += (list.length ? list.map(A.recipeRowHtml).join("") : A.empty(sec === "fav" ? "Избранного пока нет" : sec === "mine" ? "Своих рецептов пока нет" : sec === "arch" ? "Архив пуст" : "Ничего не нашлось. Измените запрос или фильтры — или добавьте свой рецепт."));
+      } else if (sec === "drafts") {
+        h += A.recipeDraftsHtml();
       } else if (sec === "menu") {
         const view = P.v || "week";
         h += A.seg([["day", "День"], ["week", "Неделя"], ["month", "Месяц"], ["stats", "За 30 дней"]], view, "mview");
@@ -404,7 +408,9 @@
         },
         subsReset() { A._subs = null; A.refresh(); },
         subsSave() { const copy = Object.assign({}, rc, { ingr: D().list.map((i) => { const o = Object.assign({}, i); delete o.swapped; return o; }) }); A._subs = null; A.edit.recipe(copy, { copy: true, suffix: " (с заменами)" }); },
-        ...A.recipeVideoHandlers(rc),
+        ...A.recipeVideoHandlers(rc), ...(rc ? A.recipeStepHandlers(rc) : {}), ...(rc ? A.recipeRatingHandlers(rc) : {}), ...A.recipeDraftHandlers(),
+        rfav(b) { const f = A.db().favs, id = b.dataset.id; if (f[id]) delete f[id]; else f[id] = 1; A.save(); A.refresh(); },
+        rarch(b) { const a = archived(), id = b.dataset.id; if (a[id]) delete a[id]; else a[id] = 1; A.save(); A.toast(a[id] ? "В архиве" : "Возвращено в каталог"); A.refresh(); },
         editR() { A.edit.recipe(rc); }, copy() { A.edit.recipe(rc, { copy: true }); },
         cooked() {
           const d = D();
