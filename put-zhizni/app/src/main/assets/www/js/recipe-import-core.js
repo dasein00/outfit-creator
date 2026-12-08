@@ -32,6 +32,8 @@
     const U = "(?:г|гр|грамм[а-яё]*|кг|мл|л|литр[а-яё]*|шт|штук[а-яё]*|ст\\.?\\s?л\\.?|ч\\.?\\s?л\\.?|стакан[а-яё]*|щепотк[а-яё]*)";
     let m = new RegExp("^(.+?)\\s*[—–:\\-,(]\\s*(\\d+(?:[.,]\\d+)?)\\s*(" + U + ")?\\)?\\.?\\s*$", "i").exec(s);
     if (m) return { name: m[1].replace(/[,:]$/, "").trim(), amount: num(m[2]), unit: unitOf(m[3]) || "шт" };
+    m = new RegExp("^(\\p{L}.*?\\p{L})\\s+(\\d+(?:[.,]\\d+)?)\\s*(" + U + ")?\\.?\\s*$", "iu").exec(s);
+    if (m) return { name: m[1].trim(), amount: num(m[2]), unit: unitOf(m[3]) || "шт" };
     m = new RegExp("^(\\d+(?:[.,]\\d+)?)\\s*(" + U + ")?\\.?\\s+(.+)$", "i").exec(s);
     if (m) return { name: m[3].replace(/^(?:\()?/, "").trim(), amount: num(m[1]), unit: unitOf(m[2]) || "шт" };
     return { name: s.replace(/[.;,]$/, ""), amount: 0, unit: "по вкусу" };

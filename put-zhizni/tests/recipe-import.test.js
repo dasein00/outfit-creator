@@ -69,3 +69,9 @@ test("stepMinutes", () => {
   assert.equal(R.stepMinutes("Варите полчаса"), 30);
   assert.equal(R.stepMinutes("Перемешайте"), 0);
 });
+
+test("ингредиент в формате «Название 200 г»", () => {
+  const R = require("../app/src/main/assets/www/js/recipe-import-core.js");
+  assert.deepEqual(R.parseIngredient("Свёкла 200 г"), { name: "Свёкла", amount: 200, unit: "г" });
+  assert.deepEqual(R.parseIngredient("Яйца 3"), { name: "Яйца", amount: 3, unit: "шт" });
+});

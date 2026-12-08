@@ -107,6 +107,7 @@
   const recImg = (r, cls, style) => r.photo ? '<img class="' + (cls || "thumb") + '" data-photo="' + r.photo + '" alt="" style="' + (style || "") + '">' : r.img ? '<div class="' + (cls || "thumb") + '" style="display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,var(--peach2),var(--accent2));' + (style || "") + '"><img src="' + r.img + '" alt="" loading="lazy" style="height:82%;max-width:82%;object-fit:contain;image-rendering:auto"></div>' : '<div class="' + (cls || "thumb") + '" style="display:flex;align-items:center;justify-content:center;font-size:40px;color:var(--ink2);background:linear-gradient(135deg,var(--peach2),var(--accent2));' + (style || "") + '">{{i:cooking-pot}}</div>';
   A.recipeThumb = recImg;
   A.recArchived = archived;
+  A._rcu = { norm, shopCat, UNITS, macrosOf, gFmt, CATS, DIFF, SLOTS, round, amountFmt, gramsOf };
   const hash = (s) => { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return Math.abs(h); };
 
   A.addRecipeToDiary = (r, d, type, servings, factor) => {

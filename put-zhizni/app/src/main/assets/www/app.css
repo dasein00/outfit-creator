@@ -652,3 +652,20 @@ html.hol-hw[data-theme="dark"] .menu-grid a:nth-child(3n) .i { color: #B996DC; }
 .rstep .rs-t { flex: 1; }
 .rstep.done { opacity: .55; } .rstep.done .rs-t { text-decoration: line-through; }
 .stars { display: flex; gap: 2px; }
+
+/* ---- редактор рецепта по шагам (2.23) ---- */
+.re-top { display: flex; justify-content: space-between; align-items: center; margin: 4px 2px 10px; }
+.re-k { background: var(--card); box-shadow: var(--shadow); border-radius: 999px; padding: 6px 12px; font-size: 13px; }
+.re-steps { display: flex; justify-content: space-between; gap: 2px; margin-bottom: 14px; }
+.re-dot { flex: 1; min-width: 0; background: none; border: 0; padding: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; color: var(--ink2); font-size: 11px; text-align: center; }
+.re-dot i { font-style: normal; width: 30px; height: 30px; border-radius: 50%; border: 1.5px solid var(--line, rgba(0,0,0,.2)); display: grid; place-items: center; font-size: 13px; }
+.re-dot.on i { background: var(--peach, #c9a063); color: #fff; border-color: transparent; }
+.re-dot.ok i { background: var(--peach2); }
+.re-dot.on { color: var(--ink); font-weight: 600; }
+.re-st { display: flex; gap: 8px; align-items: flex-start; margin: 8px 0; }
+.re-st textarea { flex: 1; }
+.re-st .rs-n { flex: 0 0 26px; height: 26px; border-radius: 50%; background: var(--peach2); display: grid; place-items: center; font-size: 13px; font-weight: 600; margin-top: 6px; }
+.re-sa { display: flex; flex-direction: column; }
+.re-nav { display: flex; gap: 10px; margin: 14px 0 6px; }
+.re-nav .btn { flex: 1; }
+.re-nav { padding: 8px 0; background: var(--bg, #faf6f0); } .re-nav + * { margin-bottom: 20px; }

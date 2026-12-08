@@ -21,7 +21,7 @@
     return '<div class="small muted" style="margin-bottom:8px">Проверьте рецепт и сохраните — он перейдёт в каталог.</div>' + L.map((d) => '<div class="rrow"><div class="rr-th">' + A.recipeThumb(d.recipe, "thumb") + '</div><a class="rr-b" data-a="dOpen" data-id="' + d.id + '"><b>' + esc(d.recipe.name || "Без названия") + "</b><span>" + (d.recipe.ingr || []).length + " ингр. · " + (d.recipe.steps || []).length + " шагов</span><span>" + new Date(d.ts).toLocaleDateString("ru-RU") + '</span></a><div class="rr-a"><button class="icon-btn" data-a="dDel" data-id="' + d.id + '" aria-label="Удалить">{{i:x}}</button></div></div>').join("");
   };
   A.recipeDraftHandlers = () => ({
-    dOpen(b) { const d = drafts().find((x) => x.id === b.dataset.id); if (!d) return; A.edit.recipe(d.recipe, { copy: true, suffix: "", onSaved() { db().recipeDrafts = drafts().filter((x) => x.id !== d.id); A.save(); } }); },
+    dOpen(b) { const d = drafts().find((x) => x.id === b.dataset.id); if (!d) return; A.edit.recipe(d.recipe, { copy: true, suffix: "", draftId: d.id, onSaved() { db().recipeDrafts = drafts().filter((x) => x.id !== d.id); A.save(); } }); },
     dDel(b) { A.confirm("Удалить черновик?", () => { db().recipeDrafts = drafts().filter((x) => x.id !== b.dataset.id); A.save(); A.refresh(); }, "Удалить", true); },
   });
 

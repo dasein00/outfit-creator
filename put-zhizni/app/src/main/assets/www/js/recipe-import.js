@@ -12,13 +12,13 @@
     w.addEventListener("click", (e) => { const it = e.target.closest("[data-m]"); if (!it) return; A.closeSheet(); if (it.dataset.m === "blank") A.edit.recipe(); else A.recipeImportSheet(); });
   };
 
-  A.recipeImportSheet = (prefill) => {
+  A.recipeImportSheet = (prefill, opts = {}) => {
     const hasAi = A.ai && A.ai.ready();
-    const w = A.sheet("Рецепт из текста", '<p class="small muted">В Instagram откройте пост → скопируйте подпись (удерживайте текст → «Копировать») и вставьте сюда. Ссылку на пост можно добавить — она сохранится в рецепте. Instagram не отдаёт страницы постов без входа, поэтому текст нужно вставить.</p>' +
-      '<div class="form"><div class="fld"><label>Описание рецепта</label><textarea id="riText" rows="9" placeholder="Название, ингредиенты, шаги…">' + esc(prefill || "") + '</textarea></div><div class="fld"><label>Ссылка на пост (необязательно)</label><input id="riUrl" placeholder="https://www.instagram.com/reel/…" inputmode="url"></div></div>' +
-      (hasAi ? "" : '<div class="warn">Ключ ИИ не добавлен (Настройки → ИИ-помощник) — разберу простым способом без ИИ: он понимает разделы «Ингредиенты» и «Приготовление».</div>') +
+    const w = A.sheet("Описание блюда", '<p class="small muted">Instagram, YouTube и другие сайты не отдают страницы без входа, поэтому текст нужно вставить: откройте пост или описание видео → удерживайте подпись → «Копировать» → вставьте ниже. Ссылка сохранится в рецепте.</p>' +
+      '<div class="form"><div class="fld"><label>Ссылка на пост или видео (необязательно)</label><input id="riUrl" placeholder="https://www.instagram.com/reel/…" inputmode="url"></div><div class="fld"><label>Текст из поста: ингредиенты и граммы</label><textarea id="riText" rows="8" placeholder="Название, ингредиенты, шаги…">' + esc(prefill || "") + '</textarea></div></div>' +
+      (hasAi ? "" : '<div class="warn">Ключ ИИ не добавлен (Настройки → ИИ-помощник) — разберу простым способом: он понимает разделы «Ингредиенты» и «Приготовление».</div>') +
       '<div id="riMsg" class="small muted" style="margin:6px 0"></div>' +
-      '<div class="btns"><button class="btn primary" id="riGo">' + (hasAi ? "Разобрать с ИИ" : "Разобрать") + '</button>' + (hasAi ? '<button class="btn" id="riPlain">Без ИИ</button>' : "") + '</div>');
+      '<div class="btns"><button class="btn primary" id="riGo" style="width:100%">{{i:sparkles}} ' + (hasAi ? "Сгенерировать рецепт" : "Разобрать") + '</button>' + (hasAi ? '<button class="btn" id="riPlain" style="width:100%">Разобрать без ИИ</button>' : "") + '</div>');
     const txt = w.querySelector("#riText"), url = w.querySelector("#riUrl"), msg = w.querySelector("#riMsg");
     txt.addEventListener("input", () => { const u = R.instagramUrl(txt.value); if (u && !url.value) url.value = u; });
     const finish = (data, how) => {
@@ -26,6 +26,7 @@
       const { recipe, unmatched } = R.toRecipe(data, ctx);
       if (!recipe.ingr.length && !recipe.steps.length) { msg.textContent = "Не нашла ингредиенты и шаги. Проверьте, что вставлен весь текст рецепта."; return false; }
       A.closeSheet();
+      if (opts.onRecipe) { opts.onRecipe(recipe, unmatched); return true; }
       A.recipeDraftAdd(recipe, data.source || ctx.source);
       A.go("recipes/drafts");
       A.toast(how + " — рецепт в черновиках" + (unmatched.length ? ". Нет в базе продуктов: " + unmatched.slice(0, 6).join(", ") : ". Откройте, проверьте и сохраните"));
