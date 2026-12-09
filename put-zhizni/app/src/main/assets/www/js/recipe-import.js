@@ -60,12 +60,14 @@
   const CH = 1.5 * 1024 * 1024, MAX = 600 * 1024 * 1024;
   const sizeFmt = (b) => (b > 1048576 ? Math.round(b / 104857.6) / 10 + " МБ" : Math.round(b / 1024) + " КБ");
 
+  const nativeVid = () => !!(window.Android && window.Android.playVideo);
+
   A.recipeVideosHtml = (rc) => {
     const L = vids(rc.id);
     let h = '<div class="card"><h3>{{i:camera}} Видео</h3>';
     if (!L.length) h += '<p class="small muted">Добавьте своё видео из галереи или ссылку на ролик (YouTube, VK, Instagram…).</p>';
     h += L.map((v, i) => v.kind === "file"
-      ? '<div style="margin:10px 0"><video controls playsinline preload="metadata" style="width:100%;border-radius:12px;background:#000" src="/videos/' + esc(v.id) + "." + esc(v.ext) + '"></video><div class="row small muted" style="justify-content:space-between"><span>' + esc(v.name || "Видео") + " · " + sizeFmt(v.size || 0) + '</span><button class="btn sm ghost" data-a="vidDel" data-i="' + i + '">Удалить</button></div></div>'
+      ? (nativeVid() ? '<div style="margin:10px 0"><div class="vtile" data-a="vidPlay" data-i="' + i + '"><span>{{i:play}}</span><b>' + esc(v.name || "Видео") + '</b></div><div class="row small muted" style="justify-content:space-between"><span>' + sizeFmt(v.size || 0) + '</span><button class="btn sm ghost" data-a="vidDel" data-i="' + i + '">Удалить</button></div></div>' : '<div style="margin:10px 0"><video controls playsinline preload="metadata" style="width:100%;border-radius:12px;background:#000" src="/videos/' + esc(v.id) + "." + esc(v.ext) + '"></video><div class="row small muted" style="justify-content:space-between"><span>' + esc(v.name || "Видео") + " · " + sizeFmt(v.size || 0) + '</span><button class="btn sm ghost" data-a="vidDel" data-i="' + i + '">Удалить</button></div></div>')
       : '<div class="item" style="margin:6px 0"><div class="tx"><a href="' + esc(v.url) + '" target="_blank" rel="noopener"><b>' + esc(v.title || v.url) + '</b></a><small>' + esc(v.url.replace(/^https?:\/\/(www\.)?/, "").slice(0, 50)) + '</small></div><button class="icon-btn" data-a="vidDel" data-i="' + i + '" aria-label="Удалить">{{i:x}}</button></div>').join("");
     return h + '<button class="btn sm" data-a="vidAdd">+ Добавить видео</button></div>';
   };
@@ -98,6 +100,7 @@
         inp.click();
       });
     },
+    vidPlay(b) { const v = vids(rc.id)[+b.dataset.i]; if (!v) return; if (!window.Android.playVideo(v.id + "." + v.ext)) A.toast("Не удалось открыть видео"); },
     vidDel(b) { const i = +b.dataset.i, v = vids(rc.id)[i]; if (!v) return; A.confirm("Удалить видео?" + (v.kind === "file" ? " Файл будет стёрт с телефона." : ""), () => { if (v.kind === "file" && window.Android && window.Android.deleteVideo) window.Android.deleteVideo(v.id); store()[rc.id].splice(i, 1); A.save(); A.refresh(); }, "Удалить", true); }
   });
 })();

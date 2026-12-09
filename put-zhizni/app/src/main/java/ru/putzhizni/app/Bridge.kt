@@ -226,6 +226,9 @@ class Bridge(private val act: MainActivity) {
         Videos.write(act, id, ext, Base64.decode(b64, Base64.DEFAULT), first); true
     } catch (_: Throwable) { false }
 
+    @JavascriptInterface fun playVideo(name: String): Boolean = try {
+        act.startActivity(Intent(act, VideoActivity::class.java).putExtra("name", name)); true
+    } catch (e: Exception) { false }
     @JavascriptInterface fun deleteVideo(id: String) = Videos.delete(act, id)
 
     @JavascriptInterface fun backupNow(json: String) = backup(json)
