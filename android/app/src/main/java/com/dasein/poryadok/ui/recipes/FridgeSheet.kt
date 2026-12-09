@@ -16,7 +16,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
+import com.dasein.poryadok.ui.common.OutlinedTextField
 import androidx.compose.material3.Switch
 import com.dasein.poryadok.ui.common.Text
 import androidx.compose.runtime.Composable

@@ -45,7 +45,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -414,7 +413,7 @@ fun DatePickDialog(initial: Long?, onDismiss: () -> Unit, onPick: (Long?) -> Uni
             }
             if (manual) {
                 Column(Modifier.padding(16.dp)) {
-                    androidx.compose.material3.OutlinedTextField(
+                    com.dasein.poryadok.ui.common.OutlinedTextField(
                         value = typed,
                         onValueChange = { v -> typed = v.filter { it.isDigit() || it in ".,/- " }.take(10) },
                         label = { Text(btnLabel("Дата: дд.мм.гггг")) },
@@ -473,7 +472,7 @@ fun FieldButton(label: String, value: String, modifier: Modifier = Modifier, gly
 private fun FieldButtonBody(label: String, value: String, modifier: Modifier, glyph: String?, onClick: () -> Unit) {
     Row(
         // Та же высота, скругление и рамка, что у полей ввода: форма читается одним столбцом.
-        modifier.heightIn(min = Space.field).clip(RoundedCornerShape(Space.fieldRound))
+        modifier.heightIn(min = FIELD_MIN_HEIGHT).clip(RoundedCornerShape(Space.fieldRound))
             .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(Space.fieldRound))
             .clickable(onClick = onClick).padding(horizontal = Space.l, vertical = Space.s),
         verticalAlignment = Alignment.CenterVertically,

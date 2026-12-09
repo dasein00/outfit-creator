@@ -791,7 +791,7 @@ private fun TopicOfDay() {
             ideas.forEach { t -> Pill(t, topic == t) { go(t) } }
         }
         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            androidx.compose.material3.OutlinedTextField(
+            com.dasein.poryadok.ui.common.OutlinedTextField(
                 topic, { topic = it }, Modifier.weight(1f), singleLine = true, shape = RoundedCornerShape(14.dp),
                 placeholder = { Text("Например: Хэллоуин, чемпионат мира, Армения") },
             )

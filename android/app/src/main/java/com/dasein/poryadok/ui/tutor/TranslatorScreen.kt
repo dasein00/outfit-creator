@@ -28,7 +28,7 @@ import com.dasein.poryadok.ui.common.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import com.dasein.poryadok.ui.common.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
+import com.dasein.poryadok.ui.common.OutlinedTextField
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import com.dasein.poryadok.ui.common.Text

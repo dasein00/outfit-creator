@@ -651,7 +651,7 @@ fun VideoEditor(path: String, dir: String, addMode: Boolean, onCancel: () -> Uni
                     onDismissRequest = { nudgeCustom = false },
                     title = { Text("Шаг обрезки, мс") },
                     text = {
-                        androidx.compose.material3.OutlinedTextField(
+                        com.dasein.poryadok.ui.common.OutlinedTextField(
                             text, { text = it.filter { c -> c.isDigit() }.take(5) }, singleLine = true,
                             label = { Text("Например, 150") },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
@@ -841,7 +841,7 @@ private fun Handle(modifier: Modifier, left: Boolean, onStart: () -> Unit, onEnd
 @Composable
 private fun TimeField(label: String, ms: Long, modifier: Modifier, onSet: (Long) -> Unit) {
     var text by remember(ms) { mutableStateOf(clockShort((ms / 100) * 100)) }
-    androidx.compose.material3.OutlinedTextField(
+    com.dasein.poryadok.ui.common.OutlinedTextField(
         value = text, onValueChange = { text = it.filter { c -> c.isDigit() || c == ':' || c == '.' || c == ',' } },
         label = { Text(label, color = Color.White.copy(alpha = .7f)) }, singleLine = true, modifier = modifier,
         textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 14.sp),

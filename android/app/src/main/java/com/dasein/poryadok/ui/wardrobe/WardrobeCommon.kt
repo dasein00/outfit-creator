@@ -43,7 +43,7 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.OutlinedTextField
+import com.dasein.poryadok.ui.common.OutlinedTextField
 import androidx.compose.ui.text.input.KeyboardType
 import com.dasein.poryadok.data.Outfit
 import com.dasein.poryadok.data.WardrobeItem

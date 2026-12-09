@@ -817,7 +817,7 @@ private fun RecipeDescription(r: Recipe) {
         summary = text.lineSequence().map { it.trim().trimStart('#', ' ') }.firstOrNull { it.isNotBlank() }?.take(60) ?: "ваши заметки к блюду",
     ) {
         if (editing || text.isBlank()) {
-            androidx.compose.material3.OutlinedTextField(
+            com.dasein.poryadok.ui.common.OutlinedTextField(
                 text, { text = it }, Modifier.fillMaxWidth().padding(bottom = 6.dp), minLines = 4,
                 placeholder = { Text("Ваши заметки: что изменить в следующий раз, как получилось, с чем подать… Можно оформлять: «## Раздел», «- пункт», **жирный**.", color = extra.dim) },
                 shape = RoundedCornerShape(14.dp),

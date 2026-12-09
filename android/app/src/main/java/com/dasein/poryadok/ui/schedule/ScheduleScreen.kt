@@ -150,7 +150,11 @@ private fun SchedRow(r: Schedule.Row, now: Boolean, onClick: (() -> Unit)?, onCh
         if (r.done != null) Box(Modifier.padding(start = 10.dp)) { CheckDot(r.done, c, onClick = { onCheck?.invoke() }, size = 24.dp) }
         Column(Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                if (r.done == null) { Icon(iconFor(r), null, tint = c, modifier = Modifier.size(20.dp)); Box(Modifier.width(8.dp)) }
+                if (r.done == null) {
+                    if (r.icon.isNotBlank()) com.dasein.poryadok.ui.common.Glyph(r.icon, 22.dp, badge = false)
+                    else Icon(iconFor(r), null, tint = c, modifier = Modifier.size(20.dp))
+                    Box(Modifier.width(8.dp))
+                }
                 Text(
                     r.title, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
                     color = if (r.done == true) extra.dim else MaterialTheme.colorScheme.onSurface,
@@ -277,7 +281,7 @@ fun ScheduleScreen(nav: NavHostController, startDay: Long) {
                     }
                     routine.sortedBy { it.startMin }.forEach { it ->
                         val row = Schedule.Row(
-                            Schedule.Source.ROUTINE, it.id, it.title, it.startMin, it.endMin, it.must, it.kind, argb = Schedule.KIND_COLORS[it.kind] ?: 0xFF9A9A9A.toInt(),
+                            Schedule.Source.ROUTINE, it.id, it.title, it.startMin, it.endMin, it.must, it.kind, icon = it.icon, argb = Schedule.KIND_COLORS[it.kind] ?: 0xFF9A9A9A.toInt(),
                             subtitle = daysText(it.days) + (it.goalId?.let { g -> goals.firstOrNull { x -> x.id == g }?.title }?.let { t -> " · цель: $t" } ?: "") + if (!it.active) " · выключено" else "",
                         )
                         SchedRow(row, false, onClick = { editRoutine = it })
@@ -322,6 +326,7 @@ private fun RoutineDialog(initial: ScheduleItem, goals: List<Goal>, onDismiss: (
     var goalId by remember { mutableStateOf(initial.goalId) }
     var active by remember { mutableStateOf(initial.active) }
     var note by remember { mutableStateOf(initial.note) }
+    var icon by remember { mutableStateOf(initial.icon) }
     var pick by remember { mutableStateOf(0) }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -329,6 +334,9 @@ private fun RoutineDialog(initial: ScheduleItem, goals: List<Goal>, onDismiss: (
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 TextInput(title, { title = it }, "Название")
+                Text(btnLabel("Значок"), fontSize = 12.sp, color = extra.dim, modifier = Modifier.padding(top = 10.dp, bottom = 2.dp))
+                com.dasein.poryadok.ui.common.EmojiPicker(icon) { icon = it }
+                if (icon.isNotBlank()) TextButton(onClick = { icon = "" }) { Text(btnLabel("Убрать значок")) }
                 Text(btnLabel("Вид"), fontSize = 12.sp, color = extra.dim, modifier = Modifier.padding(top = 10.dp, bottom = 6.dp))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Schedule.KINDS.forEach { (k, n) -> Pill(n, kind == k) { kind = k } }
@@ -368,7 +376,7 @@ private fun RoutineDialog(initial: ScheduleItem, goals: List<Goal>, onDismiss: (
         confirmButton = {
             TextButton(onClick = {
                 if (title.isBlank() || days == 0) return@TextButton
-                val cur = initial.copy(title = title.trim(), kind = kind, startMin = start, endMin = end, days = days, must = must, goalId = goalId, active = active, note = note.trim())
+                val cur = initial.copy(title = title.trim(), kind = kind, startMin = start, endMin = end, days = days, must = must, goalId = goalId, active = active, note = note.trim(), icon = icon)
                 io { Graph.days.upsertScheduleItem(cur) }
                 onDismiss()
             }) { Text(btnLabel("Сохранить")) }

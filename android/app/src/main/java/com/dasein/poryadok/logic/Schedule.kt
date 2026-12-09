@@ -30,6 +30,7 @@ object Schedule {
         val subtitle: String = "",
         val done: Boolean? = null,
         val goalId: Long? = null,
+        val icon: String = "",
     )
 
     data class DayPlan(val allDay: List<Row>, val must: List<Row>, val wish: List<Row>, val tasks: List<Row>) {
@@ -67,7 +68,7 @@ object Schedule {
     fun routineOn(items: List<ScheduleItem>, day: Long): List<Row> {
         val dow = dowIndex(day)
         return items.filter { it.active && hasDay(it.days, dow) }.map {
-            Row(Source.ROUTINE, it.id, it.title, it.startMin, it.endMin, it.must, it.kind, argb = KIND_COLORS[it.kind] ?: KIND_COLORS.getValue("other"), subtitle = it.note, goalId = it.goalId)
+            Row(Source.ROUTINE, it.id, it.title, it.startMin, it.endMin, it.must, it.kind, argb = KIND_COLORS[it.kind] ?: KIND_COLORS.getValue("other"), subtitle = it.note, goalId = it.goalId, icon = it.icon)
         }
     }
 

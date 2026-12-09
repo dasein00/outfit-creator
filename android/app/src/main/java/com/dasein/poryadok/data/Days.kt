@@ -55,6 +55,8 @@ data class ScheduleItem(
     val goalId: Long? = null,
     val note: String = "",
     val active: Boolean = true,
+    /** Значок строки (ключ иконки приложения); пусто — значок по виду пункта. */
+    val icon: String = "",
 )
 
 /** Цвет, которым пользователь выделил встроенный праздник. */

@@ -46,7 +46,7 @@ import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import com.dasein.poryadok.ui.common.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
+import com.dasein.poryadok.ui.common.OutlinedTextField
 import com.dasein.poryadok.ui.common.Text
 import com.dasein.poryadok.ui.common.TextButton
 import androidx.compose.runtime.Composable
@@ -1289,7 +1289,7 @@ private fun StepField(value: String, onChange: (String) -> Unit, label: String, 
         Text(label, fontSize = 12.sp, color = extra.dim, modifier = Modifier.padding(start = 4.dp, bottom = 2.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             StepButton("−") { shift(-1) }
-            androidx.compose.material3.OutlinedTextField(
+            com.dasein.poryadok.ui.common.OutlinedTextField(
                 value, { onChange(it.filter { c -> c.isDigit() || (decimal && (c == ',' || c == '.')) }) },
                 singleLine = true, modifier = Modifier.weight(1f).padding(horizontal = 4.dp),
                 textStyle = androidx.compose.material3.LocalTextStyle.current.copy(textAlign = androidx.compose.ui.text.style.TextAlign.Center, fontWeight = FontWeight.SemiBold),
