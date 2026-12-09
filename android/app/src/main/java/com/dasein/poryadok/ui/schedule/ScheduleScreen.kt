@@ -280,7 +280,7 @@ fun ScheduleScreen(nav: NavHostController, startDay: Long) {
                             Schedule.Source.ROUTINE, it.id, it.title, it.startMin, it.endMin, it.must, it.kind, argb = Schedule.KIND_COLORS[it.kind] ?: 0xFF9A9A9A.toInt(),
                             subtitle = daysText(it.days) + (it.goalId?.let { g -> goals.firstOrNull { x -> x.id == g }?.title }?.let { t -> " · цель: $t" } ?: "") + if (!it.active) " · выключено" else "",
                         )
-                        SchedRow(row, false) { editRoutine = it }
+                        SchedRow(row, false, onClick = { editRoutine = it })
                     }
                     Gap(8.dp)
                     OutlinedButton(onClick = { editRoutine = ScheduleItem(title = "", startMin = 9 * 60, endMin = 10 * 60) }, modifier = Modifier.fillMaxWidth()) { Text(btnLabel("+ пункт распорядка")) }
