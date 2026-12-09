@@ -24,7 +24,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.takeOrElse
 
 /** Высота поля ввода во всём приложении: уже стандартных 56 dp, подпись по-прежнему сидит на рамке сверху. */
-val FIELD_MIN_HEIGHT: Dp = 42.dp
+val FIELD_MIN_HEIGHT: Dp = 36.dp
 
 /**
  * Замена `OutlinedTextField` из Material 3 с теми же параметрами, но более узкая (по высоте):
@@ -91,7 +91,7 @@ fun OutlinedTextField(
                 suffix = suffix,
                 supportingText = supportingText,
                 colors = colors,
-                contentPadding = OutlinedTextFieldDefaults.contentPadding(top = 6.dp, bottom = 6.dp),
+                contentPadding = OutlinedTextFieldDefaults.contentPadding(top = 4.dp, bottom = 4.dp),
                 container = { OutlinedTextFieldDefaults.Container(enabled = enabled, isError = isError, interactionSource = source, colors = colors, shape = shape) },
             )
         },

@@ -470,18 +470,15 @@ fun FieldButton(label: String, value: String, modifier: Modifier = Modifier, gly
 
 @Composable
 private fun FieldButtonBody(label: String, value: String, modifier: Modifier, glyph: String?, onClick: () -> Unit) {
-    Row(
-        // Та же высота, скругление и рамка, что у полей ввода: форма читается одним столбцом.
-        modifier.heightIn(min = FIELD_MIN_HEIGHT).clip(RoundedCornerShape(Space.fieldRound))
-            .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(Space.fieldRound))
-            .clickable(onClick = onClick).padding(horizontal = Space.l, vertical = Space.s),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (glyph != null) { Glyph(glyph, 22.dp); Spacer(Modifier.width(Space.m)) }
-        Column {
-            Text(btnLabel(label), fontSize = 12.sp, color = LocalExtra.current.dim, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(value, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
+    // Та же рамка с подписью на верхней линии, что и у полей ввода; нажатие ловит прозрачный слой сверху.
+    Box(modifier) {
+        OutlinedTextField(
+            value = value.ifEmpty { " " }, onValueChange = {}, readOnly = true, singleLine = true,
+            label = { Text(btnLabel(label), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            leadingIcon = if (glyph != null) ({ Glyph(glyph, 20.dp) }) else null,
+            modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(Space.fieldRound),
+        )
+        Box(Modifier.matchParentSize().clip(RoundedCornerShape(Space.fieldRound)).clickable(onClick = onClick))
     }
 }
 

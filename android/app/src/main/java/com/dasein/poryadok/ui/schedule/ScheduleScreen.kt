@@ -140,45 +140,45 @@ private fun SchedRow(r: Schedule.Row, now: Boolean, onClick: (() -> Unit)?, onCh
     val c = colorOf(r)
     val shape = RoundedCornerShape(16.dp)
     Row(
-        Modifier.fillMaxWidth().padding(vertical = 4.dp).height(IntrinsicSize.Min).clip(shape)
+        Modifier.fillMaxWidth().padding(vertical = 2.dp).height(IntrinsicSize.Min).clip(shape)
             .background(c.copy(alpha = if (r.done == true) .08f else .18f), shape)
             .let { if (now) it.border(2.dp, MaterialTheme.colorScheme.primary, shape) else it }
             .let { if (onClick != null) it.clickable(onClick = onClick) else it },
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.width(5.dp).fillMaxHeight().background(c))
+        Box(Modifier.width(4.dp).fillMaxHeight().background(c))
         if (r.done != null) Box(Modifier.padding(start = 10.dp)) { CheckDot(r.done, c, onClick = { onCheck?.invoke() }, size = 24.dp) }
-        Column(Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 10.dp)) {
+        Column(Modifier.weight(1f).padding(horizontal = 10.dp, vertical = 5.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (r.done == null) {
-                    if (r.icon.isNotBlank()) com.dasein.poryadok.ui.common.Glyph(r.icon, 22.dp, badge = false)
-                    else Icon(iconFor(r), null, tint = c, modifier = Modifier.size(20.dp))
+                    if (r.icon.isNotBlank()) com.dasein.poryadok.ui.common.Glyph(r.icon, 20.dp, badge = false)
+                    else Icon(iconFor(r), null, tint = c, modifier = Modifier.size(18.dp))
                     Box(Modifier.width(8.dp))
                 }
                 Text(
-                    r.title, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    r.title, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     color = if (r.done == true) extra.dim else MaterialTheme.colorScheme.onSurface,
                 )
             }
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 0.dp)) {
                 Text(
                     if (r.source == Schedule.Source.TASK) (r.startMin?.let { Schedule.time(it) } ?: "без времени") else Schedule.range(r.startMin, r.endMin),
-                    fontSize = 13.sp, color = extra.dim,
+                    fontSize = 12.sp, color = extra.dim,
                 )
                 if (r.must) {
-                    Box(Modifier.padding(start = 8.dp).clip(RoundedCornerShape(50)).background(extra.warn.copy(alpha = .22f)).padding(horizontal = 10.dp, vertical = 2.dp)) {
-                        Text("обязательно", fontSize = 12.sp, color = extra.warn)
+                    Box(Modifier.padding(start = 8.dp).clip(RoundedCornerShape(50)).background(extra.warn.copy(alpha = .22f)).padding(horizontal = 8.dp, vertical = 1.dp)) {
+                        Text("обязательно", fontSize = 11.sp, color = extra.warn)
                     }
                 }
             }
-            if (r.subtitle.isNotBlank()) Text(r.subtitle, fontSize = 12.sp, color = extra.dim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (r.subtitle.isNotBlank()) Text(r.subtitle, fontSize = 11.sp, color = extra.dim, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
 
 @Composable
 private fun GroupTitle(text: String) {
-    Text(text, fontSize = 13.sp, color = LocalExtra.current.dim, modifier = Modifier.padding(top = 10.dp, bottom = 2.dp, start = 2.dp))
+    Text(text, fontSize = 13.sp, color = LocalExtra.current.dim, modifier = Modifier.padding(top = 6.dp, bottom = 0.dp, start = 2.dp))
 }
 
 @Composable
@@ -202,12 +202,12 @@ fun ScheduleHomeCard(nav: NavHostController) {
     val today = Dates.today()
     val (plan, _) = planOf(today)
     var open by remember { mutableStateOf(UiState.str(ctx, "schedule_home_open", "1") == "1") }
-    com.dasein.poryadok.ui.common.Tile(Modifier.padding(top = 14.dp), onClick = { nav.navigate(Routes.schedule(today)) }) {
+    com.dasein.poryadok.ui.common.Tile(Modifier.padding(top = 14.dp), onClick = { nav.navigate(Routes.schedule(today)) }, padding = 12.dp) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            com.dasein.poryadok.ui.common.Glyph("cal/00", 28.dp, badge = false)
-            Text("  Расписание", fontWeight = FontWeight.Bold, fontSize = 20.sp, modifier = Modifier.weight(1f))
+            com.dasein.poryadok.ui.common.Glyph("cal/00", 22.dp, badge = false)
+            Text("  Расписание", fontWeight = FontWeight.Bold, fontSize = 17.sp, modifier = Modifier.weight(1f))
             TextButton(onClick = { nav.navigate(Routes.event(0, today)) }) { Text(btnLabel("+ событие")) }
-            IconButton(onClick = { open = !open; UiState.setStr(ctx, "schedule_home_open", if (open) "1" else "0") }) {
+            IconButton(modifier = Modifier.size(32.dp), onClick = { open = !open; UiState.setStr(ctx, "schedule_home_open", if (open) "1" else "0") }) {
                 Icon(if (open) Icons.Filled.KeyboardArrowDown else Icons.Filled.KeyboardArrowUp, if (open) "Свернуть" else "Развернуть", tint = extra.dim)
             }
         }
@@ -215,7 +215,7 @@ fun ScheduleHomeCard(nav: NavHostController) {
             if (plan.isEmpty) Text("На сегодня пока пусто. Откройте раздел — там можно составить свой распорядок дня.", color = extra.dim, fontSize = 14.sp, modifier = Modifier.padding(vertical = 8.dp))
             else PlanRows(plan, true, null)
         } else if (!plan.isEmpty) Text("Дел на сегодня: ${plan.size}", color = extra.dim, fontSize = 13.sp)
-        Text("Открыть день →", color = MaterialTheme.colorScheme.primary, fontSize = 15.sp, modifier = Modifier.padding(top = 10.dp))
+        Text("Открыть день →", color = MaterialTheme.colorScheme.primary, fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
     }
 }
 
