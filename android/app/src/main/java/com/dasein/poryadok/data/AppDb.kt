@@ -16,7 +16,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         BalanceWheel::class, Note::class, TopList::class, TopItem::class, WardrobeItem::class, ItemFit::class,
         Outfit::class, WardrobeSet::class,
     ],
-    version = 4,
+    version = 5,
     exportSchema = false,
 )
 abstract class AppDb : RoomDatabase() {
@@ -57,7 +57,15 @@ abstract class AppDb : RoomDatabase() {
             }
         }
 
+        /** v5: события — «показывать в расписании» и «обязательное». */
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE events ADD COLUMN inSchedule INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE events ADD COLUMN must INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
         fun create(context: Context): AppDb =
-            Room.databaseBuilder(context, AppDb::class.java, "poryadok.db").addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build()
+            Room.databaseBuilder(context, AppDb::class.java, "poryadok.db").addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5).build()
     }
 }

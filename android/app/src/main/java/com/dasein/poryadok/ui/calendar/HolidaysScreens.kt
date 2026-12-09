@@ -458,6 +458,10 @@ fun CustomDayDialog(initial: CustomDay, onDismiss: () -> Unit) {
     var color by remember { mutableStateOf(initial.color) }
     var note by remember { mutableStateOf(initial.note) }
     var pick by remember { mutableStateOf(false) }
+    var inSchedule by remember { mutableStateOf(initial.inSchedule) }
+    var startMin by remember { mutableStateOf(initial.startMin) }
+    var endMin by remember { mutableStateOf(initial.endMin) }
+    var timePick by remember { mutableStateOf(0) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (initial.id == 0L) "Свой день" else "Изменить день") },
@@ -484,6 +488,17 @@ fun CustomDayDialog(initial: CustomDay, onDismiss: () -> Unit) {
                         )
                     }
                 }
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
+                    Text(btnLabel("Показывать в расписании"), Modifier.weight(1f))
+                    Switch(inSchedule, { inSchedule = it })
+                }
+                if (inSchedule) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
+                        FieldButton("Начало", startMin?.let { com.dasein.poryadok.logic.Schedule.time(it) } ?: "весь день", Modifier.weight(1f)) { timePick = 1 }
+                        FieldButton("Конец", endMin?.let { com.dasein.poryadok.logic.Schedule.time(it) } ?: "—", Modifier.weight(1f)) { timePick = 2 }
+                    }
+                    if (startMin != null) TextButton(onClick = { startMin = null; endMin = null }) { Text(btnLabel("Без времени (весь день)")) }
+                }
                 Gap(8.dp)
                 TextInput(note, { note = it }, "Заметка", singleLine = false)
             }
@@ -496,7 +511,7 @@ fun CustomDayDialog(initial: CustomDay, onDismiss: () -> Unit) {
                     Graph.days.upsertCustomDay(
                         initial.copy(
                             name = name.trim(), kind = kind, month = month, day = day, year = y ?: if (!yearly) LocalDate.now().year else null,
-                            yearly = yearly, color = color, note = note, createdAt = if (initial.createdAt == 0L) System.currentTimeMillis() else initial.createdAt,
+                            yearly = yearly, color = color, note = note, inSchedule = inSchedule, startMin = startMin, endMin = endMin, createdAt = if (initial.createdAt == 0L) System.currentTimeMillis() else initial.createdAt,
                         )
                     )
                 }
@@ -510,6 +525,8 @@ fun CustomDayDialog(initial: CustomDay, onDismiss: () -> Unit) {
             }
         },
     )
+    if (timePick == 1) com.dasein.poryadok.ui.common.TimePickDialog(startMin, { timePick = 0 }, { m -> startMin = m; if (m == null) endMin = null else if (endMin == null) endMin = (m + 60) % 1440 })
+    if (timePick == 2) com.dasein.poryadok.ui.common.TimePickDialog(endMin ?: startMin, { timePick = 0 }, { m -> endMin = m })
     if (pick) {
         val y = year.toIntOrNull()?.takeIf { it in 1800..2200 } ?: LocalDate.now().year
         val init = runCatching { LocalDate.of(y, month, day).toEpochDay() }.getOrDefault(Dates.today())

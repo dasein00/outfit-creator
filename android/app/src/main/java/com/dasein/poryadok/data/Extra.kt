@@ -587,9 +587,9 @@ interface ExtraDao {
         MealPreset::class, MealPresetItem::class, MealRepeat::class, ShoppingItem::class, CookingLog::class,
         FinanceNote::class, ImportRecord::class, BodyMetric::class, SleepAuto::class, DayEnergy::class, MediaItem::class,
         MediaList::class, MediaListItem::class, Page::class, PageBlock::class, Exercise::class, WorkoutPlan::class,
-        PlanExercise::class, WorkoutSession::class, SetLog::class, CustomDay::class, HolidayMark::class,
+        PlanExercise::class, WorkoutSession::class, SetLog::class, CustomDay::class, HolidayMark::class, ScheduleItem::class,
     ],
-    version = 13,
+    version = 14,
     exportSchema = false,
 )
 abstract class ExtraDb : RoomDatabase() {
@@ -763,6 +763,20 @@ abstract class ExtraDb : RoomDatabase() {
             }
         }
 
+        /** v14: «Расписание» — свой распорядок дня и время у своих дней (дни рождения, праздники). */
+        val MIGRATION_13_14 = object : Migration(13, 14) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE custom_days ADD COLUMN inSchedule INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE custom_days ADD COLUMN startMin INTEGER")
+                db.execSQL("ALTER TABLE custom_days ADD COLUMN endMin INTEGER")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `schedule_items` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `title` TEXT NOT NULL, " +
+                        "`kind` TEXT NOT NULL, `startMin` INTEGER NOT NULL, `endMin` INTEGER NOT NULL, `days` INTEGER NOT NULL, " +
+                        "`must` INTEGER NOT NULL, `goalId` INTEGER, `note` TEXT NOT NULL, `active` INTEGER NOT NULL)"
+                )
+            }
+        }
+
         val MIGRATION_10_11 = object : Migration(10, 11) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE `recipes` ADD COLUMN `cover` TEXT NOT NULL DEFAULT ''")
@@ -771,7 +785,7 @@ abstract class ExtraDb : RoomDatabase() {
 
         fun create(context: Context): ExtraDb =
             Room.databaseBuilder(context, ExtraDb::class.java, "dasein_extra.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13).build()
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14).build()
     }
 }
 
@@ -804,6 +818,7 @@ data class ExtraBackup(
     val setLogs: List<SetLog> = emptyList(),
     val customDays: List<CustomDay> = emptyList(),
     val holidayMarks: List<HolidayMark> = emptyList(),
+    val scheduleItems: List<ScheduleItem> = emptyList(),
 )
 
 suspend fun ExtraDb.exportExtra(): ExtraBackup {
@@ -815,7 +830,7 @@ suspend fun ExtraDb.exportExtra(): ExtraBackup {
         d.allPresetItems(), d.allRepeats(), d.allShopping(), d.allHistory(), d.financeNotesNow(), d.allImportRecords(),
         d.bodyMetricsNow(), d.sleepAutoNow(), d.allDayEnergy(), d.allMedia(), d.allMediaLists(), d.allMediaListItems(),
         p.pagesNow(), p.allBlocks(), t.exercisesNow(), t.plansNow(), t.allPlanExercises(), t.sessionsNow(), t.allSets(),
-        days().customDaysNow(), days().marksNow(),
+        days().customDaysNow(), days().marksNow(), days().scheduleItemsNow(),
     )
 }
 
@@ -856,5 +871,6 @@ suspend fun ExtraDb.importExtra(b: ExtraBackup) {
             dd.wipeCustomDays(); dd.putCustomDays(b.customDays)
             dd.wipeMarks(); dd.putMarks(b.holidayMarks)
         }
+        if (b.scheduleItems.isNotEmpty()) { days().wipeScheduleItems(); days().putScheduleItems(b.scheduleItems) }
     }
 }

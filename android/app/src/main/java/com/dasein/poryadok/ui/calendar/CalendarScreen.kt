@@ -556,7 +556,7 @@ private val REMIND_OPTIONS = listOf(null to "Без напоминания", 0 t
 fun EventEditScreen(nav: NavHostController, id: Long, day: Long) {
     val dao = Graph.dao
     val extra = LocalExtra.current
-    var e by remember { mutableStateOf(EventItem(title = "", day = if (day >= 0) day else Dates.today(), startMin = 10 * 60, endMin = 11 * 60, remindBefore = 10)) }
+    var e by remember { mutableStateOf(EventItem(title = "", day = if (day >= 0) day else Dates.today(), startMin = 10 * 60, endMin = 11 * 60, remindBefore = 10, inSchedule = true)) }
     var loaded by remember { mutableStateOf(id == 0L) }
     LaunchedEffect(id) {
         if (id != 0L) { dao.eventsNow().firstOrNull { it.id == id }?.let { e = it }; loaded = true }
@@ -591,6 +591,14 @@ fun EventEditScreen(nav: NavHostController, id: Long, day: Long) {
             if (e.startMin != null) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FieldButton("Начало", Dates.time(e.startMin ?: 0), Modifier.weight(1f)) { pickStart = true }
                 FieldButton("Конец", e.endMin?.let { Dates.time(it) } ?: "—", Modifier.weight(1f)) { pickEnd = true }
+            }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(btnLabel("Показывать в расписании"), Modifier.weight(1f))
+                Switch(checked = e.inSchedule, onCheckedChange = { e = e.copy(inSchedule = it) })
+            }
+            if (e.inSchedule) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(btnLabel("Обязательное"), Modifier.weight(1f))
+                Switch(checked = e.must, onCheckedChange = { e = e.copy(must = it) })
             }
             Gap(10.dp)
             TextInput(e.location, { e = e.copy(location = it) }, "Место")

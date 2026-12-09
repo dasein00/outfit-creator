@@ -423,6 +423,7 @@ fun TodayScreen(nav: NavHostController, settings: Settings) {
                             nav.navigate(Routes.SMALL_TALK)
                         }
                     }
+                    "schedule" -> item(key = "schedule") { com.dasein.poryadok.ui.schedule.ScheduleHomeCard(nav) }
                 }
             }
         }

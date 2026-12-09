@@ -127,6 +127,10 @@ data class EventItem(
     val color: Int = 0,
     val repeat: String = "none",
     val remindBefore: Int? = null,
+    /** Показывать в «Расписании» (время — startMin/endMin; без времени — в блоке «Весь день»). */
+    val inSchedule: Boolean = false,
+    /** Обязательное дело — в «Расписании» попадает в блок «Обязательные». */
+    val must: Boolean = false,
 )
 
 @Serializable

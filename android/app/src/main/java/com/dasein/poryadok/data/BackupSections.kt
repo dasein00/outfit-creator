@@ -45,7 +45,7 @@ enum class BackupSection(
             )
             CALENDAR -> dst.copy(
                 eventItems = src.eventItems, reminders = src.reminders,
-                extra = dx.copy(customDays = sx.customDays, holidayMarks = sx.holidayMarks),
+                extra = dx.copy(customDays = sx.customDays, holidayMarks = sx.holidayMarks, scheduleItems = sx.scheduleItems),
             )
             HABITS -> dst.copy(habits = src.habits, habitLogs = src.habitLogs)
             FINANCE -> dst.copy(
@@ -86,7 +86,7 @@ enum class BackupSection(
         val x = b.extra ?: ExtraBackup()
         return when (this) {
             TASKS -> b.projects.size + b.taskItems.size + b.subtasks.size + b.goals.size + b.milestones.size
-            CALENDAR -> b.eventItems.size + b.reminders.size + x.customDays.size + x.holidayMarks.size
+            CALENDAR -> b.eventItems.size + b.reminders.size + x.customDays.size + x.holidayMarks.size + x.scheduleItems.size
             HABITS -> b.habits.size + b.habitLogs.size
             FINANCE -> b.accounts.size + b.categorys.size + b.txns.size + b.budgets.size + b.recurrings.size + x.financeNotes.size
             HEALTH -> b.weightEntrys.size + b.measurements.size + b.foodEntrys.size + b.dayLogs.size + b.sleepEntrys.size +

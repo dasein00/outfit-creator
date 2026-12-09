@@ -145,6 +145,8 @@ object Routes {
 
     fun task(id: Long, day: Long = -1, goal: Long = -1) = "task/$id?day=$day&goal=$goal"
     fun event(id: Long, day: Long = -1) = "event/$id?day=$day"
+    const val SCHEDULE = "schedule"
+    fun schedule(day: Long = -1) = "schedule?day=$day"
     fun habit(id: Long) = "habit/$id"
     fun habitEdit(id: Long) = "habitEdit/$id"
     fun goal(id: Long) = "goal/$id"
@@ -343,6 +345,10 @@ fun AppRoot(settings: Settings, deepLink: MutableState<String?>) {
                     navArgument("day") { type = NavType.LongType; defaultValue = -1L },
                 ),
             ) { EventEditScreen(nav, it.long("id"), it.long("day")) }
+            composable(
+                "schedule?day={day}",
+                arguments = listOf(navArgument("day") { type = NavType.LongType; defaultValue = -1L }),
+            ) { com.dasein.poryadok.ui.schedule.ScheduleScreen(nav, it.long("day")) }
             composable(Routes.HABITS) { HabitsScreen(nav) }
             composable("habit/{id}", arguments = listOf(navArgument("id") { type = NavType.LongType })) {
                 HabitDetailScreen(nav, it.long("id"))
