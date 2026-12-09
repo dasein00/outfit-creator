@@ -76,7 +76,8 @@ fun OutlinedTextField(
         minLines = minLines,
         decorationBox = { inner ->
             OutlinedTextFieldDefaults.DecorationBox(
-                value = value,
+                // Подпись всегда лежит на верхней линии рамки (даже у пустого поля): для разметки считаем значение непустым.
+                value = if (label != null) value.ifEmpty { " " } else value,
                 innerTextField = inner,
                 enabled = enabled,
                 singleLine = singleLine,
