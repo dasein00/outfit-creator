@@ -133,17 +133,29 @@ object Photos {
 
 /* ---------------- Видео к рецептам (свои файлы, хранятся на телефоне) ---------------- */
 object Videos {
-    private val EXT = setOf("mp4", "webm", "mov", "mkv", "3gp", "m4v")
+    private val EXT = setOf("mp4", "webm", "mov", "mkv", "3gp", "m4v", "jpg")
     fun dir(ctx: Context) = File(ctx.filesDir, "videos").apply { mkdirs() }
     fun safe(id: String) = id.replace(Regex("[^A-Za-z0-9_-]"), "")
     fun ext(e: String): String { val x = e.lowercase().replace(".", ""); return if (x in EXT) x else "mp4" }
-    fun mime(e: String): String = when (e) { "webm" -> "video/webm"; "mkv" -> "video/x-matroska"; "3gp" -> "video/3gpp"; "mov" -> "video/quicktime"; else -> "video/mp4" }
+    fun mime(e: String): String = when (e) { "webm" -> "video/webm"; "mkv" -> "video/x-matroska"; "3gp" -> "video/3gpp"; "jpg" -> "image/jpeg"; "mov" -> "video/quicktime"; else -> "video/mp4" }
     /** Дописывает кусок файла; first = true — начать файл заново. */
     fun write(ctx: Context, id: String, ext: String, bytes: ByteArray, first: Boolean) {
         val f = File(dir(ctx), safe(id) + "." + ext(ext))
         java.io.FileOutputStream(f, !first).use { it.write(bytes) }
     }
-    fun delete(ctx: Context, id: String) { dir(ctx).listFiles()?.filter { it.name.substringBeforeLast('.') == safe(id) }?.forEach { it.delete() } }
+    fun delete(ctx: Context, id: String) { val b = safe(id); dir(ctx).listFiles()?.filter { val n = it.name.substringBeforeLast('.'); n == b || n == b + "_t" || n == b + "_c" }?.forEach { it.delete() } }
+    /** Кадр-превью «id_t.jpg» (из первой секунды видео). true — превью есть. */
+    fun thumb(ctx: Context, id: String, ext: String): Boolean {
+        val t = File(dir(ctx), safe(id) + "_t.jpg"); if (t.exists() && t.length() > 0) return true
+        val src = File(dir(ctx), safe(id) + "." + ext(ext)); if (!src.exists()) return false
+        val r = android.media.MediaMetadataRetriever()
+        return try {
+            r.setDataSource(src.absolutePath)
+            val bmp = r.getFrameAtTime(1_000_000, android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC) ?: r.getFrameAtTime(0) ?: return false
+            val k = minOf(1f, 640f / maxOf(bmp.width, bmp.height)); val sm = if (k < 1f) android.graphics.Bitmap.createScaledBitmap(bmp, (bmp.width * k).toInt(), (bmp.height * k).toInt(), true) else bmp
+            java.io.FileOutputStream(t).use { sm.compress(android.graphics.Bitmap.CompressFormat.JPEG, 82, it) }; true
+        } catch (_: Throwable) { false } finally { try { r.release() } catch (_: Throwable) {} }
+    }
     /** name — «id.ext» из адреса /videos/… */
     fun file(ctx: Context, name: String): File? {
         val base = safe(name.substringBeforeLast('.')); val e = ext(name.substringAfterLast('.', "mp4"))
@@ -273,3 +285,53 @@ class HealthPrivacyActivity : Activity() {
     }
 }
 
+
+
+/** Сжатие своих видео: H.264 + AAC, короткая сторона не больше 720 пикселей. Заменяет файл, только если стало заметно меньше. */
+object VideoPress {
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+    fun compress(ctx: Context, id: String, ext: String, done: (Boolean, String, Long) -> Unit) {
+        val src = File(Videos.dir(ctx), Videos.safe(id) + "." + Videos.ext(ext))
+        if (!src.exists()) { done(false, ext, 0); return }
+        var w = 0; var h = 0; var rot = 0
+        val r = android.media.MediaMetadataRetriever()
+        try {
+            r.setDataSource(src.absolutePath)
+            w = r.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toInt() ?: 0
+            h = r.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toInt() ?: 0
+            rot = r.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toInt() ?: 0
+        } catch (_: Throwable) {} finally { try { r.release() } catch (_: Throwable) {} }
+        if (rot == 90 || rot == 270) { val t = w; w = h; h = t }
+        val shortSide = minOf(w, h)
+        val effects = ArrayList<androidx.media3.common.Effect>()
+        var bps = 3_000_000
+        if (shortSide > 720 && w > 0 && h > 0) {
+            val nh = (h.toLong() * 720 / shortSide).toInt() and 1.inv()
+            effects.add(androidx.media3.effect.Presentation.createForHeight(nh))
+        } else if (shortSide in 1..720) { bps = maxOf(1_200_000, (w.toLong() * h * 3).toInt().coerceAtMost(3_000_000)) }
+        val out = File(Videos.dir(ctx), Videos.safe(id) + "_c.mp4"); out.delete()
+        try {
+            val item = androidx.media3.transformer.EditedMediaItem.Builder(androidx.media3.common.MediaItem.fromUri(android.net.Uri.fromFile(src)))
+                .setEffects(androidx.media3.transformer.Effects(emptyList(), effects)).build()
+            val enc = androidx.media3.transformer.DefaultEncoderFactory.Builder(ctx)
+                .setRequestedVideoEncoderSettings(androidx.media3.transformer.VideoEncoderSettings.Builder().setBitrate(bps).build()).build()
+            val t = androidx.media3.transformer.Transformer.Builder(ctx)
+                .setVideoMimeType(androidx.media3.common.MimeTypes.VIDEO_H264)
+                .setAudioMimeType(androidx.media3.common.MimeTypes.AUDIO_AAC)
+                .setEncoderFactory(enc)
+                .addListener(object : androidx.media3.transformer.Transformer.Listener {
+                    override fun onCompleted(composition: androidx.media3.transformer.Composition, exportResult: androidx.media3.transformer.ExportResult) {
+                        if (out.exists() && out.length() > 0 && out.length() < src.length() * 0.95) {
+                            val dst = File(Videos.dir(ctx), Videos.safe(id) + ".mp4")
+                            src.delete(); File(Videos.dir(ctx), Videos.safe(id) + "_t.jpg").delete()
+                            out.renameTo(dst); Videos.thumb(ctx, id, "mp4"); done(true, "mp4", dst.length())
+                        } else { out.delete(); done(false, ext, src.length()) }
+                    }
+                    override fun onError(composition: androidx.media3.transformer.Composition, exportResult: androidx.media3.transformer.ExportResult, exportException: androidx.media3.transformer.ExportException) {
+                        out.delete(); done(false, ext, src.length())
+                    }
+                }).build()
+            t.start(item, out.absolutePath)
+        } catch (_: Throwable) { out.delete(); done(false, ext, src.length()) }
+    }
+}

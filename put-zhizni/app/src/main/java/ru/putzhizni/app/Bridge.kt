@@ -230,6 +230,13 @@ class Bridge(private val act: MainActivity) {
         act.startActivity(Intent(act, VideoActivity::class.java).putExtra("name", name)); true
     } catch (e: Exception) { false }
     @JavascriptInterface fun deleteVideo(id: String) = Videos.delete(act, id)
+    @JavascriptInterface fun videoThumb(id: String, ext: String): Boolean = try { Videos.thumb(act, id, ext) } catch (_: Throwable) { false }
+    /** Сжатие в фоне; по окончании вызывает window.__vidDone(id, ok, ext, size). */
+    @JavascriptInterface fun compressVideo(id: String, ext: String) = act.ui {
+        VideoPress.compress(act, id, ext) { ok, e, size ->
+            act.runOnUiThread { act.web.evaluateJavascript("window.__vidDone&&window.__vidDone(" + org.json.JSONObject.quote(id) + "," + ok + "," + org.json.JSONObject.quote(e) + "," + size + ")", null) }
+        }
+    }
 
     @JavascriptInterface fun backupNow(json: String) = backup(json)
     @JavascriptInterface fun crashLog(): String = CrashLog.read(act)

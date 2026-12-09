@@ -62,12 +62,25 @@
 
   const nativeVid = () => !!(window.Android && window.Android.playVideo);
 
+  const busy = () => (A._vidBusy = A._vidBusy || {});
+  const vtile = (v, i) => {
+    let th = false; try { th = window.Android.videoThumb(v.id, v.ext); } catch (_) {}
+    const bz = busy()[v.id];
+    return '<div style="margin:10px 0"><div class="vtile" data-a="vidPlay" data-i="' + i + '">' + (th ? '<img class="vth" src="/videos/' + esc(v.id) + '_t.jpg?s=' + (v.size || 0) + '" alt="" onerror="this.remove()">' : "") + '<span>{{i:play}}</span></div><div class="row small muted" style="justify-content:space-between;align-items:center"><span>' + esc((v.name || "Видео").slice(0, 28)) + " · " + (bz ? "сжимаю…" : sizeFmt(v.size || 0)) + "</span><span>" + (!bz && !v.cmp && window.Android.compressVideo ? '<button class="btn sm ghost" data-a="vidPress" data-i="' + i + '">Сжать</button>' : "") + '<button class="btn sm ghost" data-a="vidDel" data-i="' + i + '">Удалить</button></span></div></div>';
+  };
+  window.__vidDone = (id, ok, ext, size) => {
+    delete busy()[id];
+    Object.values(store()).forEach((L) => L.forEach((v) => { if (v.id === id) { v.cmp = 1; if (ok) { v.ext = ext; v.size = size; } } }));
+    A.save(); A.toast(ok ? "Видео сжато до " + sizeFmt(size) : "Видео уже достаточно компактное"); try { A.refresh(); } catch (_) {}
+  };
+  const press = (v) => { busy()[v.id] = 1; A.toast("Сжимаю видео в фоне — можно пользоваться приложением"); window.Android.compressVideo(v.id, v.ext); };
+
   A.recipeVideosHtml = (rc) => {
     const L = vids(rc.id);
     let h = '<div class="card"><h3>{{i:camera}} Видео</h3>';
     if (!L.length) h += '<p class="small muted">Добавьте своё видео из галереи или ссылку на ролик (YouTube, VK, Instagram…).</p>';
     h += L.map((v, i) => v.kind === "file"
-      ? (nativeVid() ? '<div style="margin:10px 0"><div class="vtile" data-a="vidPlay" data-i="' + i + '"><span>{{i:play}}</span><b>' + esc(v.name || "Видео") + '</b></div><div class="row small muted" style="justify-content:space-between"><span>' + sizeFmt(v.size || 0) + '</span><button class="btn sm ghost" data-a="vidDel" data-i="' + i + '">Удалить</button></div></div>' : '<div style="margin:10px 0"><video controls playsinline preload="metadata" style="width:100%;border-radius:12px;background:#000" src="/videos/' + esc(v.id) + "." + esc(v.ext) + '"></video><div class="row small muted" style="justify-content:space-between"><span>' + esc(v.name || "Видео") + " · " + sizeFmt(v.size || 0) + '</span><button class="btn sm ghost" data-a="vidDel" data-i="' + i + '">Удалить</button></div></div>')
+      ? (nativeVid() ? vtile(v, i) : '<div style="margin:10px 0"><video controls playsinline preload="metadata" style="width:100%;border-radius:12px;background:#000" src="/videos/' + esc(v.id) + "." + esc(v.ext) + '"></video><div class="row small muted" style="justify-content:space-between"><span>' + esc(v.name || "Видео") + " · " + sizeFmt(v.size || 0) + '</span><button class="btn sm ghost" data-a="vidDel" data-i="' + i + '">Удалить</button></div></div>')
       : '<div class="item" style="margin:6px 0"><div class="tx"><a href="' + esc(v.url) + '" target="_blank" rel="noopener"><b>' + esc(v.title || v.url) + '</b></a><small>' + esc(v.url.replace(/^https?:\/\/(www\.)?/, "").slice(0, 50)) + '</small></div><button class="icon-btn" data-a="vidDel" data-i="' + i + '" aria-label="Удалить">{{i:x}}</button></div>').join("");
     return h + '<button class="btn sm" data-a="vidAdd">+ Добавить видео</button></div>';
   };
@@ -94,12 +107,13 @@
           const id = "v" + Date.now().toString(36), ext = (f.name.split(".").pop() || "mp4").toLowerCase(), pr = w.querySelector("#vProg");
           try {
             await sendFile(f, id, ext, (x) => (pr.textContent = "Сохраняю: " + Math.round(x * 100) + "%"));
-            store()[rc.id] = vids(rc.id).concat([{ id, kind: "file", ext: /^(mp4|webm|mov|mkv|3gp|m4v)$/.test(ext) ? ext : "mp4", name: f.name.slice(0, 60), size: f.size }]); A.save(); A.closeSheet(); A.toast("Видео добавлено"); A.refresh();
+            store()[rc.id] = vids(rc.id).concat([{ id, kind: "file", ext: /^(mp4|webm|mov|mkv|3gp|m4v)$/.test(ext) ? ext : "mp4", name: f.name.slice(0, 60), size: f.size }]); A.save(); A.closeSheet(); A.toast("Видео добавлено"); A.refresh(); if (window.Android.compressVideo) press(store()[rc.id].slice(-1)[0]);
           } catch (err) { try { window.Android.deleteVideo(id); } catch (_) {} pr.textContent = err.message || "Ошибка"; }
         };
         inp.click();
       });
     },
+    vidPress(b) { const v = vids(rc.id)[+b.dataset.i]; if (v && !busy()[v.id]) { press(v); A.refresh(); } },
     vidPlay(b) { const v = vids(rc.id)[+b.dataset.i]; if (!v) return; if (!window.Android.playVideo(v.id + "." + v.ext)) A.toast("Не удалось открыть видео"); },
     vidDel(b) { const i = +b.dataset.i, v = vids(rc.id)[i]; if (!v) return; A.confirm("Удалить видео?" + (v.kind === "file" ? " Файл будет стёрт с телефона." : ""), () => { if (v.kind === "file" && window.Android && window.Android.deleteVideo) window.Android.deleteVideo(v.id); store()[rc.id].splice(i, 1); A.save(); A.refresh(); }, "Удалить", true); }
   });
