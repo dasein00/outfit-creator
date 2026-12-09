@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.net.Uri
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableStateListOf
 import com.dasein.poryadok.logic.IconSheet
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -70,8 +71,55 @@ object IconSets {
         else ctx.assets.open(com.dasein.poryadok.ui.common.Glyphs.assetPath(key)).use { android.graphics.BitmapFactory.decodeStream(it) }
     }.getOrNull()
 
+    // ---------- Отмена удаления (пока приложение не закрыто) ----------
+
+    /** Снимок перед удалением: тексты настроек и перенесённые в «корзину» файлы. Корзина чистится при следующем запуске. */
+    class Undo(val label: String, val texts: Map<String, String?>, val moved: List<Pair<String, String>>)
+
+    val undoStack = mutableStateListOf<Undo>()
+    private var trashReady = false
+    private val STATE_FILES = listOf("folders.json", "index.json", "overrides.json", "builtin.json")
+    private fun trashDir(ctx: Context) = File(ctx.filesDir, "iconsets_trash")
+
+    /** Запомнить состояние перед изменением; [files] не стираются, а уходят в корзину — их можно вернуть. */
+    fun snapshot(ctx: Context, label: String, files: Collection<File> = emptyList()) {
+        runCatching {
+            if (!trashReady) { trashDir(ctx).deleteRecursively(); trashReady = true }
+            val texts = STATE_FILES.associateWith { n -> File(root(ctx), n).takeIf { it.exists() }?.readText() }
+            val dir = File(trashDir(ctx), System.nanoTime().toString()).apply { mkdirs() }
+            val moved = files.filter { it.exists() }.mapIndexed { i, f ->
+                val t = File(dir, "$i-" + f.name)
+                if (!f.renameTo(t)) { f.copyRecursively(t, true); f.deleteRecursively() }
+                f.absolutePath to t.absolutePath
+            }
+            undoStack.add(Undo(label, texts, moved))
+            while (undoStack.size > 20) undoStack.removeAt(0)
+        }
+    }
+
+    /** Отменить последнее удаление или перенос: вернуть файлы, папки и замены как были. */
+    fun undo(ctx: Context): String? {
+        val u = undoStack.lastOrNull() ?: return null
+        undoStack.removeAt(undoStack.lastIndex)
+        runCatching {
+            u.moved.forEach { (orig, tr) ->
+                val o = File(orig); val t = File(tr)
+                o.parentFile?.mkdirs()
+                if (t.exists() && !t.renameTo(o)) { t.copyRecursively(o, true); t.deleteRecursively() }
+            }
+            STATE_FILES.forEach { n ->
+                val f = File(root(ctx), n); val txt = u.texts[n]
+                if (txt == null) f.delete() else f.writeText(txt)
+            }
+            cache = null; load(ctx)
+        }
+        changed()
+        com.dasein.poryadok.Graph.scope.launch { runCatching { Widgets.refresh(ctx.applicationContext) } }
+        return u.label
+    }
+
     fun deleteSet(ctx: Context, id: String) {
-        File(root(ctx), id).deleteRecursively()
+        snapshot(ctx, "набор", listOf(File(root(ctx), id)))
         writeIndex(ctx, sets(ctx).filter { it.id != id })
         version.intValue++
     }
@@ -174,6 +222,7 @@ object IconSets {
     /** Удалить папку: иконки из неё переходят в «Мои иконки». */
     fun deleteFolder(ctx: Context, id: String) {
         if (id == MINE) return
+        snapshot(ctx, "папка «" + (folders(ctx).firstOrNull { it.id == id }?.title ?: "") + "»")
         update(ctx) { l ->
             val moved = l.firstOrNull { it.id == id }?.keys.orEmpty()
             l.filter { it.id != id }.map { if (it.id == MINE) it.copy(keys = (it.keys + moved).distinct()) else it }
@@ -196,7 +245,12 @@ object IconSets {
     }
 
     /** Убрать из папки, не удаляя файл. Свои иконки, не оставшиеся ни в одной папке, возвращаются в «Мои иконки». */
-    fun removeKeys(ctx: Context, folderId: String, keys: Collection<String>) = update(ctx) { l ->
+    fun removeKeys(ctx: Context, folderId: String, keys: Collection<String>): Unit {
+        snapshot(ctx, "иконки убраны из папки: ${keys.size}")
+        removeKeysNow(ctx, folderId, keys)
+    }
+
+    private fun removeKeysNow(ctx: Context, folderId: String, keys: Collection<String>) = update(ctx) { l ->
         val after = l.map { if (it.id == folderId) it.copy(keys = it.keys - keys.toSet()) else it }
         val orphans = keys.filter { k -> (k.startsWith("u:") || k.startsWith("/")) && after.none { k in it.keys } }
         after.map { if (it.id == MINE) it.copy(keys = (it.keys + orphans).distinct()) else it }
@@ -231,11 +285,15 @@ object IconSets {
 
     /** Удалить иконки совсем: свои файлы стираются, замены на них сбрасываются. Встроенные просто убираются из папок. */
     fun deleteKeys(ctx: Context, keys: Collection<String>) {
-        keys.forEach { k ->
+        val files = keys.flatMap { k ->
             when {
-                k.startsWith("u:") -> listOf(file(ctx, k), origFile(ctx, k), editFile(ctx, k)).forEach { it.delete() }
-                k.startsWith("/") && k.startsWith(File(ctx.filesDir, "icons").absolutePath) -> File(k).delete()
+                k.startsWith("u:") -> listOf(file(ctx, k), origFile(ctx, k), editFile(ctx, k))
+                k.startsWith("/") && k.startsWith(File(ctx.filesDir, "icons").absolutePath) -> listOf(File(k))
+                else -> emptyList()
             }
+        }
+        snapshot(ctx, "иконки: ${keys.size}", files)
+        keys.forEach { k ->
             if (!isBuiltin(k)) overrides.value.filterValues { it == k }.keys.forEach { setOverride(ctx, it, null) }
         }
         update(ctx) { l -> l.map { it.copy(keys = it.keys - keys.toSet()) } }

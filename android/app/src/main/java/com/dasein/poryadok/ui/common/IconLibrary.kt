@@ -122,7 +122,7 @@ object IconLibrary {
     }
 
     fun addToGroup(ctx: Context, id: String, keys: Collection<String>) = setGroupKeys(ctx, id, builtinKeys(ctx, id) + keys)
-    fun removeFromGroup(ctx: Context, id: String, keys: Collection<String>) = setGroupKeys(ctx, id, builtinKeys(ctx, id) - keys.toSet())
+    fun removeFromGroup(ctx: Context, id: String, keys: Collection<String>) = IconSets.snapshot(ctx, "иконки убраны из набора").let { setGroupKeys(ctx, id, builtinKeys(ctx, id) - keys.toSet()) }
 
     /** Сдвинуть набор в списке на [delta]. */
     fun moveGroup(ctx: Context, id: String, delta: Int) {
@@ -133,11 +133,11 @@ object IconLibrary {
         saveLayout(ctx, l.copy(order = ids.toMutableList().apply { add(j, removeAt(i)) }))
     }
 
-    fun hideGroup(ctx: Context, id: String) { val l = layout(ctx); saveLayout(ctx, l.copy(hidden = (l.hidden + id).distinct())) }
+    fun hideGroup(ctx: Context, id: String) { IconSets.snapshot(ctx, "набор скрыт"); val l = layout(ctx); saveLayout(ctx, l.copy(hidden = (l.hidden + id).distinct())) }
     fun restoreGroups(ctx: Context) { val l = layout(ctx); saveLayout(ctx, l.copy(hidden = emptyList())) }
 
     /** Вернуть встроенный набор как в приложении: исходный состав и порядок. */
-    fun resetGroup(ctx: Context, id: String) { val l = layout(ctx); saveLayout(ctx, l.copy(keys = l.keys - id)) }
+    fun resetGroup(ctx: Context, id: String) { IconSets.snapshot(ctx, "набор сброшен"); val l = layout(ctx); saveLayout(ctx, l.copy(keys = l.keys - id)) }
 
     /** В каком встроенном наборе сейчас лежит иконка (с учётом ваших перемещений). */
     fun groupContaining(ctx: Context, key: String): String? =

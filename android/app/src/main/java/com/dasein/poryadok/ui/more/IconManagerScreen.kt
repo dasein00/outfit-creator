@@ -142,6 +142,16 @@ fun IconManagerScreen(nav: NavHostController) {
         Screen(title, onBack = { if (open != null && level != IconLibrary.MINE) open = null else nav.popBackStack() }) { pad ->
             Column(Modifier.padding(pad).fillMaxSize().padding(horizontal = 16.dp)) {
                 IconLibraryTabs(level, mineCount, setsCount) { level = it; open = null }
+                // Отмена удаления: работает, пока приложение не закрыто (повторные нажатия отменяют по одному шагу назад).
+                IconSets.undoStack.lastOrNull()?.let { u ->
+                    Row(
+                        Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(12.dp)).background(extra.cardHigh).padding(start = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text("Удалено: ${u.label}", Modifier.weight(1f), fontSize = 13.sp, maxLines = 2)
+                        TextButton(onClick = { IconSets.undo(ctx) }) { Text(btnLabel("Отменить")) }
+                    }
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 8.dp)) {
                     OutlinedButton(onClick = { dialog = "import" }, modifier = Modifier.weight(1f)) { Text(btnLabel("+ Набор"), fontSize = 13.sp) }
                     OutlinedButton(onClick = { pickOwn() }, modifier = Modifier.weight(1f)) { Text(btnLabel("+ Из галереи"), fontSize = 13.sp) }
