@@ -135,6 +135,7 @@ object ScaleBle {
 
             override fun onConnectionStateChange(g: BluetoothGatt, status: Int, newState: Int) {
                 if (newState == android.bluetooth.BluetoothProfile.STATE_CONNECTED) {
+                    stableRaw = null
                     main.post { connected.value = true }
                     say("Подключено, ищу службы…"); g.discoverServices()
                 } else {
@@ -199,6 +200,7 @@ object ScaleBle {
     private fun decode(ctx: Context, uuid: UUID, v: ByteArray) {
         val short = uuid.toString().substring(4, 8).lowercase()
         when (short) {
+            "ffb2" -> decodeIcomon(ctx, v)
             "2a9d" -> if (v.size >= 3) {   // Weight Measurement
                 val flags = v[0].toInt() and 0xFF
                 val imperial = flags and 1 != 0
@@ -211,6 +213,30 @@ object ScaleBle {
                 say("жир ${"%.1f".format(fat)} %")
                 pendingFat = fat
             }
+        }
+    }
+
+    /** Последний «устоявшийся» вес из потока весов (в единицах 0,005 кг). */
+    private var stableRaw: Int? = null
+
+    /**
+     * Фирменный поток весов KT-808 (служба FFB0, характеристика FFB2), кадры по 20 байт `AC 27 …`:
+     *  - `06 8D hh ll` — вес идёт, `86 8D hh ll` — вес устоялся; вес = (hh·256+ll) · 0,005 кг;
+     *  - `00 …` — идёт замер сопротивления, `01 …` с ненулевыми данными — замер завершён.
+     * Вес записывается, когда замер завершён: так не сохраняется «эхо» прошлого взвешивания при подключении.
+     */
+    private fun decodeIcomon(ctx: Context, v: ByteArray) {
+        if (v.size < 8 || (v[0].toInt() and 0xFF) != 0xAC || (v[1].toInt() and 0xFF) != 0x27) return
+        val t = v[2].toInt() and 0xFF
+        val b3 = v[3].toInt() and 0xFF
+        if ((t and 0x7F) == 0x06 && b3 == 0x8D) {
+            val raw = ((v[4].toInt() and 0xFF) shl 8) or (v[5].toInt() and 0xFF)
+            if (t and 0x80 != 0) stableRaw = raw
+        } else if (t == 0x01 && b3 != 0) {
+            val raw = stableRaw ?: return
+            stableRaw = null
+            val kg = raw * 0.005
+            if (kg in 5.0..300.0) saveWeight(ctx, kg, null)
         }
     }
 

@@ -374,7 +374,7 @@ private fun androidx.compose.foundation.layout.BoxScope.PlayerControls(
                     PlayerIcon(PlayerIcons.SPEED, 20.dp)
                     Text(" " + speedText(speed) + " ▾", color = if (speed == 1f) Color.White else Color(0xFFFBDFAB), fontSize = 13.sp, maxLines = 1)
                 }
-                androidx.compose.material3.DropdownMenu(speedMenu, { speedMenu = false }) {
+                com.dasein.poryadok.ui.common.DropdownMenu(speedMenu, { speedMenu = false }) {
                     PLAYER_SPEEDS.sorted().forEach { v ->
                         androidx.compose.material3.DropdownMenuItem(
                             { Text(speedText(v) + if (v == 1f) " (обычная)" else if (v <= 0.25f) " (медленно)" else "", fontWeight = if (v == speed) androidx.compose.ui.text.font.FontWeight.Bold else null) },

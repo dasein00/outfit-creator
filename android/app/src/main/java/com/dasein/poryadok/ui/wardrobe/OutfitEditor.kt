@@ -327,7 +327,7 @@ fun OutfitEditorScreen(nav: NavHostController) {
                             Box {
                                 var foldMenu by remember { mutableStateOf(false) }
                                 SideButton(if (s.fold == 0) Icons.Default.UnfoldLess else Icons.Default.UnfoldMore, "Сложить") { foldMenu = true }
-                                androidx.compose.material3.DropdownMenu(foldMenu, { foldMenu = false }) {
+                                com.dasein.poryadok.ui.common.DropdownMenu(foldMenu, { foldMenu = false }) {
                                     listOf(1 to "Низ вверх", 3 to "Верх вниз", 2 to "Правую на левую", 4 to "Левую на правую", 0 to "Развернуть").forEach { (f, label) ->
                                         if (f != s.fold) androidx.compose.material3.DropdownMenuItem(
                                             text = { Text(label) },

@@ -278,7 +278,7 @@ fun RecipeDetailScreen(nav: NavHostController, id: Long) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.weight(1.2f)) {
                         com.dasein.poryadok.ui.common.FieldButton("Считаю от  ▾", calcList.getOrNull(baseShown)?.name ?: "", Modifier.fillMaxWidth()) { pickBase = true }
-                        androidx.compose.material3.DropdownMenu(pickBase, onDismissRequest = { pickBase = false }) {
+                        com.dasein.poryadok.ui.common.DropdownMenu(pickBase, onDismissRequest = { pickBase = false }) {
                             calcList.forEachIndexed { i, ing ->
                                 if (ing.unit != "по вкусу" && (ing.grams > 0 || ing.amount > 0)) androidx.compose.material3.DropdownMenuItem(
                                     text = {

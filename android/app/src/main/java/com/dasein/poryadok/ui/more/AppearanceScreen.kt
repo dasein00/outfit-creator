@@ -1006,7 +1006,7 @@ private fun ElementPicker(titles: List<String>, sel: Int, onSel: (Int) -> Unit) 
             Text("Элемент: ${titles[sel]}", Modifier.weight(1f), fontSize = 14.sp, fontWeight = FontWeight.Medium)
             Text(btnLabel("▾"), color = extra.dim)
         }
-        androidx.compose.material3.DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+        com.dasein.poryadok.ui.common.DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
             titles.forEachIndexed { i, t -> androidx.compose.material3.DropdownMenuItem(text = { Text(t, fontSize = 14.sp) }, onClick = { onSel(i); menu = false }) }
         }
     }

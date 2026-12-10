@@ -101,7 +101,7 @@ private fun PeriodPicker(period: FinPeriod, first: Long, onPick: (FinPeriod) -> 
             )
             Text("▾", color = extra.dim)
         }
-        androidx.compose.material3.DropdownMenu(open, { open = false }) {
+        com.dasein.poryadok.ui.common.DropdownMenu(open, { open = false }) {
             QUICK.forEach { n ->
                 val p = FinPeriod(today - n + 1, today, if (n == 1) "сегодня" else "$n дн.")
                 androidx.compose.material3.DropdownMenuItem({ Text(if (n == 1) "Сегодня (1 день)" else "Последние $n дней") }, { open = false; months = false; onPick(p) })
@@ -147,7 +147,7 @@ fun CategoryDropdown(cats: List<Category>, counts: Map<Long, Int>, selected: Lon
             )
             Text("▾", color = extra.dim)
         }
-        androidx.compose.material3.DropdownMenu(open, { open = false }) {
+        com.dasein.poryadok.ui.common.DropdownMenu(open, { open = false }) {
             androidx.compose.material3.DropdownMenuItem({ Text(btnLabel("Все категории")) }, { open = false; onSelect(null) })
             cats.filter { (counts[it.id] ?: 0) > 0 }.sortedByDescending { counts[it.id] ?: 0 }.forEach { c ->
                 androidx.compose.material3.DropdownMenuItem(

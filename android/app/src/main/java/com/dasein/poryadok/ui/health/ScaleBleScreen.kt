@@ -45,6 +45,8 @@ fun ScaleBleScreen(nav: NavHostController) {
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted = ScaleBle.hasPermissions(ctx); if (granted) ScaleBle.scan(ctx) }
     val saved = ScaleBle.savedAddress(ctx)
     var savedNow by remember { mutableStateOf(saved) }
+    // Открыли экран с уже выбранными весами — ждём их и подключаемся сами.
+    androidx.compose.runtime.LaunchedEffect(granted) { if (granted && !ScaleBle.connected.value) ScaleBle.autoConnect(ctx) }
     DisposableEffect(Unit) { onDispose { ScaleBle.stopScan(ctx) } }
 
     Screen("Весы по Bluetooth", onBack = { nav.popBackStack() }) { pad ->

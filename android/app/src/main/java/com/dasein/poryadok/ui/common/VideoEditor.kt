@@ -548,7 +548,7 @@ fun VideoEditor(path: String, dir: String, addMode: Boolean, onCancel: () -> Uni
                     Spacer(Modifier.weight(1f))
                     Box {
                         NudgeButton("$nudge мс ▾", accent = true) { nudgeMenu = true }
-                        androidx.compose.material3.DropdownMenu(nudgeMenu, onDismissRequest = { nudgeMenu = false }) {
+                        com.dasein.poryadok.ui.common.DropdownMenu(nudgeMenu, onDismissRequest = { nudgeMenu = false }) {
                             VideoCut.NUDGE_STEPS.forEach { v ->
                                 androidx.compose.material3.DropdownMenuItem(
                                     text = { Text(if (v == 33L) "33 мс (1 кадр)" else "$v мс", fontWeight = if (v == nudge) FontWeight.Bold else null) },
