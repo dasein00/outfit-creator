@@ -23,10 +23,10 @@
   A.todayEditHtml = (d, day) => {
     if (!D) D = { cards: A.db().profile.cards.slice(), hidden: A.db().profile.hidden.slice(), hist: [], dirty: false };
     const C = A.TODAY_CARDS, vis = D.cards.filter((k) => !D.hidden.includes(k));
-    let h = '<div class="card te-head nocollapse"><h3>Редактирование главной</h3><p class="small muted">Стрелки меняют порядок, ✕ убирает плашку, внизу — добавление. Пока не нажато «Сохранить», ничего не меняется.</p></div>';
+    let h = '<div class="card te-head nocollapse"><h3>Редактирование главной</h3><p class="small muted">Перетащите плашку за ⠿ или нажмите ↑ ↓, ✕ убирает плашку, внизу — добавление убранных. Пока не нажато «Сохранить», ничего не меняется.</p><button class="btn sm" data-a="teCompact">' + (A._teCompact ? "Показать содержимое плашек" : "Свернуть содержимое (удобнее двигать)") + '</button></div>';
     vis.forEach((k, i) => {
       let body = ""; try { body = C[k](d, day) || ""; } catch (e) { body = '<p class="small muted">Предпросмотр недоступен</p>'; }
-      h += '<div class="te-card"><div class="te-bar"><b class="grow">' + esc(names()[k] || k) + '</b><button class="icon-btn" data-a="teUp" data-k="' + k + '" aria-label="Выше"' + (i === 0 ? " disabled" : "") + '>↑</button><button class="icon-btn" data-a="teDown" data-k="' + k + '" aria-label="Ниже"' + (i === vis.length - 1 ? " disabled" : "") + '>↓</button><button class="icon-btn" data-a="teDel" data-k="' + k + '" aria-label="Убрать плашку">✕</button></div><div class="te-body">' + body + "</div></div>";
+      h += '<div class="te-card' + (A._teCompact ? " te-compact" : "") + '"><div class="te-bar"><span class="te-grip" data-k="' + k + '" aria-label="Перетащить">⠿</span><b class="grow">' + esc(names()[k] || k) + '</b><button class="icon-btn" data-a="teUp" data-k="' + k + '" aria-label="Выше"' + (i === 0 ? " disabled" : "") + '>↑</button><button class="icon-btn" data-a="teDown" data-k="' + k + '" aria-label="Ниже"' + (i === vis.length - 1 ? " disabled" : "") + '>↓</button><button class="icon-btn" data-a="teDel" data-k="' + k + '" aria-label="Убрать плашку">✕</button></div><div class="te-body">' + body + "</div></div>";
     });
     if (!vis.length) h += '<div class="card"><p class="small muted">Все плашки убраны. Добавьте нужные ниже.</p></div>';
     const hid = D.cards.filter((k) => D.hidden.includes(k));
@@ -41,6 +41,7 @@
     snap(); const a = D.cards.indexOf(vis[i]), b = D.cards.indexOf(vis[j]); [D.cards[a], D.cards[b]] = [D.cards[b], D.cards[a]]; D.dirty = true;
   };
   A.todayEditHandlers = () => ({
+    teCompact() { A._teCompact = !A._teCompact; A.refresh(); },
     teUp(b) { move(b.dataset.k, -1); A.refresh(); },
     teDown(b) { move(b.dataset.k, 1); A.refresh(); },
     teDel(b) { snap(); D.hidden.push(b.dataset.k); D.dirty = true; A.refresh(); },
@@ -50,4 +51,28 @@
     teCancel() { if (!D.dirty) return leave(); A.confirm("Отменить все изменения главной?", leave, "Отменить изменения", true); },
     teSave() { const p = A.db().profile; p.cards = D.cards.slice(); p.hidden = D.hidden.slice(); A.save(); A.toast("Главная сохранена"); leave(); }
   });
+
+  /* перетаскивание за ручку ⠿ */
+  let drag = null;
+  const scroller = (n) => { for (; n && n !== document.body; n = n.parentElement) { const o = getComputedStyle(n).overflowY; if ((o === "auto" || o === "scroll") && n.scrollHeight > n.clientHeight) return n; } return document.scrollingElement; };
+  document.addEventListener("pointerdown", (e) => {
+    const g = e.target.closest && e.target.closest(".te-grip"); if (!g || !D) return;
+    const card = g.closest(".te-card"); e.preventDefault();
+    drag = { k: g.dataset.k, card, y0: e.clientY, sc: scroller(card), s0: 0, y: e.clientY }; drag.s0 = drag.sc ? drag.sc.scrollTop : 0;
+    card.classList.add("te-drag"); try { g.setPointerCapture(e.pointerId); } catch (_) {}
+    drag.iv = setInterval(() => { if (!drag || !drag.sc) return; const edge = 90, vh = window.innerHeight; if (drag.y < edge + 50) drag.sc.scrollTop -= 12; else if (drag.y > vh - edge - 60) drag.sc.scrollTop += 12; place(); }, 16);
+  });
+  const place = () => { if (drag) drag.card.style.transform = "translateY(" + (drag.y - drag.y0 + (drag.sc ? drag.sc.scrollTop - drag.s0 : 0)) + "px)"; };
+  document.addEventListener("pointermove", (e) => { if (!drag) return; drag.y = e.clientY; place(); });
+  const end = (e, ok) => {
+    if (!drag) return; const d = drag; drag = null; clearInterval(d.iv); d.card.style.transform = ""; d.card.classList.remove("te-drag");
+    if (ok) {
+      let idx = 0; document.querySelectorAll(".te-card").forEach((c) => { if (c !== d.card) { const r = c.getBoundingClientRect(); if (r.top + r.height / 2 < e.clientY) idx++; } });
+      const vis = D.cards.filter((x) => !D.hidden.includes(x)), from = vis.indexOf(d.k);
+      if (idx !== from) { snap(); const others = vis.filter((x) => x !== d.k); D.cards = D.cards.filter((x) => x !== d.k); const ref = others[idx]; D.cards.splice(ref ? D.cards.indexOf(ref) : D.cards.length, 0, d.k); D.dirty = true; }
+    }
+    A.refresh();
+  };
+  document.addEventListener("pointerup", (e) => end(e, true));
+  document.addEventListener("pointercancel", (e) => end(e, false));
 })();

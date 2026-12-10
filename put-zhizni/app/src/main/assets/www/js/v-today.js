@@ -309,7 +309,7 @@
   /* ---------- экран ---------- */
   A.view("today", {
     root: true, title: "Сегодня",
-    actions(el) { el.innerHTML = '<button class="icon-btn" onclick="App.go(\'stats/prime\')" aria-label="PRIME SCORE" title="PRIME SCORE">{{i:gem}}</button><button class="icon-btn" onclick="App.todayEditStart()" aria-label="Редактировать главную" title="Редактировать главную">{{i:settings}}</button>'; },
+    actions(el) { el.innerHTML = '<button class="icon-btn" onclick="App.go(\'stats/prime\')" aria-label="PRIME SCORE" title="PRIME SCORE">{{i:gem}}</button><button class="icon-btn" onclick="App.todayEditStart()" aria-label="Редактировать главную" title="Редактировать главную">{{i:pencil}}</button>'; },
     render(el, r) {
       const d = r.params.d || today();
       const day = A.day(d, false) || {};
@@ -321,6 +321,7 @@
       html += '<div class="card hero nocollapse"><div class="greet">' + esc(greet + (p.name ? ", " + p.name : "")) + ' {{i:heart}}</div><div class="date" style="font-size:17px;margin-top:4px">' + esc(A.DOW_FULL[A.dow(d) - 1][0].toUpperCase() + A.DOW_FULL[A.dow(d) - 1].slice(1)) + ", " + esc(fmtDate(d, { year: true })) + '</div><div class="phrase">' + esc(p.phrase) + "</div>" +
         (ps.score != null ? '<div style="margin-top:10px"><a href="#/stats/prime" class="tag" style="font-size:13px;padding:4px 12px">{{i:gem}} PRIME SCORE ' + ps.score + "</a></div>" : "") + "</div>";
       p.cards.filter((k) => !p.hidden.includes(k) && C[k]).forEach((k) => { html += C[k](d, day); });
+      html += '<button class="btn block" data-a="teStart" style="margin-top:10px">{{i:pencil}} Настроить главную</button>';
       html += '<p class="small muted" style="text-align:center;margin:18px 0 6px">' + esc(p.principle) + "</p>";
       return html;
     },
@@ -329,6 +330,7 @@
       if (r.params.edit === "1") { A.bind(el, A.todayEditHandlers()); return; }
       A.bind(el, Object.assign(A.dayHandlers(getD), {
         go(b) { A.go(b.dataset.v); },
+        teStart() { A.todayEditStart(); },
         weightAdd() { A.edit.weight(getD()); },
         factNext() { const f = A.factAt(A.factNext()); el.querySelector("#esoF").innerHTML = factHtml(f); },
         storyDay() { const st = A.storyOfDay(getD()); if (st) A.sheet(st[0], '<p>' + esc(st[1]) + '</p><a class="btn block" href="#/grimoire/facts">Все факты и истории</a>'); },
