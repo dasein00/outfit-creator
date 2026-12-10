@@ -36,7 +36,7 @@ import com.dasein.poryadok.ui.common.Text
 import com.dasein.poryadok.ui.common.btnLabel
 import com.dasein.poryadok.ui.theme.LocalExtra
 
-/** Весы по Bluetooth: поиск, подключение и журнал обмена (по нему подгоняется формат конкретных весов). */
+/** Подключение весов по Bluetooth: поиск, подключение и журнал обмена (по нему подгоняется формат конкретных весов). */
 @Composable
 fun ScaleBleScreen(nav: NavHostController) {
     val ctx = LocalContext.current
@@ -49,11 +49,12 @@ fun ScaleBleScreen(nav: NavHostController) {
     androidx.compose.runtime.LaunchedEffect(granted) { if (granted && !ScaleBle.connected.value) ScaleBle.autoConnect(ctx) }
     DisposableEffect(Unit) { onDispose { ScaleBle.stopScan(ctx) } }
 
-    Screen("Весы по Bluetooth", onBack = { nav.popBackStack() }) { pad ->
+    Screen("Подключение весов по Bluetooth", onBack = { nav.popBackStack() }) { pad ->
         Column(Modifier.padding(pad).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp)) {
             Text(
-                "Включите Bluetooth, нажмите «Найти весы» и встаньте на весы — они проснутся и появятся в списке. Выберите свои (Kitfort КТ-808): " +
-                    "приложение запомнит их и будет подключаться само при открытии. Если вес не записывается, нажмите «Скопировать журнал» и пришлите его — по нему я подгоню формат.",
+                "Включите Bluetooth, нажмите «Найти весы» и встаньте на весы — они проснутся и появятся в списке. У своих весов нажмите " +
+                    "«Синхронизировать»: приложение запомнит их и дальше будет подключаться само, пока открыто. После взвешивания появится карточка " +
+                    "с показателями — их можно поправить, сохранить или удалить.",
                 fontSize = 13.sp, color = extra.dim,
             )
             Gap(10.dp)
@@ -77,9 +78,14 @@ fun ScaleBleScreen(nav: NavHostController) {
                 Gap(8.dp)
                 Text("Найденные устройства", fontWeight = FontWeight.SemiBold)
                 ScaleBle.found.sortedByDescending { it.rssi }.forEach { d ->
-                    Column(Modifier.fillMaxWidth().clickable { ScaleBle.connect(ctx, d.address); savedNow = d.address }.padding(vertical = 8.dp)) {
-                        Text(d.name.ifBlank { "Без имени" }, fontWeight = FontWeight.Medium)
-                        Text("${d.address} · сигнал ${d.rssi}", fontSize = 12.sp, color = extra.dim)
+                    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(d.name.ifBlank { "Без имени" }, fontWeight = FontWeight.Medium)
+                            Text("${d.address} · сигнал ${d.rssi}", fontSize = 12.sp, color = extra.dim)
+                        }
+                        HGap(8.dp)
+                        if (d.address == savedNow) Text("Синхронизированы", fontSize = 12.sp, color = extra.dim)
+                        else Button(onClick = { ScaleBle.connect(ctx, d.address); savedNow = d.address }) { Text(btnLabel("Синхронизировать")) }
                     }
                 }
             }

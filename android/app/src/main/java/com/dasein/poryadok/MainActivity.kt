@@ -78,8 +78,14 @@ class MainActivity : FragmentActivity() {
         routeOf(intent)?.let { deepLink.value = it }
     }
 
+    override fun onStop() {
+        super.onStop()
+        com.dasein.poryadok.system.ScaleBle.foreground = false
+    }
+
     override fun onResume() {
         super.onResume()
+        com.dasein.poryadok.system.ScaleBle.foreground = true
         // Новости на месяц вперёд: есть сеть — догружаем сразу; нет — WorkManager догрузит, когда она появится.
         Graph.scope.launch {
             runCatching { com.dasein.poryadok.system.Offline.onAppStart(applicationContext) }

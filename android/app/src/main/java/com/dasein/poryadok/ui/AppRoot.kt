@@ -285,6 +285,7 @@ fun AppRoot(settings: Settings, deepLink: MutableState<String?>) {
     Column(Modifier.fillMaxSize().onSizeChanged { rootH = it.height }.editorModeHold()) {
         // Полоса режима редактора — сверху, подальше от системных кнопок Android внизу.
         if (com.dasein.poryadok.data.UiTexts.editorMode.value) EditorModeStrip()
+        com.dasein.poryadok.ui.health.ScaleWeighingDialog()
         // Под экранами вкладок стоит нижняя панель, и отступ от кнопок Android даёт она сама — экранам он не нужен,
         // иначе над панелью остаётся пустая полоса.
         NavHost(

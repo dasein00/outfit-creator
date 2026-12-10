@@ -206,7 +206,7 @@ fun BodyTab(nav: NavHostController, profile: BodyProfile, weights: List<WeightEn
         OutlinedButton(onClick = { nav.navigate(Routes.BODY_COMPARE) }, enabled = readings.size >= 2, modifier = Modifier.weight(1f)) { Text(btnLabel("Сравнить")) }
     }
     Gap(8.dp)
-    OutlinedButton(onClick = { nav.navigate(Routes.SCALE_BLE) }, modifier = Modifier.fillMaxWidth()) { Text(btnLabel("Весы по Bluetooth")) }
+    OutlinedButton(onClick = { nav.navigate(Routes.SCALE_BLE) }, modifier = Modifier.fillMaxWidth()) { Text(btnLabel("Подключение весов по Bluetooth")) }
     Gap(8.dp)
     OutlinedButton(
         onClick = { shot.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly)) },

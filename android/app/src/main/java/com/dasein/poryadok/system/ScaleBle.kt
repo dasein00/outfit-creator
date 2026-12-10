@@ -42,6 +42,10 @@ object ScaleBle {
     val status = mutableStateOf("")
     val connected = mutableStateOf(false)
 
+    /** Взвешивание, ожидающее решения пользователя: карточка с показателями (сохранить / удалить). */
+    val pending = mutableStateOf<BodyMetric?>(null)
+    @Volatile var foreground = false
+
     private val main = Handler(Looper.getMainLooper())
     private var scanCb: ScanCallback? = null
     private var gatt: BluetoothGatt? = null
@@ -100,10 +104,15 @@ object ScaleBle {
             override fun onScanFailed(errorCode: Int) { say("Ошибка поиска: $errorCode") }
         }
         scanCb = cb
-        runCatching { ad.bluetoothLeScanner.startScan(cb) }.onFailure { say("Не удалось начать поиск: ${it.message}"); return }
+        runCatching {
+            if (onlyAddress != null) ad.bluetoothLeScanner.startScan(
+                listOf(android.bluetooth.le.ScanFilter.Builder().setDeviceAddress(onlyAddress).build()),
+                android.bluetooth.le.ScanSettings.Builder().setScanMode(android.bluetooth.le.ScanSettings.SCAN_MODE_BALANCED).build(), cb,
+            ) else ad.bluetoothLeScanner.startScan(cb)
+        }.onFailure { say("Не удалось начать поиск: ${it.message}"); return }
         main.post { scanning.value = true }
         say(if (onlyAddress != null) "Жду включения весов…" else "Идёт поиск. Встаньте на весы или нажмите на платформу, чтобы они проснулись.")
-        main.postDelayed({ if (scanCb === cb) stopScan(ctx) }, if (onlyAddress != null) 60_000 else 30_000)
+        main.postDelayed({ if (scanCb === cb) stopScan(ctx) }, if (onlyAddress != null) 20 * 60_000L else 30_000L)
     }
 
     fun stopScan(ctx: Context) {
@@ -145,6 +154,7 @@ object ScaleBle {
                     say("Отключено (код $status)")
                     runCatching { g.close() }
                     if (gatt === g) gatt = null
+                    if (foreground && savedAddress(app) != null) main.postDelayed({ autoConnect(app) }, 3000)
                 }
             }
 
@@ -232,8 +242,6 @@ object ScaleBle {
     private val outFrames = ArrayDeque<ByteArray>()
     private var lockKg = 0.0
     private var resultDone = false
-    private var lastSaved: BodyMetric? = null
-    private var lastSavedAt = 0L
 
     private fun resetSession() {
         lockKg = 0.0
@@ -307,11 +315,10 @@ object ScaleBle {
             }
             0xD7 -> {
                 val hr = u(3)
-                val m = lastSaved
-                if (m != null && hr in 30..220 && System.currentTimeMillis() - lastSavedAt < 90_000 && m.heartRate == null) {
-                    val upd = m.copy(heartRate = hr.toDouble())
-                    lastSaved = upd
-                    Graph.scope.launch { runCatching { Graph.extra.upsertBodyMetric(upd); say("Пульс: $hr уд/мин") } }
+                if (hr in 30..220) main.post {
+                    val m = pending.value
+                    if (m != null && m.heartRate == null) pending.value = m.copy(heartRate = hr.toDouble())
+                    say("Пульс: $hr уд/мин")
                 }
             }
         }
@@ -321,21 +328,30 @@ object ScaleBle {
         val p = profileSnap ?: BodyProfile()
         val c = if (ohm in 200.0..1200.0 && algo == 0x07) BodyFormula.wla07(kg, p.heightCm.toInt(), ohm, p.age, p.male) else null
         val now = System.currentTimeMillis()
-        val w = Math.round(kg * 10) / 10.0
+        val hm = p.heightCm / 100
+        fun r1(x: Double) = Math.round(x * 10) / 10.0
         val m = BodyMetric(
-            at = now, day = Dates.today(), weight = w, source = "Bluetooth",
-            fatPct = c?.fat, musclePct = c?.muscle, muscleKg = c?.let { Math.round(it.muscle * kg) / 100.0 },
-            waterPct = c?.water, boneKg = c?.bone, leanKg = c?.let { Math.round(kg * (100 - it.fat)) / 100.0 },
+            at = now, day = Dates.today(), weight = r1(kg), source = "Bluetooth",
+            fatPct = c?.fat, fatKg = c?.let { r1(kg * it.fat / 100) },
+            musclePct = c?.muscle, muscleKg = c?.let { r1(kg * it.muscle / 100) },
+            waterPct = c?.water, waterKg = c?.let { r1(kg * it.water / 100) },
+            proteinPct = c?.let { r1(it.muscle - it.water) }, proteinKg = c?.let { r1(kg * (it.muscle - it.water) / 100) },
+            boneKg = c?.bone, leanKg = c?.let { r1(kg * (100 - it.fat) / 100) },
+            scaleBmi = if (hm > 0.5) r1(kg / (hm * hm)) else null,
+            idealWeight = if (hm > 0.5) r1(22 * hm * hm) else null,
+            heightCm = p.heightCm,
         )
-        lastSaved = m; lastSavedAt = now
-        Graph.scope.launch {
-            runCatching {
-                val id = Body.save(m)
-                lastSaved = m.copy(id = id)
-                say("Записано: ${"%.1f".format(kg)} кг" + (c?.let { ", жир ${it.fat} %, вода ${it.water} %, мышцы ${it.muscle} %, кость ${it.bone} кг" } ?: "") + " (сопротивление ${ohm.toInt()} Ом)")
-            }
-        }
+        say("Взвешивание: ${"%.1f".format(kg)} кг" + (c?.let { ", жир ${it.fat} %, вода ${it.water} %, мышцы ${it.muscle} %, кость ${it.bone} кг" } ?: "") + " (сопротивление ${ohm.toInt()} Ом)")
+        main.post { pending.value = m }
     }
+
+    /** Пользователь нажал «Сохранить» в карточке взвешивания. */
+    fun savePending(m: BodyMetric) {
+        pending.value = null
+        Graph.scope.launch { runCatching { Body.save(m); say("Замер сохранён") } }
+    }
+
+    fun discardPending() { pending.value = null; say("Замер удалён") }
 
     fun logText(): String = log.joinToString("\n")
 }
