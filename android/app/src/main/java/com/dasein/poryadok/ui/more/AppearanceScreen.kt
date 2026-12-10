@@ -30,6 +30,10 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import com.dasein.poryadok.ui.common.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.material.icons.automirrored.filled.Redo
+import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -88,7 +92,30 @@ fun AppearanceScreen(nav: NavHostController, settings: Settings, sec: String? = 
     val ctx = LocalContext.current
     val extra = LocalExtra.current
     val look = Look.state.value
-    fun set(f: (LookSettings) -> LookSettings) = Look.save(ctx, f(Look.state.value))
+    // История правок оформления: кнопки «назад» и «вперёд» всегда сверху.
+    val past = remember { androidx.compose.runtime.mutableStateListOf<LookSnap>() }
+    val future = remember { androidx.compose.runtime.mutableStateListOf<LookSnap>() }
+    fun snap() = LookSnap(Look.state.value, settings.accent, settings.theme)
+    fun push() { past.add(snap()); if (past.size > 60) past.removeAt(0); future.clear() }
+    fun set(f: (LookSettings) -> LookSettings) {
+        val cur = Look.state.value; val n = f(cur)
+        if (n != cur) { push(); Look.save(ctx, n) }
+    }
+    fun histPrefs(block: suspend kotlinx.coroutines.CoroutineScope.() -> Unit) { push(); io(block) }
+    fun restore(sn: LookSnap) {
+        Look.save(ctx, sn.look)
+        io { Graph.prefs.update { it.copy(accent = sn.accent, theme = sn.theme) } }
+    }
+    fun undo() { if (past.isNotEmpty()) { future.add(snap()); restore(past.removeAt(past.lastIndex)) } }
+    fun redo() { if (future.isNotEmpty()) { past.add(snap()); restore(future.removeAt(future.lastIndex)) } }
+    // Элементы оформления выбираются из списка: на экране закреплены мини-экран и список, прокручивается только палитра.
+    val elems: List<Pair<String, Focus>>? = when (sec) {
+        "colors" -> listOf("Тема" to Focus.NONE, "Цвет акцента" to Focus.ACCENT, "Цвет текста" to Focus.TEXT, "Контрастный режим" to Focus.NONE)
+        "background" -> listOf("Фон" to Focus.BG, "Стиль фона" to Focus.BG)
+        "cards" -> listOf("Плашки" to Focus.CARD, "Стиль плашек" to Focus.CARD, "Скругление карточек" to Focus.CARD)
+        else -> null
+    }
+    var el by remember(sec) { mutableStateOf(0) }
     var pick by remember { mutableStateOf<Pick?>(null) }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     var profileMsg by remember { mutableStateOf<String?>(null) }
@@ -112,9 +139,25 @@ fun AppearanceScreen(nav: NavHostController, settings: Settings, sec: String? = 
         }
     }
 
-    Screen(LOOK_SECTIONS.firstOrNull { it.key == sec }?.title ?: "Оформление", onBack = { nav.popBackStack() }) { pad ->
-        Column(Modifier.padding(pad).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
-            Preview()
+    Screen(
+        LOOK_SECTIONS.firstOrNull { it.key == sec }?.title ?: "Оформление", onBack = { nav.popBackStack() },
+        actions = {
+            androidx.compose.material3.IconButton(onClick = { undo() }, enabled = past.isNotEmpty()) { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.AutoMirrored.Filled.Undo, "Отменить действие") }
+            androidx.compose.material3.IconButton(onClick = { redo() }, enabled = future.isNotEmpty()) { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.AutoMirrored.Filled.Redo, "Вернуть отменённое") }
+        },
+    ) { pad ->
+        Column(Modifier.padding(pad).fillMaxSize()) {
+        if (elems != null) {
+            val cur = el.coerceIn(0, elems.lastIndex)
+            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                ElementPicker(elems.map { it.first }, cur) { el = it }
+                androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().height(160.dp), contentAlignment = Alignment.TopCenter) {
+                    androidx.compose.foundation.layout.Box(Modifier.requiredSize(340.dp, 206.dp).graphicsLayer(scaleX = .78f, scaleY = .78f)) { MiniScreen(elems[cur].second) }
+                }
+            }
+        }
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
+            if (elems == null) Preview()
             if (sec == null) AppearanceHub(nav, settings)
 
             if (sec == "presets") {
@@ -122,30 +165,32 @@ fun AppearanceScreen(nav: NavHostController, settings: Settings, sec: String? = 
             }
 
             if (sec == "colors") {
-            SectionTitle("Тема", action = if (settings.theme != "system") "Как в теме" else null, onAction = { io { Graph.prefs.update { it.copy(theme = "system") } } })
-            Segments(listOf("system" to "Как в системе", "light" to "Светлая", "dark" to "Тёмная"), settings.theme, { v -> io { Graph.prefs.update { it.copy(theme = v) } } })
+            if (el == 0) {
+            SectionTitle("Тема", action = if (settings.theme != "system") "Как в теме" else null, onAction = { histPrefs { Graph.prefs.update { it.copy(theme = "system") } } })
+            Segments(listOf("system" to "Как в системе", "light" to "Светлая", "dark" to "Тёмная"), settings.theme, { v -> histPrefs { Graph.prefs.update { it.copy(theme = v) } } })
             if (look.bgRgb != 0) Text("Сейчас выбран свой фон — светлая или тёмная тема определяется по нему.", fontSize = 12.sp, color = extra.dim, modifier = Modifier.padding(top = 4.dp))
-            MiniScreen(Focus.NONE)
+            }
             }
 
             if (sec == "colors") {
+            if (el == 1) {
             SectionTitle("Цвет акцента", action = if (look.accentRgb != 0 || settings.accent != 0) "Как в теме" else null, onAction = {
-                set { it.copy(accentRgb = 0) }; io { Graph.prefs.update { s -> s.copy(accent = 0) } }
+                set { it.copy(accentRgb = 0) }; histPrefs { Graph.prefs.update { s -> s.copy(accent = 0) } }
             })
             FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Palette.accents.forEachIndexed { i, (label, c) ->
                     Swatch(c, label, look.accentRgb == 0 && settings.accent == i) {
                         set { it.copy(accentRgb = 0) }
-                        io { Graph.prefs.update { s -> s.copy(accent = i) } }
+                        histPrefs { Graph.prefs.update { s -> s.copy(accent = i) } }
                     }
                 }
                 Swatch(if (look.accentRgb != 0) Look.color(look.accentRgb) else null, "Свой", look.accentRgb != 0) { pick = Pick.ACCENT }
             }
-            MiniScreen(Focus.ACCENT)
-
+            }
             }
             val holidayNow = com.dasein.poryadok.ui.theme.Holiday.active && !look.contrast
             if (sec == "background") {
+            if (el == 0) {
             SectionTitle("Фон", action = if (look.bgRgb != 0) "Как в теме" else null, onAction = { set { it.copy(bgRgb = 0, bgStyle = -1) } })
             if (holidayNow) HolidayNote()
             Text(btnLabel("Глубокие цвета"), fontSize = 13.sp, color = extra.dim, modifier = Modifier.padding(bottom = 6.dp))
@@ -162,8 +207,8 @@ fun AppearanceScreen(nav: NavHostController, settings: Settings, sec: String? = 
                 Look.BACKGROUNDS.forEach { (label, rgb) -> Swatch(Look.color(rgb), label, look.bgStyle < 0 && look.bgRgb == rgb) { set { it.copy(bgRgb = rgb, bgStyle = -1) } } }
                 Swatch(null, "Свой", look.bgStyle < 0 && look.bgRgb != 0 && Look.BACKGROUNDS.none { it.second == look.bgRgb }) { pick = Pick.BG }
             }
-            MiniScreen(Focus.BG)
-
+            }
+            if (el == 1) {
             SectionTitle("Стиль фона", action = if (look.bgFx >= 0) "Как в теме" else null, onAction = { set { it.copy(bgFx = -1) } })
             Text(
                 "Популярные приёмы современных интерфейсов: бархатный и диагональный градиент, «аврора» и меш из мягких цветных пятен, прожектор, зерно, боке. " +
@@ -171,10 +216,11 @@ fun AppearanceScreen(nav: NavHostController, settings: Settings, sec: String? = 
                 fontSize = 12.sp, color = extra.dim, lineHeight = 16.sp, modifier = Modifier.padding(bottom = 6.dp),
             )
             BgFxPicker(look) { fx -> set { it.copy(bgFx = fx) } }
-            MiniScreen(Focus.BG)
+            }
 
             }
             if (sec == "cards") {
+            if (el == 0) {
             SectionTitle("Плашки", action = if (look.cardStyle != -1) "Как в теме" else null, onAction = { set { it.copy(cardStyle = -1, cardRgb = 0) } })
             if (holidayNow) HolidayNote()
             Text(
@@ -194,8 +240,8 @@ fun AppearanceScreen(nav: NavHostController, settings: Settings, sec: String? = 
                 }
                 StyleSwatch("Свой", look.cardStyle == -2, androidx.compose.ui.graphics.SolidColor(if (look.cardStyle == -2 && look.cardRgb != 0) Look.mix(under, Color(look.cardRgb).copy(alpha = 1f), Color(look.cardRgb).alpha) else extra.line)) { pick = Pick.CARD }
             }
-            MiniScreen(Focus.CARD)
-
+            }
+            if (el == 1) {
             SectionTitle("Стиль плашек", action = if (look.cardFx >= 0) "Как в теме" else null, onAction = { set { it.copy(cardFx = -1) } })
             Text(
                 "Стекло — светлый блик и тонкая светящаяся рамка; градиент — перелив в цвет сочетания; контур — прозрачная плашка с цветной рамкой; " +
@@ -203,17 +249,17 @@ fun AppearanceScreen(nav: NavHostController, settings: Settings, sec: String? = 
                 fontSize = 12.sp, color = extra.dim, lineHeight = 16.sp, modifier = Modifier.padding(bottom = 6.dp),
             )
             CardFxPicker(look) { fx -> set { it.copy(cardFx = fx) } }
-            MiniScreen(Focus.CARD)
+            }
 
             }
             if (sec == "colors") {
+            if (el == 2) {
             SectionTitle("Цвет текста", action = if (look.textRgb != 0) "Как в теме" else null, onAction = { set { it.copy(textRgb = 0) } })
             FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Swatch(null, "Авто", look.textRgb == 0, auto = true) { set { it.copy(textRgb = 0) } }
                 Look.TEXTS.forEach { (label, rgb) -> Swatch(Look.color(rgb), label, look.textRgb == rgb) { set { it.copy(textRgb = rgb) } } }
                 Swatch(null, "Свой", look.textRgb != 0 && Look.TEXTS.none { it.second == look.textRgb }) { pick = Pick.TEXT }
             }
-            MiniScreen(Focus.TEXT)
             val bg = MaterialTheme.colorScheme.background
             val fg = MaterialTheme.colorScheme.onBackground
             val ratio = Look.contrast(bg, fg)
@@ -225,7 +271,8 @@ fun AppearanceScreen(nav: NavHostController, settings: Settings, sec: String? = 
                 },
                 fontSize = 12.sp, color = if (ratio >= 4.5) extra.ok else extra.danger, modifier = Modifier.padding(top = 6.dp),
             )
-
+            }
+            if (el == 3) {
             SectionTitle("Контрастный режим", action = if (look.contrast) "Как в теме" else null, onAction = { set { it.copy(contrast = false) } })
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -237,7 +284,7 @@ fun AppearanceScreen(nav: NavHostController, settings: Settings, sec: String? = 
                 }
                 Switch(look.contrast, { on -> set { it.copy(contrast = on, icons = if (on && it.icons == 0) 1 else it.icons) } })
             }
-            MiniScreen(Focus.NONE)
+            }
 
             }
             if (sec == "motion") {
@@ -314,10 +361,12 @@ fun AppearanceScreen(nav: NavHostController, settings: Settings, sec: String? = 
 
             }
             if (sec == "cards") {
+            if (el == 2) {
             SectionTitle("Скругление карточек", action = if (look.cardRound != 18) "Как в теме" else null, onAction = { set { it.copy(cardRound = 18) } })
             Slider(look.cardRound.toFloat(), { v -> set { it.copy(cardRound = v.roundToInt()) } }, valueRange = 4f..32f)
             Text("${look.cardRound} dp", fontSize = 12.sp, color = extra.dim)
             RoundPreview(look.cardRound)
+            }
 
             }
             if (sec == "texts") {
@@ -384,6 +433,7 @@ fun AppearanceScreen(nav: NavHostController, settings: Settings, sec: String? = 
             )
             }
             Gap(40.dp)
+        }
         }
     }
 
@@ -892,4 +942,27 @@ private fun AppearanceHub(nav: NavHostController, settings: Settings) {
         }
     }
     Gap(24.dp)
+}
+
+/** Состояние оформления для кнопок «назад» и «вперёд». */
+private class LookSnap(val look: LookSettings, val accent: Int, val theme: String)
+
+/** Выбор редактируемого элемента из выпадающего списка. */
+@Composable
+private fun ElementPicker(titles: List<String>, sel: Int, onSel: (Int) -> Unit) {
+    val extra = LocalExtra.current
+    var menu by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(12.dp)
+    Box(Modifier.padding(vertical = 4.dp)) {
+        Row(
+            Modifier.fillMaxWidth().clip(shape).border(1.dp, extra.line, shape).clickable { menu = true }.padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("Элемент: ${titles[sel]}", Modifier.weight(1f), fontSize = 14.sp, fontWeight = FontWeight.Medium)
+            Text(btnLabel("▾"), color = extra.dim)
+        }
+        androidx.compose.material3.DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            titles.forEachIndexed { i, t -> androidx.compose.material3.DropdownMenuItem(text = { Text(t, fontSize = 14.sp) }, onClick = { onSel(i); menu = false }) }
+        }
+    }
 }

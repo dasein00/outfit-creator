@@ -349,24 +349,14 @@ private fun ColorPalette(title: String, value: Long, onChange: (Long) -> Unit) {
         }
 
     if (custom) {
-        var hex by remember { mutableStateOf(if (value == 0L) "" else "%06X".format(value.toInt() and 0xFFFFFF)) }
-        val parsed = hex.trim().removePrefix("#").takeIf { it.length == 6 }?.toLongOrNull(16)?.let { 0xFF000000L or it }
-        AlertDialog(
-            onDismissRequest = { custom = false },
-            title = { Text(title) },
-            text = {
-                Column {
-                    TextInput(hex, { hex = it.take(7) }, "Цвет в формате RRGGBB, например E0A04A")
-                    Gap(8.dp)
-                    Box(Modifier.fillMaxWidth().height(36.dp).clip(RoundedCornerShape(10.dp)).background(parsed?.let { Color(it.toInt()) } ?: Color.Transparent).border(1.dp, extra.dim, RoundedCornerShape(10.dp)))
-                }
-            },
-            confirmButton = { TextButton(enabled = parsed != null, onClick = { parsed?.let(onChange); custom = false }) { Text(btnLabel("Готово")) } },
-            dismissButton = { TextButton(onClick = { custom = false }) { Text(btnLabel("Отмена")) } },
+        // Та же палитра, что в «Оформлении»: тон, насыщенность, яркость и код #RRGGBB.
+        ColorPickerDialog(
+            start = if (value == 0L) 0x808080 else value.toInt() and 0xFFFFFF,
+            onDismiss = { custom = false },
+            onPick = { rgb -> onChange(0xFF000000L or (rgb.toLong() and 0xFFFFFF)); custom = false },
         )
     }
 }
-
 
 private class ColorItem(val title: String, val value: Long, val effective: Int, val onChange: (Long) -> Unit)
 
