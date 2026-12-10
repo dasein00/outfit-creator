@@ -96,7 +96,11 @@ fun AppearanceScreen(nav: NavHostController, settings: Settings, sec: String? = 
     val past = remember { androidx.compose.runtime.mutableStateListOf<LookSnap>() }
     val future = remember { androidx.compose.runtime.mutableStateListOf<LookSnap>() }
     fun snap() = LookSnap(Look.state.value, settings.accent, settings.theme)
-    fun push() { past.add(snap()); if (past.size > 60) past.removeAt(0); future.clear() }
+    // Правки не сохраняются сразу: пока не нажато «Сохранить изменения», при выходе всё откатывается к исходному состоянию.
+    var baseline by remember { mutableStateOf<LookSnap?>(null) }
+    var askLeave by remember { mutableStateOf(false) }
+    val dirty = baseline?.let { it != snap() } == true
+    fun push() { if (baseline == null) baseline = snap(); past.add(snap()); if (past.size > 60) past.removeAt(0); future.clear() }
     fun set(f: (LookSettings) -> LookSettings) {
         val cur = Look.state.value; val n = f(cur)
         if (n != cur) { push(); Look.save(ctx, n) }
@@ -108,6 +112,8 @@ fun AppearanceScreen(nav: NavHostController, settings: Settings, sec: String? = 
     }
     fun undo() { if (past.isNotEmpty()) { future.add(snap()); restore(past.removeAt(past.lastIndex)) } }
     fun redo() { if (future.isNotEmpty()) { past.add(snap()); restore(future.removeAt(future.lastIndex)) } }
+    fun leave() { if (dirty) askLeave = true else nav.popBackStack() }
+    androidx.activity.compose.BackHandler(enabled = dirty) { askLeave = true }
     // Элементы оформления выбираются из списка: на экране закреплены мини-экран и список, прокручивается только палитра.
     val elems: List<Pair<String, Focus>>? = when (sec) {
         "colors" -> listOf("Тема" to Focus.NONE, "Цвет акцента" to Focus.ACCENT, "Цвет текста" to Focus.TEXT, "Контрастный режим" to Focus.NONE)
@@ -140,7 +146,7 @@ fun AppearanceScreen(nav: NavHostController, settings: Settings, sec: String? = 
     }
 
     Screen(
-        LOOK_SECTIONS.firstOrNull { it.key == sec }?.title ?: "Оформление", onBack = { nav.popBackStack() },
+        LOOK_SECTIONS.firstOrNull { it.key == sec }?.title ?: "Оформление", onBack = { leave() },
         actions = {
             androidx.compose.material3.IconButton(onClick = { undo() }, enabled = past.isNotEmpty()) { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.AutoMirrored.Filled.Undo, "Отменить действие") }
             androidx.compose.material3.IconButton(onClick = { redo() }, enabled = future.isNotEmpty()) { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.AutoMirrored.Filled.Redo, "Вернуть отменённое") }
@@ -150,9 +156,8 @@ fun AppearanceScreen(nav: NavHostController, settings: Settings, sec: String? = 
         if (elems != null) {
             val cur = el.coerceIn(0, elems.lastIndex)
             Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-                ElementPicker(elems.map { it.first }, cur) { el = it }
                 androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().height(160.dp), contentAlignment = Alignment.TopCenter) {
-                    androidx.compose.foundation.layout.Box(Modifier.requiredSize(340.dp, 206.dp).graphicsLayer(scaleX = .78f, scaleY = .78f)) { MiniScreen(elems[cur].second) }
+                    androidx.compose.foundation.layout.Box(Modifier.requiredSize(340.dp, 206.dp).graphicsLayer(scaleX = .78f, scaleY = .78f)) { MiniScreen(Focus.NONE) }
                 }
             }
         }
@@ -451,7 +456,30 @@ fun AppearanceScreen(nav: NavHostController, settings: Settings, sec: String? = 
             }
             Gap(40.dp)
         }
+        // Нижняя панель — до неё достаёт большой палец: выбор элемента и «Сохранить изменения».
+        Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).padding(horizontal = 16.dp, vertical = 8.dp)) {
+            if (dirty) {
+                Button(onClick = { baseline = null }, modifier = Modifier.fillMaxWidth()) { Text(btnLabel("Сохранить изменения")) }
+                Gap(6.dp)
+            }
+            if (elems != null) ElementPicker(elems.map { it.first }, el.coerceIn(0, elems.lastIndex)) { el = it }
         }
+        }
+    }
+
+    if (askLeave) {
+        AlertDialog(
+            onDismissRequest = { askLeave = false },
+            title = { Text("Сохранить изменения?") },
+            text = { Text("Оформление изменено. Если не сохранить, всё вернётся как было.") },
+            confirmButton = { TextButton(onClick = { baseline = null; askLeave = false; nav.popBackStack() }) { Text(btnLabel("Сохранить")) } },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = { askLeave = false }) { Text(btnLabel("Отмена")) }
+                    TextButton(onClick = { baseline?.let { restore(it) }; baseline = null; askLeave = false; nav.popBackStack() }) { Text(btnLabel("Нет")) }
+                }
+            },
+        )
     }
 
     pick?.let { p ->
@@ -962,7 +990,7 @@ private fun AppearanceHub(nav: NavHostController, settings: Settings) {
 }
 
 /** Состояние оформления для кнопок «назад» и «вперёд». */
-private class LookSnap(val look: LookSettings, val accent: Int, val theme: String)
+private data class LookSnap(val look: LookSettings, val accent: Int, val theme: String)
 
 /** Выбор редактируемого элемента из выпадающего списка. */
 @Composable
