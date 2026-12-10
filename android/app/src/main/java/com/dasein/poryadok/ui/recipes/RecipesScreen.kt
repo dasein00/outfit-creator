@@ -24,7 +24,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import android.widget.Toast
-import androidx.compose.material3.AlertDialog
+import com.dasein.poryadok.ui.common.AlertDialog
 import com.dasein.poryadok.ui.common.Button
 import androidx.compose.material3.CircularProgressIndicator
 import com.dasein.poryadok.ui.common.OutlinedButton

@@ -192,7 +192,7 @@ object Look {
                 // Medeo ставится один раз для всех (потом можно выбрать другой шрифт в «Оформлении»).
                 font = if (!p.getBoolean("look_medeo", false)) { p.edit().putBoolean("look_medeo", true).putInt("look_font", 5).apply(); 5 } else p.getInt("look_font", 5), scale = p.getFloat("look_scale", 1f).coerceIn(.8f, 1.5f),
                 icons = p.getInt("look_icons", 0), iconRgb = p.getInt("look_icon_rgb", 0), contrast = p.getBoolean("look_contrast", false),
-                cardRound = p.getInt("look_round", 18).coerceIn(4, 32),
+                cardRound = p.getInt("look_round", 18).coerceIn(0, 40),
                 bgStyle = p.getInt("look_bg_style", -1).coerceIn(-1, DEEP_BACKGROUNDS.lastIndex),
                 cardStyle = p.getInt("look_card_style", -1).coerceIn(-2, CARDS.lastIndex), cardRgb = p.getInt("look_card_rgb", 0),
                 bgFx = p.getInt("look_bg_fx", -1).coerceIn(-1, BG_FX.lastIndex), cardFx = p.getInt("look_card_fx", -1).coerceIn(-1, CARD_FX.lastIndex),
@@ -339,7 +339,7 @@ object LookPresets {
         val s = LookSettings(
             accentRgb = o.optInt("accentRgb", 0), bgRgb = o.optInt("bgRgb", 0), textRgb = o.optInt("textRgb", 0), font = o.optInt("font", 5),
             scale = o.optDouble("scale", 1.0).toFloat().coerceIn(.8f, 1.5f), icons = o.optInt("icons", 0).coerceIn(0, Look.ICON_MODES.lastIndex),
-            iconRgb = o.optInt("iconRgb", 0), contrast = o.optBoolean("contrast", false), cardRound = o.optInt("cardRound", d.cardRound).coerceIn(4, 32),
+            iconRgb = o.optInt("iconRgb", 0), contrast = o.optBoolean("contrast", false), cardRound = o.optInt("cardRound", d.cardRound).coerceIn(0, 40),
             bgStyle = o.optInt("bgStyle", -1).coerceIn(-1, Look.DEEP_BACKGROUNDS.lastIndex), cardStyle = o.optInt("cardStyle", -1).coerceIn(-2, Look.CARDS.lastIndex),
             cardRgb = o.optInt("cardRgb", 0), bgFx = o.optInt("bgFx", -1).coerceIn(-1, Look.BG_FX.lastIndex),
             cardFx = o.optInt("cardFx", -1).coerceIn(-1, Look.CARD_FX.lastIndex), iconPalette = o.optInt("iconPalette", -1).coerceIn(-1, Look.DEEP_BACKGROUNDS.lastIndex),

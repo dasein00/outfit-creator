@@ -42,7 +42,7 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
-import androidx.compose.material3.AlertDialog
+import com.dasein.poryadok.ui.common.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -750,7 +750,7 @@ fun PageScreen(nav: NavHostController, id: Long) {
     }
     if (outline) {
         val heads = st.blocks.filter { it.type in setOf(BlockType.H1, BlockType.H2, BlockType.H3) && st.plain(it.id).isNotBlank() }
-        androidx.compose.material3.AlertDialog(
+        com.dasein.poryadok.ui.common.AlertDialog(
             onDismissRequest = { outline = false },
             title = { Text(btnLabel("Оглавление")) },
             text = {
@@ -1044,7 +1044,7 @@ private fun FindReplaceDialog(count: (String) -> Int, onDismiss: () -> Unit, onR
     var q by remember { mutableStateOf("") }
     var r by remember { mutableStateOf("") }
     val n = count(q)
-    androidx.compose.material3.AlertDialog(
+    com.dasein.poryadok.ui.common.AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(btnLabel("Найти и заменить")) },
         text = {

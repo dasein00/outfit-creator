@@ -300,7 +300,7 @@ private fun GrammarDialog(mistake: String, onDismiss: () -> Unit) {
     LaunchedEffect(mistake) {
         text = runCatching { explainGrammar(ctx, mistake) }.getOrElse { "Не получилось: ${it.message}" }
     }
-    androidx.compose.material3.AlertDialog(
+    com.dasein.poryadok.ui.common.AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Правило") },
         text = {

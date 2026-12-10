@@ -42,7 +42,7 @@ import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.Straighten
 import androidx.compose.material.icons.filled.Unarchive
 import androidx.compose.material.icons.filled.WbSunny
-import androidx.compose.material3.AlertDialog
+import com.dasein.poryadok.ui.common.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton

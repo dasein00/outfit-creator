@@ -40,7 +40,7 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.TaskAlt
 import androidx.compose.material.icons.filled.Weekend
 import androidx.compose.material.icons.filled.Work
-import androidx.compose.material3.AlertDialog
+import com.dasein.poryadok.ui.common.AlertDialog
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -90,6 +90,8 @@ import com.dasein.poryadok.ui.common.UiState
 import com.dasein.poryadok.ui.common.btnLabel
 import com.dasein.poryadok.ui.common.cardViewport
 import com.dasein.poryadok.ui.common.io
+import com.dasein.poryadok.ui.common.innerRadius
+import com.dasein.poryadok.ui.common.nestedRadius
 import com.dasein.poryadok.ui.common.observe
 import com.dasein.poryadok.ui.theme.LocalExtra
 import com.dasein.poryadok.ui.theme.Palette
@@ -139,7 +141,11 @@ private fun toggleTask(id: Long) = io {
 private fun SchedRow(r: Schedule.Row, now: Boolean, onClick: (() -> Unit)?, onCheck: (() -> Unit)? = null) {
     val extra = LocalExtra.current
     val c = colorOf(r)
-    val shape = RoundedCornerShape(14.dp)
+    val outerR = nestedRadius(14.dp)
+    val shape = RoundedCornerShape(outerR)
+    // Левые углы внутреннего фона — концентрические: общий центр дуг с внешней плашкой, полоска одной ширины по всему изгибу.
+    val innerR = innerRadius(outerR, 5.dp)
+    val innerShape = RoundedCornerShape(topStart = innerR, bottomStart = innerR, topEnd = outerR, bottomEnd = outerR)
     val surface = MaterialTheme.colorScheme.surface
     val base = if (r.bgArgb != 0) Color(r.bgArgb) else c.copy(alpha = .18f).compositeOver(surface)
     val bg = if (r.done == true) androidx.compose.ui.graphics.lerp(base, surface, .5f) else base
@@ -149,7 +155,7 @@ private fun SchedRow(r: Schedule.Row, now: Boolean, onClick: (() -> Unit)?, onCh
             .let { if (now) it.border(2.dp, MaterialTheme.colorScheme.primary, shape) else it },
     ) {
     Row(
-        Modifier.fillMaxWidth().padding(start = 5.dp).background(bg, shape)
+        Modifier.fillMaxWidth().padding(start = 5.dp).clip(innerShape).background(bg, innerShape)
             .let { if (onClick != null) it.clickable(onClick = onClick) else it },
         verticalAlignment = Alignment.CenterVertically,
     ) {

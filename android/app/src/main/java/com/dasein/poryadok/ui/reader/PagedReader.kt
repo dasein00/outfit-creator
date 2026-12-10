@@ -41,7 +41,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.material3.AlertDialog
+import com.dasein.poryadok.ui.common.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import com.dasein.poryadok.ui.common.OutlinedTextField
 import com.dasein.poryadok.ui.common.Text

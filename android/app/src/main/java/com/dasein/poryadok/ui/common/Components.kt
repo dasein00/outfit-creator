@@ -38,7 +38,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -132,7 +131,8 @@ fun Tile(
 ) {
     // Карточка-кнопка без своего удержания: удержание открывает правку её надписи и иконки.
     val holder = if (onClick != null && onLongClick == null) androidx.compose.runtime.remember { LabelHolder() } else null
-    val round = com.dasein.poryadok.ui.theme.LocalLook.current.cardRound.dp
+    // Карточка внутри карточки получает концентрический радиус.
+    val round = nestedRadius(com.dasein.poryadok.ui.theme.LocalLook.current.cardRound.dp)
     // У каждой карточки свои сосульки; номер сохраняется — при прокрутке туда-обратно шапка не меняется.
     val snowSeed = androidx.compose.runtime.saveable.rememberSaveable { kotlin.random.Random.nextInt() }
     // Стиль плашек из «Оформления» (стекло, градиент, контур…) — только у обычной карточки, цветные плашки как есть.
@@ -156,8 +156,12 @@ fun Tile(
     ) {
         // Текст в карточке различим на её цвете (своя заливка карточки, цветные плашки).
         com.dasein.poryadok.ui.theme.OnBackground(decor?.fill ?: color) {
-            if (holder != null) androidx.compose.runtime.CompositionLocalProvider(LocalLabelHolder provides holder) { Column(Modifier.padding(padding), content = content) }
-            else Column(Modifier.padding(padding), content = content)
+            val borderW = (decor?.border ?: if (plain) cardBorder() else null)?.width ?: 0.dp
+            val inset = padding + borderW
+            NestProvider(round, inset) {
+                if (holder != null) androidx.compose.runtime.CompositionLocalProvider(LocalLabelHolder provides holder) { Column(Modifier.padding(padding), content = content) }
+                else Column(Modifier.padding(padding), content = content)
+            }
         }
     }
 }
@@ -354,7 +358,7 @@ fun NumberField(
         singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = if (decimal) KeyboardType.Decimal else KeyboardType.Number),
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(Space.fieldRound),
+        shape = nestedShape(Space.fieldRound),
     )
 }
 
@@ -369,7 +373,7 @@ fun TextInput(
 ) {
     OutlinedTextField(
         value = value, onValueChange = onChange, label = { Text(label) }, singleLine = singleLine, minLines = minLines,
-        modifier = modifier.fillMaxWidth(), shape = RoundedCornerShape(Space.fieldRound),
+        modifier = modifier.fillMaxWidth(), shape = nestedShape(Space.fieldRound),
     )
 }
 
@@ -420,7 +424,7 @@ fun DatePickDialog(initial: Long?, onDismiss: () -> Unit, onPick: (Long?) -> Uni
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(Space.fieldRound),
+                        shape = nestedShape(Space.fieldRound),
                     )
                     Text(
                         chosen?.let { "${Dates.weekdayFull(it)}, ${Dates.full(it)}" } ?: "Например, 05.11.1990 или 05111990",
@@ -476,9 +480,9 @@ private fun FieldButtonBody(label: String, value: String, modifier: Modifier, gl
             value = value.ifEmpty { " " }, onValueChange = {}, readOnly = true, singleLine = true,
             label = { Text(btnLabel(label), maxLines = 1, overflow = TextOverflow.Ellipsis) },
             leadingIcon = if (glyph != null) ({ Glyph(glyph, 20.dp) }) else null,
-            modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(Space.fieldRound),
+            modifier = Modifier.fillMaxWidth(), shape = nestedShape(Space.fieldRound),
         )
-        Box(Modifier.matchParentSize().clip(RoundedCornerShape(Space.fieldRound)).clickable(onClick = onClick))
+        Box(Modifier.matchParentSize().clip(nestedShape(Space.fieldRound)).clickable(onClick = onClick))
     }
 }
 

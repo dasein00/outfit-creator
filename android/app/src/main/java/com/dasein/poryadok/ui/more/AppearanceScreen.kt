@@ -23,7 +23,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
+import com.dasein.poryadok.ui.common.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Slider
@@ -363,8 +363,25 @@ fun AppearanceScreen(nav: NavHostController, settings: Settings, sec: String? = 
             if (sec == "cards") {
             if (el == 2) {
             SectionTitle("Скругление карточек", action = if (look.cardRound != 18) "Как в теме" else null, onAction = { set { it.copy(cardRound = 18) } })
-            Slider(look.cardRound.toFloat(), { v -> set { it.copy(cardRound = v.roundToInt()) } }, valueRange = 4f..32f)
-            Text("${look.cardRound} dp", fontSize = 12.sp, color = extra.dim)
+            Text(
+                "Любое значение от 0 (прямые углы) до 40 dp. Вложенные карточки, поля и окна считают свои углы от этого радиуса, чтобы дуги были концентрическими.",
+                fontSize = 12.sp, color = extra.dim, lineHeight = 16.sp, modifier = Modifier.padding(bottom = 6.dp),
+            )
+            // Стандартное значение (18 dp) подсвечено — к нему всегда можно вернуться одним нажатием.
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Pill("Стандарт · 18 dp", look.cardRound == 18) { set { it.copy(cardRound = 18) } }
+                var typed by remember(look.cardRound) { mutableStateOf(look.cardRound.toString()) }
+                com.dasein.poryadok.ui.common.NumberField(
+                    typed, { t -> typed = t.take(2); t.toIntOrNull()?.let { n -> set { it.copy(cardRound = n.coerceIn(0, 40)) } } },
+                    "Свой радиус", Modifier.weight(1f), suffix = "dp", decimal = false,
+                )
+            }
+            Slider(look.cardRound.toFloat(), { v -> set { it.copy(cardRound = v.roundToInt()) } }, valueRange = 0f..40f)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("${look.cardRound} dp", fontSize = 12.sp, color = extra.dim, modifier = Modifier.weight(1f))
+                // Метка стандарта под ползунком: 18 из 40.
+                Text("стандарт 18", fontSize = 11.sp, color = if (look.cardRound == 18) MaterialTheme.colorScheme.primary else extra.dim)
+            }
             RoundPreview(look.cardRound)
             }
 

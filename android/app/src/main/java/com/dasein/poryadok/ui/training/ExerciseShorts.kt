@@ -225,7 +225,7 @@ internal fun ExerciseShorts(exercises: List<Exercise>, sets: List<SetLog>, onAdd
 @Composable
 private fun GearSetDialog(onDismiss: () -> Unit) {
     var pick by remember { mutableStateOf(com.dasein.poryadok.data.ExercisePrefs.myGear.value) }
-    androidx.compose.material3.AlertDialog(
+    com.dasein.poryadok.ui.common.AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(btnLabel("Мой инвентарь")) },
         text = {

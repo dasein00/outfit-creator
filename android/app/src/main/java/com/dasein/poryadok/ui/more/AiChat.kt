@@ -381,7 +381,7 @@ private fun ChatsDialog(onPick: (AiChats.Chat) -> Unit, onDismiss: () -> Unit, c
     var chats by remember { mutableStateOf(AiChats.list(ctx)) }
     var deleting by remember { mutableStateOf<AiChats.Chat?>(null) }
     val fmt = remember { SimpleDateFormat("d MMM, HH:mm", Locale("ru")) }
-    androidx.compose.material3.AlertDialog(
+    com.dasein.poryadok.ui.common.AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(btnLabel("Все чаты")) },
         text = {

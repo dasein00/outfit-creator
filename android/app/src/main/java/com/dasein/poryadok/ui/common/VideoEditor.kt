@@ -647,7 +647,7 @@ fun VideoEditor(path: String, dir: String, addMode: Boolean, onCancel: () -> Uni
             }
             if (nudgeCustom) {
                 var text by remember { mutableStateOf(nudge.toString()) }
-                androidx.compose.material3.AlertDialog(
+                com.dasein.poryadok.ui.common.AlertDialog(
                     onDismissRequest = { nudgeCustom = false },
                     title = { Text("Шаг обрезки, мс") },
                     text = {

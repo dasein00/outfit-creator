@@ -99,7 +99,7 @@ fun HideablePlate(key: String, title: String, modifier: Modifier = Modifier, con
     val extra = LocalExtra.current
     if (hidden) {
         Row(
-            modifier.fillMaxWidth().clip(RoundedCornerShape(Space.fieldRound)).border(1.dp, extra.dim.copy(alpha = .35f), RoundedCornerShape(Space.fieldRound))
+            modifier.fillMaxWidth().clip(nestedShape(Space.fieldRound)).border(1.dp, extra.dim.copy(alpha = .35f), nestedShape(Space.fieldRound))
                 .padding(start = 12.dp, end = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -163,9 +163,9 @@ private fun InfoBoxBody(key: String, title: String, modifier: Modifier, glyph: S
     var open by rememberUiFlag("info_$key", UiState.infoDefault(ctx))
     val tint = MaterialTheme.colorScheme.primary
     Column(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(Space.fieldRound))
+        modifier.fillMaxWidth().clip(nestedShape(Space.fieldRound))
             .background(tint.copy(alpha = .08f))
-            .border(1.dp, tint.copy(alpha = .14f), RoundedCornerShape(Space.fieldRound)),
+            .border(1.dp, tint.copy(alpha = .14f), nestedShape(Space.fieldRound)),
     ) { com.dasein.poryadok.ui.theme.OnBackground(tint.copy(alpha = .08f)) { Column(Modifier.fillMaxWidth()) {
         Row(
             Modifier.fillMaxWidth().heightIn(min = Space.touch).clickable { open = !open }
