@@ -369,7 +369,7 @@ fun AppearanceScreen(nav: NavHostController, settings: Settings, sec: String? = 
             )
             // Стандартное значение (18 dp) подсвечено — к нему всегда можно вернуться одним нажатием.
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Pill("Стандарт · 18 dp", look.cardRound == 18) { set { it.copy(cardRound = 18) } }
+                com.dasein.poryadok.ui.common.Pill("Стандарт · 18 dp", look.cardRound == 18) { set { it.copy(cardRound = 18) } }
                 var typed by remember(look.cardRound) { mutableStateOf(look.cardRound.toString()) }
                 com.dasein.poryadok.ui.common.NumberField(
                     typed, { t -> typed = t.take(2); t.toIntOrNull()?.let { n -> set { it.copy(cardRound = n.coerceIn(0, 40)) } } },
