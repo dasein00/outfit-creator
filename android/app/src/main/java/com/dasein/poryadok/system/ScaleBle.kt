@@ -20,6 +20,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.core.content.ContextCompat
 import com.dasein.poryadok.Graph
 import com.dasein.poryadok.data.BodyMetric
+import com.dasein.poryadok.data.BodyProfile
 import com.dasein.poryadok.logic.Dates
 import kotlinx.coroutines.launch
 import java.util.UUID
@@ -130,12 +131,13 @@ object ScaleBle {
             .putString("scale_ble_name", found.firstOrNull { it.address == address }?.name.orEmpty()).apply()
         say("Подключаюсь к $address…")
         val app = ctx.applicationContext
+        Graph.scope.launch { profileSnap = runCatching { Graph.dao.profileNow() }.getOrNull() ?: BodyProfile() }
         gatt = dev.connectGatt(app, false, object : BluetoothGattCallback() {
             private val queue = ArrayDeque<BluetoothGattCharacteristic>()
 
             override fun onConnectionStateChange(g: BluetoothGatt, status: Int, newState: Int) {
                 if (newState == android.bluetooth.BluetoothProfile.STATE_CONNECTED) {
-                    stableRaw = null
+                    resetSession()
                     main.post { connected.value = true }
                     say("Подключено, ищу службы…"); g.discoverServices()
                 } else {
@@ -165,7 +167,11 @@ object ScaleBle {
             }
 
             private fun next(g: BluetoothGatt) {
-                val c = queue.removeFirstOrNull() ?: run { say("Готово. Встаньте на весы босыми ногами и дождитесь результата."); return }
+                val c = queue.removeFirstOrNull() ?: run {
+                    say("Готово. Встаньте на весы босыми ногами и дождитесь результата.")
+                    sendProfile(g)
+                    return
+                }
                 g.setCharacteristicNotification(c, true)
                 val d = c.getDescriptor(CCCD)
                 if (d == null) { next(g); return }
@@ -177,11 +183,15 @@ object ScaleBle {
 
             override fun onDescriptorWrite(g: BluetoothGatt, d: BluetoothGattDescriptor, status: Int) { next(g) }
 
+            override fun onCharacteristicWrite(g: BluetoothGatt, c: BluetoothGattCharacteristic, status: Int) {
+                if (c.uuid == FFB1) writeNext(g)
+            }
+
             @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
             override fun onCharacteristicChanged(g: BluetoothGatt, c: BluetoothGattCharacteristic) {
                 val v = c.value ?: return
                 say("${c.uuid.toString().substring(4, 8)}: ${hex(v)}")
-                decode(app, c.uuid, v)
+                decode(app, g, c.uuid, v)
             }
         })
     }
@@ -197,61 +207,132 @@ object ScaleBle {
     private val CCCD: UUID = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb")
     private fun u16(v: ByteArray, i: Int) = (v[i].toInt() and 0xFF) or ((v[i + 1].toInt() and 0xFF) shl 8)
 
-    private fun decode(ctx: Context, uuid: UUID, v: ByteArray) {
+    private fun decode(ctx: Context, g: BluetoothGatt, uuid: UUID, v: ByteArray) {
         val short = uuid.toString().substring(4, 8).lowercase()
         when (short) {
-            "ffb2" -> decodeIcomon(ctx, v)
+            "ffb2" -> decodeIcomon(ctx, g, v)
             "2a9d" -> if (v.size >= 3) {   // Weight Measurement
                 val flags = v[0].toInt() and 0xFF
                 val imperial = flags and 1 != 0
                 val raw = u16(v, 1)
                 val kg = if (imperial) raw * 0.01 * 0.45359237 else raw * 0.005
-                if (kg in 2.0..500.0) saveWeight(ctx, kg, null)
+                if (kg in 2.0..500.0) saveResult(ctx, kg, 0.0, 0)
             }
             "2a9c" -> if (v.size >= 4) {   // Body Composition Measurement: жир, %
                 val fat = u16(v, 2) * 0.1
                 say("жир ${"%.1f".format(fat)} %")
-                pendingFat = fat
             }
         }
     }
 
-    /** Последний «устоявшийся» вес из потока весов (в единицах 0,005 кг). */
-    private var stableRaw: Int? = null
+    private val FFB0: UUID = UUID.fromString("0000ffb0-0000-1000-8000-00805f9b34fb")
+    private val FFB1: UUID = UUID.fromString("0000ffb1-0000-1000-8000-00805f9b34fb")
+
+    @Volatile private var profileSnap: BodyProfile? = null
+    private val outFrames = ArrayDeque<ByteArray>()
+    private var lockKg = 0.0
+    private var resultDone = false
+    private var lastSaved: BodyMetric? = null
+    private var lastSavedAt = 0L
+
+    private fun resetSession() {
+        lockKg = 0.0
+        resultDone = false
+        outFrames.clear()
+    }
+
+    private fun frame(vararg head: Int, tail: Int, sum: Boolean): ByteArray {
+        val f = ByteArray(20)
+        head.forEachIndexed { i, b -> f[i] = b.toByte() }
+        f[18] = tail.toByte()
+        if (sum) { var t = 0; for (i in 2..18) t += f[i].toInt() and 0xFF; f[19] = (t and 0xFF).toByte() }
+        return f
+    }
 
     /**
-     * Фирменный поток весов KT-808 (служба FFB0, характеристика FFB2), кадры по 20 байт `AC 27 …`:
-     *  - `06 8D hh ll` — вес идёт, `86 8D hh ll` — вес устоялся; вес = (hh·256+ll) · 0,005 кг;
-     *  - `00 …` — идёт замер сопротивления, `01 …` с ненулевыми данными — замер завершён.
-     * Вес записывается, когда замер завершён: так не сохраняется «эхо» прошлого взвешивания при подключении.
+     * Как Fitdays: после подписки на FFB2 отправляем на весы профиль (время, рост, возраст, пол) — «D0», потом «DF 01», потом
+     * «D0» ещё раз. Без этого весы не считают состав тела и показывают прочерки.
      */
-    private fun decodeIcomon(ctx: Context, v: ByteArray) {
-        if (v.size < 8 || (v[0].toInt() and 0xFF) != 0xAC || (v[1].toInt() and 0xFF) != 0x27) return
+    private fun sendProfile(g: BluetoothGatt) {
+        if (g.getService(FFB0)?.getCharacteristic(FFB1) == null) return
+        val p = profileSnap ?: BodyProfile()
+        val t = System.currentTimeMillis() / 1000
+        val d0 = frame(0xAC, 0x27, ((t shr 24) and 0xFF).toInt(), ((t shr 16) and 0xFF).toInt(), ((t shr 8) and 0xFF).toInt(), (t and 0xFF).toInt(),
+            0x08, 0x00, 0x00, p.heightCm.toInt().coerceIn(0, 255), 0, 0, p.age.coerceIn(0, 255), if (p.male) 1 else 2, 0, 0, 0x03, tail = 0xD0, sum = true)
+        val df = ByteArray(20).also { it[0] = 0xAC.toByte(); it[1] = 0x27; it[2] = 0x01; it[18] = 0xDF.toByte(); it[19] = 0xE0.toByte() }
+        outFrames.clear()
+        outFrames.add(d0); outFrames.add(df); outFrames.add(d0)
+        say("Отправляю на весы рост ${p.heightCm.toInt()} см, возраст ${p.age}, ${if (p.male) "мужчина" else "женщина"}")
+        writeNext(g)
+    }
+
+    private fun writeNext(g: BluetoothGatt) {
+        val c = g.getService(FFB0)?.getCharacteristic(FFB1) ?: return
+        val f = outFrames.removeFirstOrNull() ?: return
+        c.writeType = BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
+        @Suppress("DEPRECATION")
+        c.value = f
+        @Suppress("DEPRECATION")
+        if (!g.writeCharacteristic(c)) say("Весы не приняли запись")
+    }
+
+    /**
+     * Фирменный поток весов (служба FFB0, FFB2), кадры по 20 байт `AC 27 … <тип> <сумма>`, тип в байте [18]:
+     *  - D5: вес идёт; [2] & 0x80 — вес зафиксирован; вес = 18 бит `[3..5]` в граммах (старшие 6 бит — флаги);
+     *  - D0: баланс ног; D6: результат — сопротивление в [4..5] (Ом), [17] — номер формулы состава тела;
+     *  - D7: пульс в [3].
+     * Формулы состава тела («WLA07») — по открытой реконструкции openScale; на весах этого семейства совпадают с экраном и Fitdays.
+     */
+    private fun decodeIcomon(ctx: Context, g: BluetoothGatt, v: ByteArray) {
+        if (v.size < 20 || (v[0].toInt() and 0xFF) != 0xAC || (v[1].toInt() and 0xFF) != 0x27) return
         val t = v[2].toInt() and 0xFF
-        val b3 = v[3].toInt() and 0xFF
-        if ((t and 0x7F) == 0x06 && b3 == 0x8D) {
-            val raw = ((v[4].toInt() and 0xFF) shl 8) or (v[5].toInt() and 0xFF)
-            if (t and 0x80 != 0) stableRaw = raw
-        } else if (t == 0x01 && b3 != 0) {
-            val raw = stableRaw ?: return
-            stableRaw = null
-            val kg = raw * 0.005
-            if (kg in 5.0..300.0) saveWeight(ctx, kg, null)
+        val type = v[18].toInt() and 0xFF
+        fun u(i: Int) = v[i].toInt() and 0xFF
+        when (type) {
+            0xD5 -> {
+                val grams = ((u(3) shl 16) or (u(4) shl 8) or u(5)) and 0x3FFFF
+                if (t and 0x80 != 0) { lockKg = grams / 1000.0 }
+                else if (resultDone) { resultDone = false; lockKg = 0.0 }   // новое взвешивание
+            }
+            0xD6 -> if (t == 0x01) {
+                outFrames.add(ByteArray(20).also { it[0] = 0xAC.toByte(); it[1] = 0x27; it[2] = 0x04; it[3] = 0xD6.toByte(); it[18] = 0xDF.toByte(); it[19] = 0xB9.toByte() })
+                if (outFrames.size == 1) writeNext(g)
+                val own = if (u(7) and 0x80 != 0) (((u(8) shl 16) or (u(9) shl 8) or u(10)) and 0x3FFFF) / 1000.0 else 0.0
+                val kg = if (own > 0) own else lockKg
+                if (kg <= 0 || resultDone) return
+                resultDone = true
+                val raw = (u(4) shl 8) or u(5)
+                val ohm = if (raw < 1500) raw.toDouble() else maxOf(0.0, (raw - 1000 - 4 * kg) / 6.0)
+                saveResult(ctx, kg, ohm, u(17))
+            }
+            0xD7 -> {
+                val hr = u(3)
+                val m = lastSaved
+                if (m != null && hr in 30..220 && System.currentTimeMillis() - lastSavedAt < 90_000 && m.heartRate == null) {
+                    val upd = m.copy(heartRate = hr.toDouble())
+                    lastSaved = upd
+                    Graph.scope.launch { runCatching { Graph.extra.upsertBodyMetric(upd); say("Пульс: $hr уд/мин") } }
+                }
+            }
         }
     }
 
-    private var pendingFat: Double? = null
-    private var lastSaved = 0L
-
-    private fun saveWeight(ctx: Context, kg: Double, fat: Double?) {
+    private fun saveResult(ctx: Context, kg: Double, ohm: Double, algo: Int) {
+        val p = profileSnap ?: BodyProfile()
+        val c = if (ohm in 200.0..1200.0 && algo == 0x07) BodyFormula.wla07(kg, p.heightCm.toInt(), ohm, p.age, p.male) else null
         val now = System.currentTimeMillis()
-        if (now - lastSaved < 60_000) return
-        lastSaved = now
-        val f = fat ?: pendingFat
+        val w = Math.round(kg * 10) / 10.0
+        val m = BodyMetric(
+            at = now, day = Dates.today(), weight = w, source = "Bluetooth",
+            fatPct = c?.fat, musclePct = c?.muscle, muscleKg = c?.let { Math.round(it.muscle * kg) / 100.0 },
+            waterPct = c?.water, boneKg = c?.bone, leanKg = c?.let { Math.round(kg * (100 - it.fat)) / 100.0 },
+        )
+        lastSaved = m; lastSavedAt = now
         Graph.scope.launch {
             runCatching {
-                Body.save(BodyMetric(at = now, day = Dates.today(), weight = Math.round(kg * 10) / 10.0, fatPct = f, source = "Bluetooth"))
-                say("Записан вес: ${"%.1f".format(kg)} кг")
+                val id = Body.save(m)
+                lastSaved = m.copy(id = id)
+                say("Записано: ${"%.1f".format(kg)} кг" + (c?.let { ", жир ${it.fat} %, вода ${it.water} %, мышцы ${it.muscle} %, кость ${it.bone} кг" } ?: "") + " (сопротивление ${ohm.toInt()} Ом)")
             }
         }
     }
