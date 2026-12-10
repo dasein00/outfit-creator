@@ -76,7 +76,7 @@ object BodyScience {
         listOf(Tone.BLUE, Tone.GREEN, Tone.YELLOW, Tone.RED),
     )
 
-    /** Окружность талии: пороги ВОЗ (2008). */
+    /** Обхват талии: пороги ВОЗ (2008). */
     fun waistScale(male: Boolean) = Scale(
         if (male) listOf(94.0, 102.0) else listOf(80.0, 88.0),
         listOf("Норма", "Повышенный риск", "Высокий риск"),
@@ -228,7 +228,7 @@ object BodyScience {
                 "NICE. Obesity: identification, assessment and management (NG246, 2022/2025); Ashwell M et al. Obes Rev 2012;13:275",
             )
             list += Evidence(
-                "waist", "Окружность талии", x.waistCm, "см", 0, waistScale(x.male),
+                "waist", "Обхват талии", x.waistCm, "см", 0, waistScale(x.male),
                 when (waistScale(x.male).zone(x.waistCm)) { 0 -> "Талия в пределах нормы."; 1 -> "Риск для здоровья повышен."; else -> "Риск для здоровья существенно повышен." },
                 "Измеряйте на середине между нижним ребром и гребнем подвздошной кости, на выдохе, лента горизонтально.",
                 if (x.male) "повышен ≥ 94 см, высокий ≥ 102 см" else "повышен ≥ 80 см, высокий ≥ 88 см",

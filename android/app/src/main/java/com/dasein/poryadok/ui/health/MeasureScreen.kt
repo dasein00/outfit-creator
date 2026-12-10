@@ -123,7 +123,7 @@ internal fun MeasureTab(nav: NavHostController, profile: BodyProfile?, current: 
     fun latest(key: String) = latest(GIRTHS.first { it.key == key })
     fun todayEntry() = ms.firstOrNull { it.day == today } ?: Measurement(day = today)
 
-    Segments(listOf(false to "Окружности тела", true to "История"), history, { history = it })
+    Segments(listOf(false to "Обхваты тела", true to "История"), history, { history = it })
     Gap(8.dp)
 
     if (!history) {
@@ -169,7 +169,7 @@ internal fun MeasureTab(nav: NavHostController, profile: BodyProfile?, current: 
         FoldTile("measure_params", "Мои параметры и расчёты", summary = "${profile.age} лет · ${cm(profile.heightCm)} см") {
             key(profile) { BodyParamsForm(nav, profile, current, plan, latest("waist"), latest("hips"), latest("neck")) }
         }
-        Hint("measure_how", "Измеряйте окружности сантиметровой лентой в одинаковых условиях. Левую и правую стороны записывайте отдельно.", Modifier.padding(vertical = 8.dp), title = "Как измерять")
+        Hint("measure_how", "Измеряйте обхваты сантиметровой лентой в одинаковых условиях. Левую и правую стороны записывайте отдельно.", Modifier.padding(vertical = 8.dp), title = "Как измерять")
     } else {
         SectionTitle("Записи")
         if (ms.isEmpty()) Empty(Ic.stats, "Замеров пока нет", "Сантиметры часто показывают прогресс раньше весов.")
@@ -260,21 +260,10 @@ private fun GirthsDialog(m0: Measurement, all: List<Measurement>, onDismiss: () 
     if (pick) DatePickDialog(day, onDismiss = { pick = false }, onPick = { it?.let { d -> day = d } }, allowClear = false)
 }
 
-/** Карточка обхвата у фигуры: цветная метка, подпись и значение («--», если не измеряли). */
+/** Обхват у фигуры: рамка с названием на верхней линии и значением внутри («--», если не измеряли). */
 @Composable
 private fun GirthCard(label: String, value: Double?, onClick: () -> Unit) {
-    val extra = LocalExtra.current
-    val shape = RoundedCornerShape(12.dp)
-    Column(
-        Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(shape).background(extra.cardHigh).border(1.dp, extra.line, shape)
-            .clickable(onClick = onClick).padding(horizontal = 8.dp, vertical = 6.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.width(3.dp).height(11.dp).clip(RoundedCornerShape(2.dp)).background(MaterialTheme.colorScheme.primary))
-            Text(label, Modifier.padding(start = 5.dp), fontSize = 12.sp, color = extra.dim, maxLines = 1)
-        }
-        Text(value?.let(::cm) ?: "--", Modifier.padding(start = 8.dp), fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-    }
+    FieldButton(label, value?.let(::cm) ?: "--", Modifier.fillMaxWidth(), onClick = onClick)
 }
 
 /** Кольца на фигуре 200×440: центр, ширина и высота, а также обхваты, при вводе которых кольцо выделяется. */
@@ -304,7 +293,7 @@ private fun BodyOutline(selected: String?, modifier: Modifier) {
     val line = MaterialTheme.colorScheme.primary
     val ring = LocalExtra.current.dim
     val body = remember { bodyPath() }
-    Canvas(modifier.semantics { contentDescription = "Схема окружностей тела" }) {
+    Canvas(modifier.semantics { contentDescription = "Схема обхватов тела" }) {
         val k = minOf(size.width / 200f, size.height / 440f)
         translate((size.width - 200f * k) / 2, (size.height - 440f * k) / 2) {
             scale(k, k, Offset.Zero) {

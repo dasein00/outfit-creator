@@ -844,7 +844,7 @@ fun PressurePersonScreen(nav: NavHostController, id: Long) {
                 Box(Modifier.weight(1f)) { NumberField(height, { height = it.take(3) }, "Рост", suffix = "см", decimal = false) }
                 Box(Modifier.weight(1f)) { NumberField(weight, { weight = it.take(5) }, "Вес", suffix = "кг") }
             }
-            Box(Modifier.padding(top = 6.dp)) { NumberField(waist, { waist = it.take(3) }, "Окружность талии (необязательно)", suffix = "см", decimal = false) }
+            Box(Modifier.padding(top = 6.dp)) { NumberField(waist, { waist = it.take(3) }, "Обхват талии (необязательно)", suffix = "см", decimal = false) }
             full.bmi?.let { b ->
                 Text(
                     "ИМТ ${"%.1f".format(b)} — " + when { b < 18.5 -> "недостаток веса"; b < 25 -> "норма"; b < 30 -> "избыточный вес"; else -> "ожирение" },

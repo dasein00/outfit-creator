@@ -55,6 +55,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -138,17 +139,22 @@ private fun toggleTask(id: Long) = io {
 private fun SchedRow(r: Schedule.Row, now: Boolean, onClick: (() -> Unit)?, onCheck: (() -> Unit)? = null) {
     val extra = LocalExtra.current
     val c = colorOf(r)
-    val shape = RoundedCornerShape(16.dp)
+    val shape = RoundedCornerShape(14.dp)
+    val surface = MaterialTheme.colorScheme.surface
+    val base = if (r.bgArgb != 0) Color(r.bgArgb) else c.copy(alpha = .18f).compositeOver(surface)
+    val bg = if (r.done == true) androidx.compose.ui.graphics.lerp(base, surface, .5f) else base
+    // Оттиск слева: цветная подложка по форме плашки, поверх — фон, сдвинутый вправо, поэтому полоска изогнута по краю.
+    Box(
+        Modifier.fillMaxWidth().padding(vertical = 2.dp).clip(shape).background(c)
+            .let { if (now) it.border(2.dp, MaterialTheme.colorScheme.primary, shape) else it },
+    ) {
     Row(
-        Modifier.fillMaxWidth().padding(vertical = 2.dp).height(IntrinsicSize.Min).clip(shape)
-            .background(c.copy(alpha = if (r.done == true) .08f else .18f), shape)
-            .let { if (now) it.border(2.dp, MaterialTheme.colorScheme.primary, shape) else it }
+        Modifier.fillMaxWidth().padding(start = 5.dp).background(bg, shape)
             .let { if (onClick != null) it.clickable(onClick = onClick) else it },
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.width(4.dp).fillMaxHeight().background(c))
-        if (r.done != null) Box(Modifier.padding(start = 10.dp)) { CheckDot(r.done, c, onClick = { onCheck?.invoke() }, size = 24.dp) }
-        Column(Modifier.weight(1f).padding(horizontal = 10.dp, vertical = 5.dp)) {
+        if (r.done != null) Box(Modifier.padding(start = 10.dp)) { CheckDot(r.done, c, onClick = { onCheck?.invoke() }, size = 22.dp) }
+        Column(Modifier.weight(1f).padding(horizontal = 10.dp, vertical = 3.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (r.done == null) {
                     if (r.icon.isNotBlank()) com.dasein.poryadok.ui.common.Glyph(r.icon, 20.dp, badge = false)
@@ -156,7 +162,7 @@ private fun SchedRow(r: Schedule.Row, now: Boolean, onClick: (() -> Unit)?, onCh
                     Box(Modifier.width(8.dp))
                 }
                 Text(
-                    r.title, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    r.title, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
                     color = if (r.done == true) extra.dim else MaterialTheme.colorScheme.onSurface,
                 )
             }
@@ -173,6 +179,7 @@ private fun SchedRow(r: Schedule.Row, now: Boolean, onClick: (() -> Unit)?, onCh
             }
             if (r.subtitle.isNotBlank()) Text(r.subtitle, fontSize = 11.sp, color = extra.dim, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
+    }
     }
 }
 
@@ -281,7 +288,7 @@ fun ScheduleScreen(nav: NavHostController, startDay: Long) {
                     }
                     routine.sortedBy { it.startMin }.forEach { it ->
                         val row = Schedule.Row(
-                            Schedule.Source.ROUTINE, it.id, it.title, it.startMin, it.endMin, it.must, it.kind, icon = it.icon, argb = Schedule.KIND_COLORS[it.kind] ?: 0xFF9A9A9A.toInt(),
+                            Schedule.Source.ROUTINE, it.id, it.title, it.startMin, it.endMin, it.must, it.kind, icon = it.icon, argb = if (it.color != 0) it.color else (Schedule.KIND_COLORS[it.kind] ?: 0xFF9A9A9A.toInt()), bgArgb = it.bg,
                             subtitle = daysText(it.days) + (it.goalId?.let { g -> goals.firstOrNull { x -> x.id == g }?.title }?.let { t -> " · цель: $t" } ?: "") + if (!it.active) " · выключено" else "",
                         )
                         SchedRow(row, false, onClick = { editRoutine = it })
@@ -327,6 +334,8 @@ private fun RoutineDialog(initial: ScheduleItem, goals: List<Goal>, onDismiss: (
     var active by remember { mutableStateOf(initial.active) }
     var note by remember { mutableStateOf(initial.note) }
     var icon by remember { mutableStateOf(initial.icon) }
+    var color by remember { mutableStateOf(initial.color) }
+    var bg by remember { mutableStateOf(initial.bg) }
     var pick by remember { mutableStateOf(0) }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -337,6 +346,10 @@ private fun RoutineDialog(initial: ScheduleItem, goals: List<Goal>, onDismiss: (
                 Text(btnLabel("Значок"), fontSize = 12.sp, color = extra.dim, modifier = Modifier.padding(top = 10.dp, bottom = 2.dp))
                 com.dasein.poryadok.ui.common.EmojiPicker(icon) { icon = it }
                 if (icon.isNotBlank()) TextButton(onClick = { icon = "" }) { Text(btnLabel("Убрать значок")) }
+                Text(btnLabel("Цвет оттиска"), fontSize = 12.sp, color = extra.dim, modifier = Modifier.padding(top = 10.dp, bottom = 6.dp))
+                Swatches(STRIPE_COLORS, color) { color = it }
+                Text(btnLabel("Цвет фона"), fontSize = 12.sp, color = extra.dim, modifier = Modifier.padding(top = 10.dp, bottom = 6.dp))
+                Swatches(BG_COLORS, bg) { bg = it }
                 Text(btnLabel("Вид"), fontSize = 12.sp, color = extra.dim, modifier = Modifier.padding(top = 10.dp, bottom = 6.dp))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Schedule.KINDS.forEach { (k, n) -> Pill(n, kind == k) { kind = k } }
@@ -376,7 +389,7 @@ private fun RoutineDialog(initial: ScheduleItem, goals: List<Goal>, onDismiss: (
         confirmButton = {
             TextButton(onClick = {
                 if (title.isBlank() || days == 0) return@TextButton
-                val cur = initial.copy(title = title.trim(), kind = kind, startMin = start, endMin = end, days = days, must = must, goalId = goalId, active = active, note = note.trim(), icon = icon)
+                val cur = initial.copy(title = title.trim(), kind = kind, startMin = start, endMin = end, days = days, must = must, goalId = goalId, active = active, note = note.trim(), icon = icon, color = color, bg = bg)
                 io { Graph.days.upsertScheduleItem(cur) }
                 onDismiss()
             }) { Text(btnLabel("Сохранить")) }
@@ -390,4 +403,25 @@ private fun RoutineDialog(initial: ScheduleItem, goals: List<Goal>, onDismiss: (
     )
     if (pick == 1) TimePickDialog(start, { pick = 0 }, { m -> if (m != null) { val dur = (end - start).let { if (it <= 0) it + 1440 else it }; start = m; end = (m + dur) % 1440 } }, allowClear = false)
     if (pick == 2) TimePickDialog(end, { pick = 0 }, { m -> if (m != null) end = m }, allowClear = false)
+}
+
+private val STRIPE_COLORS = listOf(0xFF7BC4A0, 0xFFE9B872, 0xFF9C8FD8, 0xFF6FA3D6, 0xFFE57B7B, 0xFFE58FB5, 0xFF8FD1D8, 0xFFB5C76A, 0xFFC9A27A, 0xFF9A9A9A).map { it.toInt() }
+private val BG_COLORS = listOf(0xFF39413F, 0xFF473D3A, 0xFF383550, 0xFF323A4C, 0xFF4A3638, 0xFF4A3744, 0xFF2F4448, 0xFF3F4630, 0xFF2B2B31, 0xFF4A4A52).map { it.toInt() }
+
+/** Ряд цветных кружков: первый — «как по умолчанию», остальные — выбранный цвет. */
+@Composable
+private fun Swatches(colors: List<Int>, selected: Int, onPick: (Int) -> Unit) {
+    val extra = LocalExtra.current
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        (listOf(0) + colors).forEach { c ->
+            val on = c == selected
+            Box(
+                Modifier.size(28.dp).clip(androidx.compose.foundation.shape.CircleShape)
+                    .background(if (c == 0) extra.cardHigh else Color(c))
+                    .border(if (on) 2.dp else 1.dp, if (on) MaterialTheme.colorScheme.primary else extra.line, androidx.compose.foundation.shape.CircleShape)
+                    .clickable { onPick(c) },
+                contentAlignment = Alignment.Center,
+            ) { if (c == 0) Text("А", fontSize = 11.sp, color = extra.dim) }
+        }
+    }
 }
