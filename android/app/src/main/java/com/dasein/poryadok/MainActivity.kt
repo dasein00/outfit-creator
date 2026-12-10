@@ -91,6 +91,7 @@ class MainActivity : FragmentActivity() {
             runCatching { SleepTracker.run(applicationContext) }
             // Весы: если доступ к весу выдан — читаем всегда, без отдельного включения.
             runCatching { Body.syncHealthConnect(applicationContext, 30) }
+            runCatching { com.dasein.poryadok.system.ScaleBle.autoConnect(applicationContext) }
             runCatching { Steps.ensureScheduled(applicationContext) }
             // Уже загруженные видео рецептов и тренировок — до минимального размера, в фоне.
             runCatching { com.dasein.poryadok.system.VideoCompress.autoCompact(applicationContext) }

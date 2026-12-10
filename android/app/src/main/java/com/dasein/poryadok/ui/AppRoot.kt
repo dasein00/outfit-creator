@@ -129,6 +129,7 @@ object Routes {
     const val SHOPPING = "shopping"
     const val COOK_HISTORY = "cookHistory"
     const val STEPS = "steps"
+    const val SCALE_BLE = "scaleBle"
     const val SBER = "sber"
     const val PLAN = "plan"
     const val HEALTH_HUB = "healthHub"
@@ -491,6 +492,7 @@ fun AppRoot(settings: Settings, deepLink: MutableState<String?>) {
             }
             composable(Routes.SHOPPING) { ShoppingScreen(nav) }
             composable(Routes.COOK_HISTORY) { CookHistoryScreen(nav) }
+            composable(Routes.SCALE_BLE) { com.dasein.poryadok.ui.health.ScaleBleScreen(nav) }
             composable(Routes.STEPS) { com.dasein.poryadok.ui.more.StepsCaloriesPager(nav, settings, 0) }
             composable(Routes.SBER) { SberScreen(nav, settings) }
             composable(com.dasein.poryadok.ui.finance.STATEMENT_ROUTE) { com.dasein.poryadok.ui.finance.StatementImportScreen(nav, settings) }
