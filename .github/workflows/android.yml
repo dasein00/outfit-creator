@@ -5,12 +5,12 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - name: Fetch released Android package
         run: |
-          curl -fLsS --retry 30 --retry-all-errors --retry-delay 20 -o DASEIN.apk https://github.com/dasein00/outfit-creator/releases/download/android-v1.0.359/DASEIN.apk
+          curl -fLsS --retry 65 --retry-all-errors --retry-delay 20 -o DASEIN.apk https://github.com/dasein00/outfit-creator/releases/download/android-v1.0.364/DASEIN.apk
           python -m pip install Pillow
       - name: Enable KVM
         run: |
