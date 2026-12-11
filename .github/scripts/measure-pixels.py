@@ -1,0 +1,54 @@
+import io
+import re
+import subprocess
+import time
+import xml.etree.ElementTree as ET
+from PIL import Image, ImageChops, ImageStat
+
+def adb(*args):
+    return subprocess.check_output(["adb", *args])
+
+pkg = "com.dasein.poryadok"
+activity = pkg + "/.MainActivity"
+adb("install", "-g", "DASEIN.apk")
+adb("shell", "am", "start", "-W", "-n", activity, "--ez", "demo", "true")
+time.sleep(14)
+adb("shell", "am", "force-stop", pkg)
+adb("shell", "am", "start", "-W", "-n", activity, "--es", "route", "health?tab=2")
+for attempt in range(12):
+    time.sleep(2)
+    adb("shell", "uiautomator", "dump", "/sdcard/window.xml")
+    nodes = ET.fromstring(adb("exec-out", "cat", "/sdcard/window.xml")).iter("node")
+    figure = next((n for n in nodes if n.get("content-desc", "").startswith("Модель тела в 3D")), None)
+    if figure is not None:
+        break
+else:
+    raise RuntimeError("3D figure was not ready")
+
+left, top, right, bottom = map(int, re.findall(r"\d+", figure.get("bounds")))
+cx, cy = (left + right) // 2, (top + bottom) // 2
+width, height = right - left, bottom - top
+
+def capture(name):
+    screen = Image.open(io.BytesIO(adb("exec-out", "screencap", "-p"))).convert("RGB")
+    screen.save(name + ".png")
+    # Keep only the figure area, omitting the 360 degree caption and fields.
+    crop = screen.crop((left + 2, top + height // 8, right - 2, bottom - height // 6))
+    # A blank card has almost no horizontal contrast at each height.
+    contrast = sum(ImageStat.Stat(crop.crop((0, y, crop.width, y + 1))).stddev[0]
+                   for y in range(0, crop.height, 5)) / len(range(0, crop.height, 5))
+    print(name, "horizontal contrast", contrast, flush=True)
+    assert contrast > 12, "Blank figure"
+    return crop
+
+time.sleep(5)
+front = capture("measure-front")
+time.sleep(5)
+capture("measure-idle")
+adb("shell", "input", "swipe", str(cx - width // 4), str(cy),
+    str(cx + width // 4), str(cy), "450")
+time.sleep(2)
+side = capture("measure-rotated")
+change = sum(ImageStat.Stat(ImageChops.difference(front, side)).mean) / 3
+print("mean pixel change after swipe", change, flush=True)
+assert change > 3, "Swipe did not rotate the visible figure"
