@@ -27,44 +27,129 @@ function setupProgram() {
   const program = gl.createProgram();
   gl.attachShader(program, shader(gl.VERTEX_SHADER, `
     attribute vec3 position;
-    attribute vec2 uv;
+    attribute vec3 normal;
+    attribute vec2 longitude;
+    varying vec2 meridian;
     uniform vec2 rotation, viewport;
-    varying vec2 tex;
+    varying vec3 direction;
     varying vec3 local;
     void main() {
       local = position;
-      tex = uv;
+      direction = normal;
+      meridian = longitude;
       float x = rotation.x * position.x + rotation.y * position.z;
       float z = rotation.x * position.z - rotation.y * position.x;
       gl_Position = vec4(x * viewport.x, position.y * viewport.y, -z, 1.);
     }`));
   gl.attachShader(program, shader(gl.FRAGMENT_SHADER, `
-    precision mediump float;
+    precision highp float;
     uniform sampler2D skin;
     uniform float level, band, marked;
     uniform vec3 accent, ink;
-    varying vec2 tex;
+    uniform float part;
+    varying vec2 meridian;
+    uniform vec2 rotation;
+    varying vec3 direction;
     varying vec3 local;
+    const bool male = ${male};
+    vec3 atlas(float x, float y) {
+      return texture2D(skin,vec2(x/1536.,y/1024.)).rgb;
+    }
+    float ridge(float value,float width) {
+      return 1.-smoothstep(0.,width,abs(value));
+    }
+    vec3 material(vec3 p, vec3 n) {
+      float y = p.y, x = abs(p.x);
+      float u = atan(-meridian.x,-meridian.y)/6.2831853 + .5;
+      vec3 skinTone = male ? vec3(.835,.665,.56) : vec3(.96,.75,.615);
+      if (part==0. && y<161.) {
+        float v = (y-3.)*(male ? 1.818 : 1.858)+2.;
+        if (!male) v += 7.*ridge(y-113.,40.);
+        vec3 head = atlas(2.+u*508.,v);
+        float chin = smoothstep(25.,60.,p.z);
+        return mix(head,skinTone,smoothstep(119.+17.*chin,147.+14.*chin,y));
+      }
+      if (part==1.) {
+        float h = (y-194.)/(male ? 391. : 424.);
+        vec3 arm = atlas(896.+(u-.5)*140.,clamp(h*1020.,30.,675.));
+        float mask = smoothstep(256.,295.,y)*(1.-smoothstep(.65,.78,h));
+        float knuckles = ridge(h-.865,.035)*ridge(fract((p.z+(male ? 6. : 19.))/9.7)-.5,.4);
+        return mix(skinTone,arm,mask*.73)*(1.-.08*smoothstep(.72,.93,h)-.065*knuckles);
+      }
+      if (part==0. && y<(male ? 466.+4.*ridge(x,93.) : 401.+15.*ridge(x,88.))) {
+        float side = smoothstep(-25.,20.,p.z);
+        float base = male ? 480. : 348.+12.*smoothstep(0.,88.,x);
+        float opening = mix(male ? 184. : 209.,male ? 223. : 274.,side);
+        float inner = mix(male ? 47. : 37.,male ? 46. : 59.,side);
+        float outer = mix(male ? 66. : 55.,male ? 66. : 75.,side);
+        float neckline = length(vec2(x/inner,max(0.,y-(male ? 170. : 185.))/(opening-(male ? 170. : 185.))));
+        float armhole = outer+52.*pow(smoothstep(197.,302.,y),2.)-x;
+        float edge = min(min(base-y,(neckline-1.)*inner),armhole);
+        float angle = atan(p.x,p.z)/6.2831853;
+        float v = (y-3.)*(male ? 1.818 : 1.858)+2.;
+        vec3 shirt = male ? vec3(.9,.89,.92) : vec3(.53,.71,.917);
+        vec3 detail = atlas(256.+angle*508.,v);
+        float zone = smoothstep(male ? 250. : 273.,male ? 279. : 293.,y)*(1.-smoothstep(45.,74.,x))*side;
+        if (!male) zone *= 1.-smoothstep(317.,337.,y);
+        shirt = mix(shirt,detail,zone*.76);
+        shirt += .045*ridge(edge-3.,3.);
+        float chest = smoothstep(185.,212.,y)*(1.-smoothstep(male ? 207. : 244.,male ? 216. : 268.,y));
+        float belly = smoothstep(360.,380.,y)*(1.-smoothstep(397.,409.,y));
+        vec3 body = mix(skinTone,detail,(1.-smoothstep(6.,21.,x))*side*max(chest*.45,belly)*.75);
+        body *= 1.-.075*ridge(y-(male ? 184. : 201.)+x*.19,7.)*ridge(x-38.,38.)*side;
+        return mix(body,shirt,smoothstep(-.9,.9,edge));
+      }
+      float hem = male ? 589.+6.*ridge(x-65.,60.) : 562.+7.*ridge(x-50.,77.);
+      if (y<hem) {
+        vec3 shorts = male ? vec3(.32,.322,.265) : vec3(.49,.675,.89);
+        float angle = atan(p.x,p.z)/6.2831853;
+        float v = (y-3.)*(male ? 1.818 : 1.858)+2.;
+        vec3 fabric = atlas(256.+angle*508.,min(1018.,v));
+        float weight = smoothstep(.1,.6,n.z)*(1.-smoothstep(55.,85.,x))*(1.-smoothstep(526.,551.,y))*smoothstep(male ? 466. : 415.,male ? 476. : 427.,y);
+        shorts = mix(shorts,fabric,weight);
+        float waistband = male ? 466.+4.*ridge(x,93.) : 401.+15.*ridge(x,88.);
+        shorts *= 1.-.09*ridge(hem-y-4.,3.)-.18*ridge(x,15.)*smoothstep(503.,548.,y)-.12*ridge(y-waistband,6.);
+        return shorts;
+      }
+      float v = (y-490.)*2.+2.;
+      vec3 leg = atlas(1408.+(u-.5)*251.,clamp(v,280.,804.));
+      leg = mix(skinTone,leg,smoothstep(hem,641.,y)*(1.-smoothstep(870.,916.,y))*.78);
+      if (y>900.) {
+        float center = (male ? 81. : 109.)+.28*max(0.,p.z);
+        float ankle = (male ? 945. : 930.)-19.*smoothstep(-10.,10.,p.z)-7.*ridge(p.z+50.,26.);
+        vec3 shoe = male ? vec3(.25,.255,.27) : vec3(.505,.68,.87);
+        shoe *= 1.-.31*ridge(y-ankle-2.,6.);
+        shoe = mix(shoe,vec3(.9,.91,.92),smoothstep(977.,981.,y));
+        shoe += .34*ridge(fract((p.z+3.+abs(x-center)*.3)/10.)-.5,.24)*ridge(x-center,24.)*smoothstep(5.,16.,p.z)*(1.-smoothstep(50.,62.,p.z))*smoothstep(.18,.6,n.y);
+        shoe += .08*ridge(y-966.+p.z*.17,4.)*ridge(p.z,45.);
+        return mix(leg,shoe,smoothstep(ankle-1.,ankle+1.,y));
+      }
+      return leg;
+    }
     void main() {
-      vec3 color = texture2D(skin, tex).rgb;
+      vec3 n = normalize(direction);
+      vec3 p = vec3(local.x,.5-local.y,local.z)*1000.;
+      vec3 view = vec3(dot(rotation,n.xz),n.y,rotation.x*n.z-rotation.y*n.x);
+      float light = .81+.22*max(0.,dot(view,vec3(-.44,.55,.71)))+.055*view.z;
+      vec3 color = material(p,n)*light;
       float dy = .5 - local.y - level;
       float edge = 1. - smoothstep(.7 * band, band, abs(dy));
-      float tick = 1. - smoothstep(.10,.23,fract(tex.x * 350.));
+      float tick = 1. - smoothstep(.10,.23,fract((atan(meridian.x,meridian.y)/6.2831853+.5)*(part==0. ? 96. : 44.)));
       vec3 tape = mix(accent, ink, .72 * tick * (1. - step(0.,dy)));
       gl_FragColor = vec4(mix(color, tape, marked * edge), 1.);
     }`));
   gl.linkProgram(program);
   if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program));
   gl.useProgram(program);
-  uniforms = Object.fromEntries(["rotation","viewport","level","band","marked","accent","ink"]
+  uniforms = Object.fromEntries(["rotation","viewport","level","band","marked","accent","ink","part"]
     .map(name => [name, gl.getUniformLocation(program, name)]));
-  return [gl.getAttribLocation(program,"position"), gl.getAttribLocation(program,"uv")];
+  return ["position","normal","longitude"].map(name => gl.getAttribLocation(program,name));
 }
 
 // Read the indexed, textured primitives of the two bundled glTF 2.0 models.
 async function loadModel() {
   if (!gl || !display) throw Error("Renderer unavailable");
-  const [position, uv] = setupProgram();
+  const [position, normal, longitude] = setupProgram();
   const response = await fetch(male ? "male.glb" : "female.glb");
   if (!response.ok) throw Error("Model unavailable");
   const file = await response.arrayBuffer();
@@ -75,18 +160,27 @@ async function loadModel() {
     const view = model.bufferViews[viewIndex];
     return new Uint8Array(file, binStart + view.byteOffset, view.byteLength);
   }
-  function buffer(accessorIndex, target) {
+  function buffer(data, target) {
     const object = gl.createBuffer();
     gl.bindBuffer(target,object);
-    gl.bufferData(target,bytes(model.accessors[accessorIndex].bufferView),gl.STATIC_DRAW);
+    gl.bufferData(target,data,gl.STATIC_DRAW);
     return object;
   }
-  const parts = model.meshes[0].primitives.map(p => ({
-    region: p.extras.region,
-    count: model.accessors[p.indices].count,
-    positions: buffer(p.attributes.POSITION, gl.ARRAY_BUFFER),
-    coords: buffer(p.attributes.TEXCOORD_0, gl.ARRAY_BUFFER),
-    indices: buffer(p.indices, gl.ELEMENT_ARRAY_BUFFER),
+  const profiles = {};
+  for (const p of model.meshes[0].primitives) {
+    const data = bytes(model.accessors[p.attributes.POSITION].bufferView);
+    profiles[p.extras.region] = new Float32Array(file,data.byteOffset,data.byteLength/4);
+  }
+  const {vertices,groups} = buildFigure(male,profiles);
+  buffer(vertices,gl.ARRAY_BUFFER);
+  gl.enableVertexAttribArray(position);
+  gl.enableVertexAttribArray(normal);
+  gl.enableVertexAttribArray(longitude);
+  gl.vertexAttribPointer(position,3,gl.FLOAT,false,32,0);
+  gl.vertexAttribPointer(normal,3,gl.FLOAT,false,32,12);
+  gl.vertexAttribPointer(longitude,2,gl.FLOAT,false,32,24);
+  const parts = Object.entries(groups).map(([region,indices]) => ({
+    region, count: indices.length, indices: buffer(new Uint16Array(indices), gl.ELEMENT_ARRAY_BUFFER),
   }));
   const url = URL.createObjectURL(new Blob([bytes(model.images[0].bufferView)], {type:"image/jpeg"}));
   try {
@@ -101,9 +195,7 @@ async function loadModel() {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
   } finally { URL.revokeObjectURL(url); }
   gl.enable(gl.DEPTH_TEST);
-  gl.enableVertexAttribArray(position);
-  gl.enableVertexAttribArray(uv);
-  meshes = {position, uv, parts};
+  meshes = {parts};
   draw();
 }
 
@@ -127,10 +219,7 @@ function draw() {
   gl.uniform3fv(uniforms.ink,ink);
   for (const p of meshes.parts) {
     gl.uniform1f(uniforms.marked, Number(p.region === region || (selected === "shoulder" && p.region.startsWith("arm"))));
-    gl.bindBuffer(gl.ARRAY_BUFFER,p.positions);
-    gl.vertexAttribPointer(meshes.position,3,gl.FLOAT,false,0,0);
-    gl.bindBuffer(gl.ARRAY_BUFFER,p.coords);
-    gl.vertexAttribPointer(meshes.uv,2,gl.FLOAT,false,0,0);
+    gl.uniform1f(uniforms.part, p.region === "trunk" ? 0 : p.region.startsWith("arm") ? 1 : 2);
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,p.indices);
     gl.drawElements(gl.TRIANGLES,p.count,gl.UNSIGNED_SHORT,0);
   }
