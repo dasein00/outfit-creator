@@ -24,7 +24,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -49,9 +48,8 @@ internal fun OrbitFigure(male: Boolean, selected: String?, modifier: Modifier) =
     val ink = MaterialTheme.colorScheme.onPrimary.toArgb()
     fun turn(delta: Float) { degrees = ((degrees + delta) % 360f + 360f) % 360f }
     Box(modifier.padding(vertical = 4.dp).onSizeChanged { width = it.width.coerceAtLeast(1) }) {
-        if (!ready) MeasurementFigure(male, selected, Modifier.matchParentSize())
         AndroidView(
-            modifier = Modifier.matchParentSize().padding(bottom = 16.dp).alpha(if (ready) 1f else 0f),
+            modifier = Modifier.matchParentSize().padding(bottom = 16.dp),
             factory = { ctx ->
                 val assets = WebViewAssetLoader.Builder()
                     .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(ctx)).build()
@@ -70,7 +68,20 @@ internal fun OrbitFigure(male: Boolean, selected: String?, modifier: Modifier) =
                         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) = true
                     }
                     webChromeClient = object : WebChromeClient() {
-                        override fun onReceivedTitle(view: WebView, title: String?) { ready = title == "ready" }
+                        private var revision = 0L
+
+                        override fun onReceivedTitle(view: WebView, title: String?) {
+                            revision++
+                            if (title == "ready") {
+                                view.postVisualStateCallback(revision, object : WebView.VisualStateCallback() {
+                                    override fun onComplete(requestId: Long) {
+                                        if (requestId == revision) ready = true
+                                    }
+                                })
+                            } else {
+                                ready = false
+                            }
+                        }
                     }
                     val variant = if (male) "male" else "female"
                     loadUrl("https://appassets.androidplatform.net/assets/measure3d/viewer.html?$variant")
@@ -84,6 +95,7 @@ internal fun OrbitFigure(male: Boolean, selected: String?, modifier: Modifier) =
                 }
             },
         )
+        if (!ready) MeasurementFigure(male, selected, Modifier.matchParentSize())
         if (ready) Box(Modifier.matchParentSize()
             .draggable(rememberDraggableState { dx -> turn(180f * dx / width) }, Orientation.Horizontal)
             .semantics {

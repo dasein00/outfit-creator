@@ -3,7 +3,10 @@
 // Coordinates in the GLB are in body heights, with the origin halfway up the figure.
 const canvas = document.querySelector("canvas");
 const male = location.search === "?male";
-const gl = canvas.getContext("webgl", {alpha: true, antialias: true, depth: true});
+// Keep the last frame in a regular canvas while WebView composites the page.
+const display = canvas.getContext("2d");
+const surface = document.createElement("canvas");
+const gl = surface.getContext("webgl", {alpha: true, antialias: true, depth: true});
 let meshes, uniforms, texture;
 let angle = 0, selected = "waist", accent = [1, .72, .29], ink = [.15, .12, .09];
 
@@ -60,7 +63,7 @@ function setupProgram() {
 
 // Read the indexed, textured primitives of the two bundled glTF 2.0 models.
 async function loadModel() {
-  if (!gl) throw Error("WebGL unavailable");
+  if (!gl || !display) throw Error("Renderer unavailable");
   const [position, uv] = setupProgram();
   const response = await fetch(male ? "male.glb" : "female.glb");
   if (!response.ok) throw Error("Model unavailable");
@@ -102,15 +105,13 @@ async function loadModel() {
   gl.enableVertexAttribArray(uv);
   meshes = {position, uv, parts};
   draw();
-  if (gl.getError() !== gl.NO_ERROR) throw Error("Renderer unavailable");
-  document.title = "ready";
 }
 
 function draw() {
-  if (!meshes) return;
+  if (!meshes || !canvas.clientWidth || !canvas.clientHeight) return;
   const dpr = Math.min(window.devicePixelRatio || 1, 3);
   const w = Math.max(1,Math.round(canvas.clientWidth*dpr)), h = Math.max(1,Math.round(canvas.clientHeight*dpr));
-  if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+  if (surface.width !== w || surface.height !== h) { surface.width = w; surface.height = h; }
   gl.viewport(0,0,w,h);
   gl.clearColor(0,0,0,0);
   gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
@@ -133,6 +134,22 @@ function draw() {
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,p.indices);
     gl.drawElements(gl.TRIANGLES,p.count,gl.UNSIGNED_SHORT,0);
   }
+  if (document.title !== "ready") {
+    // At every rotation the center of the upper torso is opaque.
+    const pixel = new Uint8Array(4);
+    gl.readPixels(Math.floor(w / 2), Math.floor(h * .55), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+    if (!pixel[3] || gl.getError() !== gl.NO_ERROR) { showFallback(); return; }
+  }
+  if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+  display.globalCompositeOperation = "copy";
+  display.drawImage(surface, 0, 0);
+  if (document.title !== "ready") document.title = "ready";
+}
+
+function showFallback() {
+  meshes = null;
+  if (display) display.clearRect(0, 0, canvas.width, canvas.height);
+  document.title = "fallback";
 }
 
 window.setFigure = (degrees, key, color, marks) => {
@@ -143,7 +160,7 @@ window.setFigure = (degrees, key, color, marks) => {
   ink = rgb(marks);
   draw();
 };
-canvas.addEventListener("webglcontextlost", e => { e.preventDefault(); meshes = null; document.title = "fallback"; });
-canvas.addEventListener("webglcontextrestored", () => loadModel().catch(() => { document.title = "fallback"; }));
+surface.addEventListener("webglcontextlost", e => { e.preventDefault(); showFallback(); });
+surface.addEventListener("webglcontextrestored", () => loadModel().catch(showFallback));
 window.addEventListener("resize", draw);
-loadModel().catch(() => { document.title = "fallback"; });
+loadModel().catch(showFallback);
