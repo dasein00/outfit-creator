@@ -14,7 +14,7 @@ adb("install", "-g", "DASEIN.apk")
 adb("shell", "am", "start", "-W", "-n", activity, "--ez", "demo", "true")
 time.sleep(14)
 adb("shell", "am", "force-stop", pkg)
-adb("shell", "am", "start", "-W", "-n", activity, "--es", "route", "health?tab=2")
+print(adb("shell", "am", "start", "-W", "-n", activity, "--es", "route", "health?tab=2"), flush=True)
 for attempt in range(12):
     time.sleep(2)
     adb("shell", "uiautomator", "dump", "/sdcard/window.xml")
@@ -23,6 +23,11 @@ for attempt in range(12):
     if figure is not None:
         break
 else:
+    from pathlib import Path
+    Path("measure-diagnostic.png").write_bytes(adb("exec-out", "screencap", "-p"))
+    print([(n.get("text"), n.get("content-desc"), n.get("bounds")) for n in ET.fromstring(adb("exec-out","cat","/sdcard/window.xml")).iter("node") if n.get("text") or n.get("content-desc")], flush=True)
+    logs=adb("logcat","-d").decode(errors="replace").splitlines()
+    print("\n".join(l for l in logs if any(s in l.lower() for s in ("[info:console", "uncaught", "gl_invalid", "fatal exception", "shader", "webgl")))[-4500:])
     raise RuntimeError("3D figure was not ready")
 
 left, top, right, bottom = map(int, re.findall(r"\d+", figure.get("bounds")))
