@@ -31,15 +31,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.scale
-import androidx.compose.ui.graphics.drawscope.translate
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -115,6 +108,7 @@ internal fun MeasureTab(nav: NavHostController, profile: BodyProfile?, current: 
     var history by rememberSaveable { mutableStateOf(false) }
     var trend by rememberSaveable { mutableStateOf(false) }
     var single by remember { mutableStateOf<Girth?>(null) }
+    var highlightedGirth by rememberSaveable { mutableStateOf<String?>(null) }
     var full by remember { mutableStateOf<Measurement?>(null) }
     val today = Dates.today()
 
@@ -130,11 +124,14 @@ internal fun MeasureTab(nav: NavHostController, profile: BodyProfile?, current: 
         Tile(padding = 10.dp) {
             Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 for (side in 0..1) {
-                    if (side == 1) BodyOutline(single?.key, Modifier.weight(1.15f).fillMaxHeight())
+                    if (side == 1) MeasurementFigure(profile.male, highlightedGirth, Modifier.weight(1.15f).fillMaxHeight())
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         GIRTHS.take(AROUND).chunked(2).forEach { pair ->
                             val g = pair[side]
-                            GirthCard(g.label, latest(g)) { single = g }
+                            GirthCard(g.label, latest(g)) {
+                                highlightedGirth = g.key
+                                single = g
+                            }
                         }
                     }
                 }
@@ -266,90 +263,56 @@ private fun GirthCard(label: String, value: Double?, onClick: () -> Unit) {
     FieldButton(label, value?.let(::cm) ?: "--", Modifier.fillMaxWidth(), onClick = onClick)
 }
 
-/** Кольца на фигуре 200×440: центр, ширина и высота, а также обхваты, при вводе которых кольцо выделяется. */
-private class Ring(val x: Float, val y: Float, val w: Float, val h: Float, vararg val keys: String)
+/** Координаты ленты в долях фотографии. Левая сторона человека на снимке справа. */
+private data class Tape(val x: Float, val y: Float, val width: Float)
 
-private val RINGS = listOf(
-    Ring(100f, 34f, 60f, 14f, "head"),
-    Ring(100f, 70f, 36f, 9f, "neck"),
-    Ring(100f, 98f, 134f, 20f, "shoulder"),
-    Ring(100f, 126f, 86f, 15f, "chest"),
-    Ring(100f, 180f, 70f, 14f, "waist", "belly"),
-    Ring(100f, 214f, 86f, 16f, "hips"),
-    Ring(46f, 134f, 28f, 9f, "leftArm", "arm"),
-    Ring(154f, 134f, 28f, 9f, "rightArm", "arm"),
-    Ring(79f, 262f, 46f, 12f, "leftThigh"),
-    Ring(121f, 262f, 46f, 12f, "rightThigh"),
-    Ring(76f, 350f, 34f, 10f, "leftCalf"),
-    Ring(124f, 350f, 34f, 10f, "rightCalf"),
-)
-
-/** Кольца, видные всегда; остальные появляются, когда вводится соответствующий обхват. */
-private val SHOWN = setOf("head", "shoulder", "waist", "leftThigh", "rightCalf")
-
-/** Контур фигуры в цветах темы; кольцо выбранного обхвата — ярче и толще. */
-@Composable
-private fun BodyOutline(selected: String?, modifier: Modifier) {
-    val line = MaterialTheme.colorScheme.primary
-    val ring = LocalExtra.current.dim
-    val body = remember { bodyPath() }
-    Canvas(modifier.semantics { contentDescription = "Схема обхватов тела" }) {
-        val k = minOf(size.width / 200f, size.height / 440f)
-        translate((size.width - 200f * k) / 2, (size.height - 440f * k) / 2) {
-            scale(k, k, Offset.Zero) {
-                drawPath(body, line.copy(alpha = .10f))
-                drawPath(body, line, style = Stroke(2.5f, cap = StrokeCap.Round, join = StrokeJoin.Round))
-                RINGS.forEach { r ->
-                    val on = selected in r.keys
-                    if (on || r.keys.first() in SHOWN) drawOval(
-                        if (on) line else ring, Offset(r.x - r.w / 2, r.y - r.h / 2), Size(r.w, r.h),
-                        style = Stroke(if (on) 4.5f else 2f),
-                    )
-                }
-            }
-        }
+private fun measurementTape(key: String, male: Boolean): Tape {
+    val left = key.startsWith("left")
+    return when (key) {
+        "head" -> if (male) Tape(.48f, .067f, .32f) else Tape(.50f, .068f, .26f)
+        "neck" -> if (male) Tape(.49f, .157f, .22f) else Tape(.50f, .167f, .20f)
+        "shoulder" -> if (male) Tape(.49f, .215f, .81f) else Tape(.50f, .225f, .69f)
+        "chest" -> if (male) Tape(.49f, .282f, .57f) else Tape(.50f, .307f, .48f)
+        "hips" -> if (male) Tape(.50f, .512f, .67f) else Tape(.50f, .496f, .61f)
+        "leftArm", "rightArm" -> if (male) Tape(if (left) .867f else .121f, .308f, .143f)
+            else Tape(if (left) .823f else .177f, .316f, .13f)
+        "leftThigh", "rightThigh" -> if (male) Tape(if (left) .691f else .315f, .615f, .245f)
+            else Tape(if (left) .668f else .337f, .605f, .279f)
+        "leftCalf", "rightCalf" -> if (male) Tape(if (left) .747f else .275f, .785f, .214f)
+            else Tape(if (left) .729f else .311f, .790f, .203f)
+        else -> if (male) Tape(.49f, .391f, .51f) else Tape(.50f, .386f, .399f) // Талия
     }
 }
 
-/** Левая половина фигуры кривыми Безье (x, y), правая — зеркально. */
-private fun bodyPath(): Path {
-    val start = floatArrayOf(100f, 8f)
-    val half = listOf(
-        floatArrayOf(84f, 8f, 78f, 20f, 79f, 36f),
-        floatArrayOf(80f, 50f, 86f, 58f, 90f, 62f),
-        floatArrayOf(90f, 68f, 91f, 74f, 88f, 78f),
-        floatArrayOf(78f, 84f, 62f, 84f, 54f, 92f),
-        floatArrayOf(46f, 100f, 45f, 118f, 42f, 140f),
-        floatArrayOf(39f, 162f, 36f, 168f, 33f, 192f),
-        floatArrayOf(31f, 205f, 28f, 214f, 28f, 224f),
-        floatArrayOf(28f, 234f, 34f, 240f, 39f, 235f),
-        floatArrayOf(43f, 231f, 43f, 220f, 45f, 212f),
-        floatArrayOf(50f, 190f, 56f, 172f, 58f, 156f),
-        floatArrayOf(60f, 142f, 62f, 132f, 64f, 124f),
-        floatArrayOf(68f, 144f, 71f, 162f, 69f, 182f),
-        floatArrayOf(66f, 202f, 58f, 212f, 59f, 238f),
-        floatArrayOf(60f, 266f, 68f, 296f, 70f, 318f),
-        floatArrayOf(66f, 336f, 63f, 348f, 66f, 368f),
-        floatArrayOf(69f, 390f, 72f, 400f, 72f, 414f),
-        floatArrayOf(68f, 422f, 60f, 424f, 62f, 430f),
-        floatArrayOf(66f, 434f, 80f, 434f, 84f, 430f),
-        floatArrayOf(86f, 420f, 83f, 414f, 84f, 406f),
-        floatArrayOf(87f, 384f, 91f, 362f, 89f, 344f),
-        floatArrayOf(88f, 332f, 87f, 324f, 88f, 314f),
-        floatArrayOf(92f, 288f, 97f, 256f, 100f, 232f),
-    )
-    val path = Path()
-    path.moveTo(start[0], start[1])
-    half.forEach { c -> path.cubicTo(c[0], c[1], c[2], c[3], c[4], c[5]) }
-    // Обратный путь по правой стороне: те же кривые в обратном порядке, отражённые по x = 100.
-    for (i in half.indices.reversed()) {
-        val c = half[i]
-        val x0 = if (i == 0) start[0] else half[i - 1][4]
-        val y0 = if (i == 0) start[1] else half[i - 1][5]
-        path.cubicTo(200 - c[2], c[3], 200 - c[0], c[1], 200 - x0, y0)
+@Composable
+private fun MeasurementFigure(male: Boolean, selected: String?, modifier: Modifier) {
+    val tape = measurementTape(selected ?: "waist", male)
+    val color = MaterialTheme.colorScheme.primary
+    val scaleMark = MaterialTheme.colorScheme.onPrimary
+    val ratio = if (male) 470f / 1509f else 528f / 1300f
+    Box(modifier.padding(vertical = 4.dp), contentAlignment = Alignment.Center) {
+        ModelFigure(fill = 0f, modifier = Modifier.matchParentSize(), male = male)
+        Canvas(Modifier.matchParentSize()) {
+            val width = minOf(size.width, size.height * ratio)
+            val height = width / ratio
+            val center = Offset(
+                (size.width - width) / 2 + width * tape.x,
+                (size.height - height) / 2 + height * tape.y,
+            )
+            val span = width * tape.width
+            val thickness = 3.dp.toPx()
+            val start = center.x - span / 2
+            val end = center.x + span / 2
+            drawLine(Color.Black.copy(alpha = .65f), Offset(start, center.y), Offset(end, center.y),
+                thickness + 1.5.dp.toPx(), cap = StrokeCap.Round)
+            drawLine(color, Offset(start, center.y), Offset(end, center.y), thickness, cap = StrokeCap.Round)
+            val ticks = (span / 4.dp.toPx()).toInt().coerceAtLeast(1)
+            for (i in 1 until ticks) {
+                val x = start + span * i / ticks
+                drawLine(scaleMark, Offset(x, center.y - thickness / 2), Offset(x, center.y), .7.dp.toPx())
+            }
+        }
     }
-    path.close()
-    return path
 }
 
 /** График одного выбранного обхвата по всем записям. */
