@@ -37,6 +37,12 @@ import androidx.webkit.WebViewAssetLoader
 import com.dasein.poryadok.ui.common.Text
 import org.json.JSONObject
 
+private fun WebView.sendFigureSize() {
+    if (width > 0 && height > 0) {
+        evaluateJavascript("window.setFigureSize && window.setFigureSize($width,$height)", null)
+    }
+}
+
 /** Модель и текстуры читаются из APK. Горизонтальный жест обрабатывает Compose рядом с вкладками. */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
@@ -61,7 +67,10 @@ internal fun OrbitFigure(male: Boolean, selected: String?, modifier: Modifier) =
                     settings.javaScriptEnabled = true
                     settings.allowFileAccess = false
                     settings.allowContentAccess = false
+                    addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> sendFigureSize() }
                     webViewClient = object : WebViewClient() {
+                        override fun onPageFinished(view: WebView, url: String?) = view.sendFigureSize()
+
                         override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse =
                             assets.shouldInterceptRequest(request.url)
                                 ?: WebResourceResponse("text/plain", "UTF-8", 404, "Not Found", emptyMap(), null)

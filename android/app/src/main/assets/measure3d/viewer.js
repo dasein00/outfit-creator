@@ -152,6 +152,15 @@ function showFallback() {
   document.title = "fallback";
 }
 
+// Embedded Android WebView can report a zero-height CSS viewport during layout.
+// The measured native bounds are physical pixels, including the display density.
+window.setFigureSize = (width, height) => {
+  const density = window.devicePixelRatio || 1;
+  document.documentElement.style.width = (width / density) + "px";
+  document.documentElement.style.height = (height / density) + "px";
+  draw();
+};
+
 window.setFigure = (degrees, key, color, marks) => {
   angle = degrees*Math.PI/180;
   selected = key;
