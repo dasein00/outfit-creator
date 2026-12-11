@@ -18,7 +18,15 @@ print(adb("shell", "am", "start", "-W", "-n", activity, "--es", "route", "health
 for attempt in range(12):
     time.sleep(2)
     adb("shell", "uiautomator", "dump", "/sdcard/window.xml")
-    nodes = ET.fromstring(adb("exec-out", "cat", "/sdcard/window.xml")).iter("node")
+    from pathlib import Path
+    if attempt in (0, 3, 10): Path(f"measure-launch-{attempt}.png").write_bytes(adb("exec-out", "screencap", "-p"))
+    raw = adb("exec-out", "cat", "/sdcard/window.xml")
+    try:
+        root = ET.fromstring(raw)
+    except ET.ParseError:
+        continue
+    nodes = list(root.iter("node"))
+    if attempt in (0, 3, 10): print([(n.get("text"), n.get("content-desc")) for n in nodes if n.get("text") or n.get("content-desc")], flush=True)
     figure = next((n for n in nodes if n.get("content-desc", "").startswith("Модель тела в 3D")), None)
     if figure is not None:
         break
