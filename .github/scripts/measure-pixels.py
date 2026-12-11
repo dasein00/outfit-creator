@@ -10,6 +10,9 @@ def adb(*args):
 
 pkg = "com.dasein.poryadok"
 activity = pkg + "/.MainActivity"
+adb("shell", "settings", "put", "global", "hide_error_dialogs", "1")
+adb("shell", "wm", "size", "720x1600")
+adb("shell", "wm", "density", "280")
 adb("install", "-g", "DASEIN.apk")
 adb("shell", "am", "start", "-W", "-n", activity, "--ez", "demo", "true")
 time.sleep(14)
@@ -27,6 +30,12 @@ for attempt in range(12):
         continue
     nodes = list(root.iter("node"))
     if attempt in (0, 3, 10): print([(n.get("text"), n.get("content-desc")) for n in nodes if n.get("text") or n.get("content-desc")], flush=True)
+    close = next((n for n in nodes if n.get("text") == "Close app"), None)
+    if close is not None:
+        x1,y1,x2,y2 = map(int,re.findall(r"\d+", close.get("bounds")))
+        adb("shell","input","tap",str((x1+x2)//2),str((y1+y2)//2))
+        adb("shell", "am", "start", "-W", "-n", activity, "--es", "route", "health?tab=2")
+        continue
     figure = next((n for n in nodes if n.get("content-desc", "").startswith("Модель тела в 3D")), None)
     if figure is not None:
         break
