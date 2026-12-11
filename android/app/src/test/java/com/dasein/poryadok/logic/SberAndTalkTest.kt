@@ -129,4 +129,9 @@ class SmallTalkTest {
         assertTrue(SmallTalk.parseLines(File(dir, "opinions.txt").readText()).size >= 40)
         assertTrue(SmallTalk.parseExercises(File(dir, "exercises.txt").readText()).size >= 14)
     }
+
+    @Test fun marketplaceRequestIsNotIncome() {
+        org.junit.Assert.assertNull(BankSms.parse("Поступил запрос на перевод 344р по СБП на ваш счёт в Wildberries (Вайлдберриз Банк). МИР Золотая: 164 932,43 ₽"))
+        org.junit.Assert.assertNull(BankSms.parse("Подтвердите перевод на счёт в другой банк Поступил запрос на перевод 344р по СБП на ваш счёт в Wildberries"))
+    }
 }

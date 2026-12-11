@@ -200,6 +200,14 @@ object Sber {
         // Реклама, записанная доходом старой версией («Сбер: А ещё возможность»), убирается.
         dao.txnsNow().filter { it.accountId == acc && it.type == TxnType.INCOME && it.note.startsWith("Сбер") && BankSms.noteLooksAd(it.note) }
             .forEach { dao.deleteTxn(it) }
+        // Запрос маркетплейса на перевод («Поступил запрос на перевод 344р по СБП на ваш счёт в Wildberries») старая версия записала
+        // доходом. Настоящая операция — списание той же суммы; доход при таком же расходе в тот же день убирается.
+        val shops = listOf("вайлдберриз", "wildberries", "ozon", "озон", "яндекс маркет", "market", "мегамаркет", "aliexpress")
+        val all = dao.txnsNow().filter { it.accountId == acc }
+        all.filter { it.type == TxnType.INCOME && it.note.startsWith("Сбер") && shops.any { w -> w in it.note.lowercase() } }.forEach { inc ->
+            val pair = all.any { it.type == TxnType.EXPENSE && it.day == inc.day && Math.round(it.amount * 100) == Math.round(inc.amount * 100) }
+            if (pair) dao.deleteTxn(inc)
+        }
         // Переводы, попавшие в «Другое», — в «Переводы».
         val other = dao.categoriesNow().filter { it.name == "Другое" }.mapTo(HashSet()) { it.id }
         dao.txnsNow().filter {
