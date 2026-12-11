@@ -124,7 +124,7 @@ internal fun MeasureTab(nav: NavHostController, profile: BodyProfile?, current: 
         Tile(padding = 10.dp) {
             Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 for (side in 0..1) {
-                    if (side == 1) MeasurementFigure(profile.male, highlightedGirth, Modifier.weight(1.15f).fillMaxHeight())
+                    if (side == 1) OrbitFigure(profile.male, highlightedGirth, Modifier.weight(1.15f).fillMaxHeight())
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         GIRTHS.take(AROUND).chunked(2).forEach { pair ->
                             val g = pair[side]
@@ -285,7 +285,7 @@ private fun measurementTape(key: String, male: Boolean): Tape {
 }
 
 @Composable
-private fun MeasurementFigure(male: Boolean, selected: String?, modifier: Modifier) {
+internal fun MeasurementFigure(male: Boolean, selected: String?, modifier: Modifier) {
     val tape = measurementTape(selected ?: "waist", male)
     val color = MaterialTheme.colorScheme.primary
     val scaleMark = MaterialTheme.colorScheme.onPrimary

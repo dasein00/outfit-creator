@@ -40,6 +40,26 @@ tap_desc() {
 }
 adb shell settings put global hide_error_dialogs 1 || true
 adb shell input keyevent KEYCODE_BACK
+# Проверяем загрузку локальной 3D-модели и горизонтальный жест внутри вкладки «Замеры».
+adb shell "am start -n $PKG/.MainActivity --es route 'health?tab=2'"
+orbit_node() {
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || return 1
+  adb shell cat /sdcard/ui.xml | tr '>' '\n' | grep -m1 -F 'content-desc="Модель тела в 3D,'
+}
+figure=""
+for attempt in $(seq 1 10); do
+  figure=$(orbit_node) && break
+  sleep 2
+done
+if [ -z "$figure" ]; then echo "3D-модель не загрузилась"; exit 1; fi
+read -r x1 x2 y <<< "$(echo "$figure" | sed -E 's/.*bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]".*/\1 \2 \3 \4/' | awk '{print int($1+($3-$1)*.2),int($1+($3-$1)*.8),int(($2+$4)/2)}')"
+adb exec-out screencap -p > shots/00_body_3d_front.png
+adb shell input swipe "$x1" "$y" "$x2" "$y" 600
+sleep 1
+turned=$(orbit_node)
+if ! echo "$turned" | grep -Eq 'Модель тела в 3D, [1-9][0-9]*°'; then echo "Жест не повернул 3D-модель"; exit 1; fi
+adb exec-out screencap -p > shots/00_body_3d_turned.png
+echo "3D gesture passed"
 adb push .github/scripts/fixtures/craft_photo.png /sdcard/Pictures/craft_photo.png
 adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Pictures/craft_photo.png
 adb shell "am start -n $PKG/.MainActivity --es route 'craft'"
