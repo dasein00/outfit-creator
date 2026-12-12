@@ -11,8 +11,8 @@ let meshes, uniforms, texture;
 let angle = 0, selected = "waist", accent = [1, .72, .29], ink = [.15, .12, .09];
 
 const levels = {
-  head: [.067, .068], neck: [.157, .167], shoulder: [.215, .225], chest: [.282, .307],
-  waist: [.391, .386], hips: [.512, .496], Arm: [.308, .316], Thigh: [.615, .605], Calf: [.785, .790],
+  head: [.061, .068], neck: [.152, .167], shoulder: [.215, .225], chest: [.266, .307],
+  waist: [.384, .386], hips: [.508, .496], Arm: [.307, .316], Thigh: [.635, .605], Calf: [.785, .790],
 };
 
 function shader(type, source) {
@@ -27,6 +27,8 @@ function setupProgram() {
   const program = gl.createProgram();
   gl.attachShader(program, shader(gl.VERTEX_SHADER, `
     attribute vec3 position;
+    attribute vec4 pigment;
+    varying vec3 albedo;
     attribute vec3 normal;
     attribute vec2 longitude;
     varying vec2 meridian;
@@ -34,15 +36,17 @@ function setupProgram() {
     varying vec3 direction;
     varying vec3 local;
     void main() {
-      local = position;
+      local = ${male ? "position / 1.72 - vec3(0., .5, 0.)" : "position"};
+      albedo = pigment.rgb;
       direction = normal;
       meridian = longitude;
-      float x = rotation.x * position.x + rotation.y * position.z;
-      float z = rotation.x * position.z - rotation.y * position.x;
-      gl_Position = vec4(x * viewport.x, position.y * viewport.y, -z, 1.);
+      float x = rotation.x * local.x + rotation.y * local.z;
+      float z = rotation.x * local.z - rotation.y * local.x;
+      gl_Position = vec4(x * viewport.x, local.y * viewport.y, -z, 1.);
     }`));
   gl.attachShader(program, shader(gl.FRAGMENT_SHADER, `
     precision highp float;
+    varying vec3 albedo;
     uniform sampler2D skin;
     uniform float level, band, marked;
     uniform vec3 accent, ink;
@@ -131,7 +135,7 @@ function setupProgram() {
       vec3 p = vec3(local.x,.5-local.y,local.z)*1000.;
       vec3 view = vec3(dot(rotation,n.xz),n.y,rotation.x*n.z-rotation.y*n.x);
       float light = .81+.22*max(0.,dot(view,vec3(-.44,.55,.71)))+.055*view.z;
-      vec3 color = material(p,n)*light;
+      vec3 color = male ? pow(albedo, vec3(1./2.2))*light : material(p,n)*light;
       float dy = .5 - local.y - level;
       float edge = 1. - smoothstep(.7 * band, band, abs(dy));
       float tick = 1. - smoothstep(.10,.23,fract((atan(meridian.x,meridian.y)/6.2831853+.5)*(part==0. ? 96. : 44.)));
@@ -143,13 +147,13 @@ function setupProgram() {
   gl.useProgram(program);
   uniforms = Object.fromEntries(["rotation","viewport","level","band","marked","accent","ink","part"]
     .map(name => [name, gl.getUniformLocation(program, name)]));
-  return ["position","normal","longitude"].map(name => gl.getAttribLocation(program,name));
+  return ["position","normal","longitude","pigment"].map(name => gl.getAttribLocation(program,name));
 }
 
 // Read the indexed, textured primitives of the two bundled glTF 2.0 models.
 async function loadModel() {
   if (!gl || !display) throw Error("Renderer unavailable");
-  const [position, normal, longitude] = setupProgram();
+  const [position, normal, longitude, pigment] = setupProgram();
   const response = await fetch(male ? "male.glb" : "female.glb");
   if (!response.ok) throw Error("Model unavailable");
   const file = await response.arrayBuffer();
@@ -165,6 +169,31 @@ async function loadModel() {
     gl.bindBuffer(target,object);
     gl.bufferData(target,data,gl.STATIC_DRAW);
     return object;
+  }
+  if (male) {
+    const attributes = model.meshes[0].primitives[0].attributes;
+    function bind(name, location, count, type = gl.FLOAT) {
+      const accessor = model.accessors[attributes[name]];
+      buffer(bytes(accessor.bufferView), gl.ARRAY_BUFFER);
+      gl.enableVertexAttribArray(location);
+      gl.vertexAttribPointer(location, count, type, !!accessor.normalized, 0, 0);
+    }
+    bind("POSITION", position, 3);
+    bind("NORMAL", normal, 3);
+    bind("TEXCOORD_0", longitude, 2);
+    bind("COLOR_0", pigment, 4, gl.UNSIGNED_BYTE);
+    const parts = model.meshes[0].primitives.map(p => {
+      const indices = model.accessors[p.indices];
+      return {
+        region: p.extras.region,
+        count: indices.count,
+        indices: buffer(bytes(indices.bufferView), gl.ELEMENT_ARRAY_BUFFER),
+      };
+    });
+    gl.enable(gl.DEPTH_TEST);
+    meshes = {parts};
+    draw();
+    return;
   }
   const profiles = {};
   for (const p of model.meshes[0].primitives) {
@@ -207,7 +236,7 @@ function draw() {
   gl.viewport(0,0,w,h);
   gl.clearColor(0,0,0,0);
   gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-  const scale = Math.min(1.94,1.94*w/h/(male ? .32 : .41));
+  const scale = Math.min(1.94,1.94*w/h/(male ? .406 : .41));
   gl.uniform2f(uniforms.viewport, scale*h/w, scale);
   gl.uniform2f(uniforms.rotation, Math.cos(angle), Math.sin(angle));
   const limb = /^(left|right)(Arm|Thigh|Calf)$/.exec(selected);
