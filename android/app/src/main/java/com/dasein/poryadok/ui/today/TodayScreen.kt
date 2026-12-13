@@ -1,5 +1,7 @@
 package com.dasein.poryadok.ui.today
 
+import com.dasein.poryadok.ui.common.activityBounds
+import com.dasein.poryadok.ui.common.AnimatedNumber
 import com.dasein.poryadok.ui.common.evenCell
 import com.dasein.poryadok.ui.common.evenRow
 import com.dasein.poryadok.ui.common.cardViewport
@@ -182,20 +184,20 @@ fun TodayScreen(nav: NavHostController, settings: Settings) {
                                 movement = Movement.day(settings, today, stepsNow, weightKg, profile?.heightCm),
                             )
                             Row(Modifier.fillMaxWidth().evenRow(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Tile(Modifier.weight(1f).evenCell(), onClick = { nav.navigate(Routes.STEPS) }, padding = 12.dp, caps = false) {
+                                Tile(Modifier.weight(1f).evenCell().activityBounds(Routes.STEPS), onClick = { nav.navigate(Routes.STEPS) }, padding = 12.dp, caps = false) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         ProgressRing(stepsNow / stepsGoalNow.coerceAtLeast(1).toFloat(), extra.ok, size = 54.dp, stroke = 6.dp) { Glyph("sport/19", 24.dp, badge = false) }
                                         Column(Modifier.padding(start = 10.dp)) {
-                                            FitText(String.format(java.util.Locale.US, "%,d", stepsNow).replace(',', ' '), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                                            AnimatedNumber(String.format(java.util.Locale.US, "%,d", stepsNow).replace(',', ' ')) { FitText(it, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold) }
                                             Text("шагов из ${String.format(java.util.Locale.US, "%,d", stepsGoalNow).replace(',', ' ')}", fontSize = 11.sp, color = extra.dim, maxLines = 1)
                                         }
                                     }
                                 }
-                                Tile(Modifier.weight(1f).evenCell(), onClick = { nav.navigate(Routes.METABOLISM) }, padding = 12.dp, caps = false) {
+                                Tile(Modifier.weight(1f).evenCell().activityBounds(Routes.METABOLISM), onClick = { nav.navigate(Routes.METABOLISM) }, padding = 12.dp, caps = false) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         ProgressRing(burned.total / (burned.restDay + 600f), Palette.item(0), size = 54.dp, stroke = 6.dp) { Glyph("sport/22", 24.dp, badge = false) }
                                         Column(Modifier.padding(start = 10.dp)) {
-                                            FitText("${burned.total}", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                                            AnimatedNumber("${burned.total}") { FitText(it, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold) }
                                             Text(
                                                 "ккал сожжено",
                                                 fontSize = 11.sp, color = extra.dim, maxLines = 2,

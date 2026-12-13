@@ -62,7 +62,7 @@ fun OutlinedTextField(
     BasicTextField(
         value = value,
         onValueChange = onValueChange,
-        modifier = modifier.then(if (label != null) Modifier.padding(top = 8.dp) else Modifier).heightIn(min = FIELD_MIN_HEIGHT),
+        modifier = modifier.then(if (label != null) Modifier.padding(top = 8.dp) else Modifier).heightIn(min = FIELD_MIN_HEIGHT).focusWash(source, isError),
         enabled = enabled,
         readOnly = readOnly,
         textStyle = textStyle.merge(TextStyle(color = textColor)),
@@ -90,7 +90,7 @@ fun OutlinedTextField(
                 trailingIcon = trailingIcon,
                 prefix = prefix,
                 suffix = suffix,
-                supportingText = supportingText,
+                supportingText = if (supportingText == null) null else ({ androidx.compose.foundation.layout.Box(Modifier.fadeUp()) { supportingText() } }),
                 colors = colors,
                 contentPadding = OutlinedTextFieldDefaults.contentPadding(top = 4.dp, bottom = 4.dp),
                 container = { OutlinedTextFieldDefaults.Container(enabled = enabled, isError = isError, interactionSource = source, colors = colors, shape = shape) },

@@ -1,5 +1,6 @@
 package com.dasein.poryadok.ui.reader
 
+import com.dasein.poryadok.ui.common.gridMotion
 import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -194,7 +195,7 @@ fun ReaderLibraryScreen(nav: NavHostController) {
                 }
             }
             items(books, key = { it.id }) { b ->
-                Box(Modifier.combinedClickable(onClick = { nav.navigate(readerBook(b.id)) }, onLongClick = { menu = b })) {
+                Box(gridMotion().combinedClickable(onClick = { nav.navigate(readerBook(b.id)) }, onLongClick = { menu = b })) {
                     if (s.grid) GridBook(b) else ListBook(b) { menu = b }
                 }
             }

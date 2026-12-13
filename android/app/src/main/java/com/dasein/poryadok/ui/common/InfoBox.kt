@@ -174,9 +174,9 @@ private fun InfoBoxBody(key: String, title: String, modifier: Modifier, glyph: S
         ) {
             if (glyph != null) { Glyph(glyph, 20.dp, badge = false); HGap(10.dp) }
             Text(title, Modifier.weight(1f), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-            Icon(if (open) Icons.Default.ExpandLess else Icons.Default.ExpandMore, if (open) "Свернуть" else "Развернуть", tint = extra.dim)
+            Icon(Icons.Default.ExpandMore, if (open) "Свернуть" else "Развернуть", modifier = Modifier.chevron(open), tint = extra.dim)
         }
-        AnimatedVisibility(open) {
+        Reveal(open) {
             Column(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 14.dp), content = content)
         }
     } } }
@@ -232,9 +232,9 @@ private fun FoldTileBody(
                     modifier = Modifier.weight(1f).padding(start = 12.dp),
                 )
             } else Text(title, Modifier.weight(1f), fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
-            Icon(if (open) Icons.Default.ExpandLess else Icons.Default.ExpandMore, if (open) "Свернуть" else "Развернуть", tint = extra.dim)
+            Icon(Icons.Default.ExpandMore, if (open) "Свернуть" else "Развернуть", modifier = Modifier.chevron(open), tint = extra.dim)
         }
-        AnimatedVisibility(open) {
+        Reveal(open) {
             Column(Modifier.fillMaxWidth().padding(start = Space.card, end = Space.card, bottom = Space.card), content = content)
         }
     } } }

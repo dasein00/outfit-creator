@@ -1,5 +1,7 @@
 package com.dasein.poryadok.ui.more
 
+import com.dasein.poryadok.ui.common.activityBounds
+import com.dasein.poryadok.ui.Routes
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -60,7 +62,11 @@ fun StepsCaloriesPager(nav: NavHostController, settings: Settings, start: Int) {
     }
     val options = listOf(0 to "Шаги", 1 to "Метаболизм")
     val changeDay: (Long) -> Unit = { offset = (it - today).coerceIn(1L - StepHours.KEEP, 0L) }
-    Screen(options[tab].second, onBack = { nav.popBackStack() }) { pad ->
+    val bounds = rememberSaveable(start) {
+        val origin = if (nav.previousBackStackEntry?.destination?.route == Routes.HEALTH_HUB) "hub/" else ""
+        origin + (if (start == 0) Routes.STEPS else Routes.METABOLISM)
+    }
+    Screen(options[tab].second, modifier = Modifier.activityBounds(bounds), onBack = { nav.popBackStack() }) { pad ->
         Column(Modifier.fillMaxSize().padding(pad)) {
             Segments(options, tab, { tab = it }, Modifier.padding(horizontal = 16.dp))
             SectionPager(listOf(0, 1), tab, { tab = it }, preload = 1) { page ->

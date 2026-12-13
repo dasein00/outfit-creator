@@ -40,21 +40,21 @@ internal fun SectionPager(
 ) {
     val index = values.indexOf(selected).coerceAtLeast(0)
     val pager = rememberPagerState(initialPage = index) { values.size }
-    val animated = TabAnim.enabled.value
+    val animated = LocalMotion.current
     val currentSelect by rememberUpdatedState(onSelect)
     val currentTab by rememberUpdatedState(selected)
 
     // Нажатие на вкладку. При свайпе страница уже на месте, повторный переход не нужен.
-    LaunchedEffect(index) {
+    LaunchedEffect(index, animated) {
         if (index != pager.settledPage || pager.isScrollInProgress) {
-            if (animated) pager.animateScrollToPage(index, animationSpec = tween(320))
+            if (animated) pager.animateScrollToPage(index, animationSpec = Motion.ease(Motion.Page))
             else pager.scrollToPage(index)
         }
     }
     LaunchedEffect(pager, values) {
         // settledPage не меняется при отменённом жесте и пропускает промежуточные вкладки.
         snapshotFlow { pager.settledPage }.drop(1).collect { page ->
-            val value = values[page]
+            val value = values.getOrNull(page) ?: return@collect
             if (currentTab != value) currentSelect(value)
         }
     }
@@ -65,12 +65,12 @@ internal fun SectionPager(
         beyondViewportPageCount = preload,
         userScrollEnabled = swipeEnabled,
         verticalAlignment = Alignment.Top,
-        flingBehavior = PagerDefaults.flingBehavior(state = pager, snapAnimationSpec = tween(if (animated) 300 else 0)),
+        flingBehavior = PagerDefaults.flingBehavior(state = pager, snapAnimationSpec = Motion.ease(if (animated) 300 else 0)),
     ) { page ->
         val value = values[page]
         Column(Modifier.fillMaxSize().graphicsLayer {
             val distance = abs(pager.currentPage - page + pager.currentPageOffsetFraction).coerceAtMost(1f)
-            alpha = if (animated) 1f - .3f * distance else 1f
+            alpha = if (animated) 1f - .18f * distance else 1f
         }.then(pageModifier(value))) {
             content(value)
         }

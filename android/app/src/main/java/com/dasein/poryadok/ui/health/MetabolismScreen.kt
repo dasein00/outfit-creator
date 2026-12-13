@@ -1,5 +1,6 @@
 package com.dasein.poryadok.ui.health
 
+import com.dasein.poryadok.ui.common.AnimatedNumber
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -69,7 +70,7 @@ private fun EnergyRing(shown: Split) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Donut(parts.filter { it.second > 0 }.map { it.second.toFloat() to it.third }, size = 116.dp) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    FitText("${shown.total}", Modifier.size(width = 66.dp, height = 28.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                    AnimatedNumber("${shown.total}") { FitText(it, Modifier.size(width = 66.dp, height = 28.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold) }
                     Text("ккал", fontSize = 12.sp, color = extra.dim)
                 }
             }

@@ -2,6 +2,7 @@
 
 package com.dasein.poryadok.ui.recipes
 
+import com.dasein.poryadok.ui.common.MotionMessage
 import androidx.compose.runtime.collectAsState
 import com.dasein.poryadok.ui.common.Hint
 import com.dasein.poryadok.ui.common.btnLabel
@@ -561,7 +562,7 @@ private fun TranslationBanner(nav: NavHostController, r: Recipe, ingredients: Li
                 }
                 else -> {
                     Text(btnLabel("Рецепт на иностранном языке"), fontWeight = FontWeight.SemiBold)
-                    error?.let { Text(it, fontSize = 13.sp, color = extra.danger) }
+                    MotionMessage(error) { Text(it, fontSize = 13.sp, color = extra.danger) }
                     TextButton(onClick = {
                         error = null
                         scope.launch { com.dasein.poryadok.system.RecipeTranslator.translate(r.id, manual = true).onFailure { error = it.message } }

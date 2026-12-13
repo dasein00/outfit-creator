@@ -2,6 +2,17 @@
 
 package com.dasein.poryadok.ui.common
 
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.runtime.remember
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.BorderStroke
@@ -82,17 +93,19 @@ fun Screen(
     onBack: (() -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
     fab: @Composable () -> Unit = {},
+    modifier: Modifier = Modifier,
     content: @Composable (PaddingValues) -> Unit,
 ) {
     // В новогоднем режиме под всем экраном — полупрозрачный падающий снег: фон рисуется отдельным слоем,
     // а сам экран становится прозрачным, чтобы снег был виден между карточками.
     val backdrop = com.dasein.poryadok.ui.common.hasBackdrop()
-    Box(Modifier.fillMaxSize().let { if (backdrop) it.background(MaterialTheme.colorScheme.background) else it }) {
+    val scroll = rememberTitleMotion(title)
+    Box(modifier.fillMaxSize().nestedScroll(scroll).let { if (backdrop) it.background(MaterialTheme.colorScheme.background) else it }) {
     HolidayBackdrop()
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                title = { Text(title, modifier = Modifier.titleMotion(scroll), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 navigationIcon = {
                     if (onBack != null) IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Назад")
@@ -138,14 +151,15 @@ fun Tile(
     // Стиль плашек из «Оформления» (стекло, градиент, контур…) — только у обычной карточки, цветные плашки как есть.
     // В Хэллоуин над плашкой — холмик с травой и грибами: сверху добавляется место, чтобы он не налезал на соседей.
     val spooky = com.dasein.poryadok.ui.theme.Halloween.active
+    val interaction = if (onClick != null || onLongClick != null) remember { MutableInteractionSource() } else null
     val plain = color == LocalExtra.current.card
     val decor = if (plain) currentCardDecor(color) else null
     Surface(
         // В новогоднем режиме — снежная шапка по верхнему краю (только рисунок, размеры не меняются).
-        modifier = modifier.fillMaxWidth().let { if (caps && spooky) it.padding(top = 10.dp).halloweenCap(snowSeed) else it }.clip(RoundedCornerShape(round)).let { if (caps) it.snowCap(snowSeed) else it }.let {
+        modifier = modifier.fillMaxWidth().let { if (interaction != null) it.pressFeedback(interaction, .984f) else it }.let { if (caps && spooky) it.padding(top = 10.dp).halloweenCap(snowSeed) else it }.clip(RoundedCornerShape(round)).let { if (caps) it.snowCap(snowSeed) else it }.let {
             when {
-                onLongClick != null -> it.combinedClickable(onClick = onClick ?: {}, onLongClick = onLongClick)
-                onClick != null -> (if (holder != null && LocalIconEditable.current) it.labelLongPress(holder) else it).clickable(onClick = onClick)
+                onLongClick != null -> it.combinedClickable(interactionSource = interaction!!, indication = LocalIndication.current, onClick = onClick ?: {}, onLongClick = onLongClick)
+                onClick != null -> (if (holder != null && LocalIconEditable.current) it.labelLongPress(holder) else it).clickable(interactionSource = interaction!!, indication = LocalIndication.current, onClick = onClick)
                 else -> it
             }
         }.let { if (decor?.brush != null) it.background(decor.brush, RoundedCornerShape(round)) else it },
@@ -196,8 +210,8 @@ fun SectionTitle(
             )
         }
         if (open != null) androidx.compose.material3.Icon(
-            if (open) androidx.compose.material.icons.Icons.Default.ExpandLess else androidx.compose.material.icons.Icons.Default.ExpandMore,
-            if (open) "Свернуть" else "Развернуть", tint = LocalExtra.current.dim, modifier = Modifier.padding(start = 4.dp),
+            androidx.compose.material.icons.Icons.Default.ExpandMore,
+            if (open) "Свернуть" else "Развернуть", tint = LocalExtra.current.dim, modifier = Modifier.padding(start = 4.dp).chevron(open),
         )
     }
 }
@@ -213,7 +227,7 @@ fun FoldSection(
 ) {
     var open by rememberUiFlag("sec_$key", true)
     SectionTitle(title, modifier, action, onAction, open = open) { open = !open }
-    androidx.compose.animation.AnimatedVisibility(open) {
+    Reveal(open) {
         androidx.compose.foundation.layout.Column(Modifier.fillMaxWidth(), content = content)
     }
 }
@@ -221,7 +235,7 @@ fun FoldSection(
 @Composable
 fun Empty(emoji: String, title: String, text: String, modifier: Modifier = Modifier) {
     Column(
-        modifier.fillMaxWidth().padding(vertical = 56.dp, horizontal = Space.xxl),
+        modifier.fadeUp().fillMaxWidth().padding(vertical = 56.dp, horizontal = Space.xxl),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Glyph(emoji, 48.dp, badge = true)
@@ -236,11 +250,12 @@ fun Empty(emoji: String, title: String, text: String, modifier: Modifier = Modif
 fun CheckDot(checked: Boolean, color: Color, onClick: () -> Unit, size: Dp = 26.dp) {
     Box(
         Modifier.size(size).clip(CircleShape)
-            .then(if (checked) Modifier.background(color) else Modifier.border(2.dp, color, CircleShape))
+            .background(motionColor(if (checked) color else color.copy(alpha = 0f)))
+            .border(2.dp, color, CircleShape).semantics { toggleableState = androidx.compose.ui.state.ToggleableState(checked) }
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        if (checked) Icon(Icons.Default.Check, null, tint = Color(0xFF1B1812), modifier = Modifier.size(size * .66f))
+        if (checked) Icon(Icons.Default.Check, null, tint = Color(0xFF1B1812), modifier = Modifier.size(size * .66f).fadeUp())
     }
 }
 
@@ -316,12 +331,13 @@ fun Pill(text: String, selected: Boolean, glyph: String? = null, onClick: () -> 
     // Удержание — правка иконки и названия (подписи с числами меняются сами и не переименовываются).
     val holder = androidx.compose.runtime.remember { LabelHolder() }
     holder.label = text.takeIf { t -> t.none { it.isDigit() } }
+    val source = remember { MutableInteractionSource() }
     val shownText = text
     Surface(
-        onClick = onClick,
-        modifier = (if (LocalIconEditable.current) Modifier.labelLongPress(holder) else Modifier).heightIn(min = 36.dp),
+        onClick = onClick, interactionSource = source,
+        modifier = (if (LocalIconEditable.current) Modifier.labelLongPress(holder) else Modifier).pressFeedback(source).heightIn(min = 36.dp),
         shape = RoundedCornerShape(50),
-        color = if (selected) scheme.onSurface else Color.Transparent,
+        color = motionColor(if (selected) scheme.onSurface else scheme.onSurface.copy(alpha = 0f)),
         border = if (selected) null else BorderStroke(1.dp, scheme.outline),
     ) {
         Row(
@@ -334,7 +350,7 @@ fun Pill(text: String, selected: Boolean, glyph: String? = null, onClick: () -> 
             // Подпись в одну строку: слово не должно переноситься по слогам («Последн-яя»).
             Text(
                 shownText, fontSize = 14.sp, maxLines = 1, softWrap = false,
-                color = if (selected) scheme.surface else scheme.onSurface.copy(alpha = .8f),
+                color = motionColor(if (selected) scheme.surface else scheme.onSurface.copy(alpha = .8f)),
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
             )
         }
@@ -489,16 +505,19 @@ private fun FieldButtonBody(label: String, value: String, modifier: Modifier, gl
 @Composable
 fun Stat(value: String, label: String, modifier: Modifier = Modifier, color: Color = Color.Unspecified) {
     Tile(modifier, padding = Space.m) {
-        FitText(value, Modifier.fillMaxWidth(), style = MaterialTheme.typography.titleLarge, color = color, textAlign = TextAlign.Center)
+        AnimatedNumber(value) { FitText(it, Modifier.fillMaxWidth(), style = MaterialTheme.typography.titleLarge, color = color, textAlign = TextAlign.Center) }
         Text(label, fontSize = 12.sp, color = LocalExtra.current.dim, modifier = Modifier.fillMaxWidth().padding(top = Space.xxs), textAlign = TextAlign.Center)
     }
 }
 
 @Composable
 fun Bar(progress: Float, color: Color, modifier: Modifier = Modifier, height: Dp = 8.dp) {
-    Box(modifier.fillMaxWidth().height(height).clip(RoundedCornerShape(height)).background(LocalExtra.current.line)) {
-        Box(Modifier.fillMaxWidth(progress.coerceIn(0f, 1f)).height(height).clip(RoundedCornerShape(height)).background(color))
-    }
+    val fraction = motionProgress(progress)
+    Spacer(modifier.fillMaxWidth().height(height).clip(RoundedCornerShape(height)).background(LocalExtra.current.line).drawBehind {
+        val width = size.width * fraction.value
+        val start = if (layoutDirection == LayoutDirection.Ltr) 0f else size.width - width
+        drawRoundRect(color, Offset(start, 0f), Size(width, size.height), CornerRadius(size.height / 2))
+    })
 }
 
 @Composable

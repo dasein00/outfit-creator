@@ -1,5 +1,8 @@
 package com.dasein.poryadok.ui.common
 
+import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.Alignment
+import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Spacer
@@ -24,14 +27,16 @@ fun AiButton(
     outlined: Boolean = false,
 ) {
     val content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {
-        if (busy) {
-            CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-            Spacer(Modifier.width(8.dp))
-            Text(busyText)
-        } else {
-            Glyph(Glyphs.AI, 22.dp, badge = false)
-            Spacer(Modifier.width(8.dp))
-            Text(btnLabel(text))
+        BusyContent(busy) { working ->
+            if (working) {
+                CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                Spacer(Modifier.width(8.dp))
+                Text(busyText)
+            } else {
+                Glyph(Glyphs.AI, 22.dp, badge = false)
+                Spacer(Modifier.width(8.dp))
+                Text(btnLabel(text))
+        }
         }
     }
     if (outlined) OutlinedButton(onClick = onClick, modifier = modifier, enabled = enabled && !busy, content = content)
@@ -42,14 +47,22 @@ fun AiButton(
 @Composable
 fun AiTextButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, busy: Boolean = false, busyText: String = "ИИ думает…") {
     TextButton(onClick = onClick, modifier = modifier, enabled = enabled && !busy) {
-        if (busy) { CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp); Spacer(Modifier.width(6.dp)); Text(busyText) }
-        else { Glyph(Glyphs.AI, 20.dp, badge = false); Spacer(Modifier.width(6.dp)); Text(btnLabel(text)) }
+        AiLabel(text, busy, busyText)
     }
 }
 
 /** Содержимое кнопки ИИ: палочка с блёстками и надпись (или «ИИ думает…»). */
 @Composable
 fun AiLabel(text: String, busy: Boolean = false, busyText: String = "ИИ думает…") {
-    if (busy) { CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp); Spacer(Modifier.width(6.dp)); Text(busyText) }
-    else { Glyph(Glyphs.AI, 20.dp, badge = false); Spacer(Modifier.width(6.dp)); Text(btnLabel(text)) }
+    BusyContent(busy) { working ->
+        if (working) { CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp); Spacer(Modifier.width(6.dp)); Text(busyText) }
+        else { Glyph(Glyphs.AI, 20.dp, badge = false); Spacer(Modifier.width(6.dp)); Text(btnLabel(text)) }
+    }
+}
+
+@Composable
+private fun BusyContent(busy: Boolean, content: @Composable (Boolean) -> Unit) {
+    Crossfade(busy, animationSpec = Motion.ease(if (LocalMotion.current) Motion.Quick else 0), label = "submit") {
+        Row(verticalAlignment = Alignment.CenterVertically) { content(it) }
+    }
 }

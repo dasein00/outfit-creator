@@ -1,5 +1,9 @@
 package com.dasein.poryadok.ui.common
 
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.window.DialogWindowProvider
+import com.dasein.poryadok.R
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.AlertDialogDefaults
 import androidx.compose.material3.contentColorFor
@@ -31,7 +35,14 @@ fun AlertDialog(
 ) {
     androidx.compose.material3.AlertDialog(
         onDismissRequest = onDismissRequest,
-        confirmButton = confirmButton,
+        confirmButton = {
+            val window = (LocalView.current.parent as? DialogWindowProvider)?.window
+            val style = if (LocalMotion.current) R.style.DaseinDialogMotion else 0
+            SideEffect {
+                if (window != null && window.attributes.windowAnimations != style) window.setWindowAnimations(style)
+            }
+            confirmButton()
+        },
         modifier = modifier,
         dismissButton = dismissButton,
         icon = icon,

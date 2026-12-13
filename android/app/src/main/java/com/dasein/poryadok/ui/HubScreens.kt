@@ -2,6 +2,9 @@
 
 package com.dasein.poryadok.ui
 
+import com.dasein.poryadok.ui.common.activityBounds
+import com.dasein.poryadok.ui.common.fadeUp
+import com.dasein.poryadok.ui.common.AnimatedNumber
 import androidx.compose.foundation.layout.height
 import com.dasein.poryadok.ui.common.cardViewport
 import com.dasein.poryadok.ui.common.SectionPager
@@ -171,27 +174,28 @@ fun HealthHubScreen(nav: NavHostController) {
             horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             item(span = { GridItemSpan(2) }) {
-                Tile(onClick = { nav.navigate(Routes.METABOLISM) }, padding = 12.dp) {
+                Tile(Modifier.activityBounds("hub/" + Routes.METABOLISM), onClick = { nav.navigate(Routes.METABOLISM) }, padding = 12.dp) {
                     Text(btnLabel("Баланс за сегодня"), fontSize = 12.sp, color = extra.dim)
                     Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.Top) {
                         Column(Modifier.weight(1f)) {
-                            FitText("$eaten", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                            AnimatedNumber("$eaten") { FitText(it, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold) }
                             Text(btnLabel("съедено, ккал"), fontSize = 11.sp, color = extra.dim)
                         }
                         Column(Modifier.weight(1f)) {
-                            FitText("${burned.total}", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = Palette.item(0))
+                            AnimatedNumber("${burned.total}") { FitText(it, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = Palette.item(0)) }
                             Text(btnLabel("сожжено, ккал"), fontSize = 11.sp, color = extra.dim)
                         }
                         Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
-                            FitText("${plan.targetKcal}", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                            AnimatedNumber("${plan.targetKcal}") { FitText(it, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold) }
                             Text(btnLabel("цель, ккал"), fontSize = 11.sp, color = extra.dim)
                         }
                     }
                 }
             }
-            items(tiles) { t ->
+            items(tiles, key = { it.route }) { t ->
                 val look = com.dasein.poryadok.ui.common.rememberSection(t.route, t.title, t.icon)
-                Tile(onClick = { nav.navigate(t.route) }, padding = 12.dp, onLongClick = { editing = t }) {
+                val cell = Modifier.fadeUp(tiles.indexOf(t) / 2)
+                Tile(if (t.route == Routes.STEPS) cell.activityBounds("hub/" + t.route) else cell, onClick = { nav.navigate(t.route) }, padding = 12.dp, onLongClick = { editing = t }) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Glyph(look.icon, 22.dp)
                         Text(btnLabel("  ") + look.name, fontSize = 13.sp, color = extra.dim, maxLines = 1, overflow = TextOverflow.Ellipsis)

@@ -2,6 +2,8 @@
 
 package com.dasein.poryadok.ui.productivity
 
+import com.dasein.poryadok.ui.common.listMotion
+import com.dasein.poryadok.ui.common.chevron
 import com.dasein.poryadok.ui.common.cardViewport
 import com.dasein.poryadok.ui.common.Hint
 import com.dasein.poryadok.ui.common.btnLabel
@@ -245,7 +247,7 @@ fun TasksScreen(nav: NavHostController, onBack: (() -> Unit)? = null, showGoals:
                                 }
                             }
                             item(key = "g$title") {
-                                Tile(padding = 6.dp) {
+                                Tile(listMotion(), padding = 6.dp) {
                                     group.forEach { t ->
                                         val subs = subtasks.filter { s -> s.taskId == t.id }
                                         TaskRow(
@@ -266,11 +268,11 @@ fun TasksScreen(nav: NavHostController, onBack: (() -> Unit)? = null, showGoals:
                                 ) {
                                     Glyph("ui:check", 18.dp)
                                     Text("  Выполнено сегодня  ${doneToday.size}", fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = extra.dim, modifier = Modifier.weight(1f))
-                                    Icon(if (showDoneToday) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null, tint = extra.dim)
+                                    Icon(Icons.Default.ExpandMore, null, modifier = Modifier.chevron(showDoneToday), tint = extra.dim)
                                 }
                             }
                             if (showDoneToday) item(key = "doneToday") {
-                                Tile(padding = 6.dp) {
+                                Tile(listMotion(), padding = 6.dp) {
                                     doneToday.forEach { t ->
                                         TaskRow(t, projects.firstOrNull { it.id == t.projectId }, 0, 0, onOpen = { nav.navigate(Routes.task(t.id)) }, onLongClick = { menuFor = t })
                                     }

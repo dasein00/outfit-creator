@@ -1,5 +1,6 @@
 package com.dasein.poryadok.ui.wardrobe
 
+import com.dasein.poryadok.ui.common.gridMotion
 import com.dasein.poryadok.ui.common.SectionPager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -293,7 +294,7 @@ private fun ClothesTab(
                 Text("${Kinds.plural(k)} · ${list.size}", fontWeight = FontWeight.SemiBold, fontSize = 15.sp, modifier = Modifier.padding(top = 8.dp))
             }
             items(list, key = { it.id }) { it0 ->
-                Box(Modifier.aspectRatio(.82f).roundInViewport(viewport, gridState).clip(tileShape()).background(tileBg()).clickable { nav.navigate(wardrobeItemRoute(it0.id)) }) {
+                Box(gridMotion().aspectRatio(.82f).roundInViewport(viewport, gridState).clip(tileShape()).background(tileBg()).clickable { nav.navigate(wardrobeItemRoute(it0.id)) }) {
                     ItemThumb(it0, Modifier.fillMaxSize().padding(10.dp))
                     if (it0.favorite) Icon(Icons.Default.Favorite, "избранное", Modifier.align(Alignment.TopEnd).padding(6.dp).size(14.dp), tint = Color(0xFFD9575B))
                 }
@@ -452,7 +453,7 @@ private fun SetsTab(nav: NavHostController, sets: List<WardrobeSet>, all: List<W
         items(shown, key = { it.id }) { s ->
             val ids = s.itemIds.split(",").filter { it.isNotBlank() }
             val four = ids.mapNotNull { byId[it] }.take(4)
-            Column(Modifier.clickable { nav.navigate(wardrobeSetRoute(s.id)) }) {
+            Column(gridMotion().clickable { nav.navigate(wardrobeSetRoute(s.id)) }) {
                 Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(tileShape()).background(tileBg())) {
                     if (four.isEmpty()) Icon(Icons.Default.Add, null, Modifier.align(Alignment.Center).size(28.dp), tint = Color(0xFF9A9286))
                     else Column(Modifier.fillMaxSize().padding(6.dp)) {

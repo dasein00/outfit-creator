@@ -2,6 +2,7 @@
 
 package com.dasein.poryadok.ui.training
 
+import com.dasein.poryadok.ui.common.listMotion
 import com.dasein.poryadok.ui.common.evenCell
 import com.dasein.poryadok.ui.common.evenRow
 import com.dasein.poryadok.ui.common.SectionPager
@@ -326,7 +327,7 @@ fun TrainingScreen(nav: NavHostController, initialTab: Int = 0) {
                             }
                         }
                         if (sessionArchiveOpen) items(archived, key = { "a" + it.id }) { s ->
-                            Tile(color = extra.cardHigh, onClick = { nav.navigate(Routes.session(s.id)) }, onLongClick = { sessionMenu = s }) {
+                            Tile(listMotion(), color = extra.cardHigh, onClick = { nav.navigate(Routes.session(s.id)) }, onLongClick = { sessionMenu = s }) {
                                 Text(s.title, fontWeight = FontWeight.Medium, color = extra.dim)
                                 Text(Dates.label(s.day), fontSize = 12.sp, color = extra.dim)
                                 Row {
@@ -383,7 +384,7 @@ private fun ExerciseLibrary(exercises: List<Exercise>, sets: List<SetLog>, onOpe
         }
         items(list, key = { it.id }) { e ->
             val count = sets.count { it.exerciseId == e.id && it.done }
-            Tile(onClick = { onOpen(e.id) }, padding = 12.dp) {
+            Tile(listMotion(), onClick = { onOpen(e.id) }, padding = 12.dp) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     val first = e.media.lines().firstOrNull { it.isNotBlank() }
                     if (first != null) MediaView(first, Modifier.size(48.dp).clip(RoundedCornerShape(10.dp)), crop = true) else Glyph(e.glyph, 28.dp)

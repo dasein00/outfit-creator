@@ -1,5 +1,6 @@
 package com.dasein.poryadok.ui.craft
 
+import com.dasein.poryadok.ui.common.MotionMessage
 import android.graphics.Bitmap
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -141,7 +142,7 @@ internal fun PencilPhotoPicker(medium: PaintByNumbers.Medium = PaintByNumbers.Me
         if (busy) Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp); Text(btnLabel("  Открываю фото…"), fontSize = 13.sp)
         }
-        error?.let { Text(it, color = extra.danger, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp)) }
+        MotionMessage(error) { Text(it, color = extra.danger, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp)) }
 
         shot?.let { s ->
             val boxH = (LocalConfiguration.current.screenHeightDp / 3).dp

@@ -2,6 +2,7 @@
 
 package com.dasein.poryadok.ui.recipes
 
+import com.dasein.poryadok.ui.common.MotionMessage
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -218,7 +219,7 @@ fun RecipeEditScreen(nav: NavHostController, id: Long, draft: String? = null) {
                 )
             }
             StepperBar(d.step, STEP_TITLES) { d.step = it }
-            error?.let { Text(it, color = extra.danger, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp)) }
+            MotionMessage(error) { Text(it, color = extra.danger, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp)) }
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                 Gap(8.dp)
                 when (d.step) {

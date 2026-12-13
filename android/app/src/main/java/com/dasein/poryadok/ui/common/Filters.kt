@@ -54,16 +54,17 @@ data class FilterOption(val key: String, val label: String, val count: Int = -1)
 fun FilterButton(title: String, value: String?, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val active = value != null
+    val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     Surface(
-        onClick = onClick, shape = RoundedCornerShape(12.dp),
-        color = if (active) scheme.primary else scheme.surface,
+        onClick = onClick, shape = RoundedCornerShape(12.dp), modifier = Modifier.pressFeedback(interaction),
+        interactionSource = interaction, color = motionColor(if (active) scheme.primary else scheme.surface),
         border = if (active) null else BorderStroke(1.dp, scheme.outline.copy(alpha = .6f)),
     ) {
         Row(Modifier.heightIn(min = 40.dp).padding(start = 14.dp, end = 10.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 value ?: title, fontSize = 14.sp, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.widthIn(max = 180.dp),
-                color = if (active) scheme.onPrimary else scheme.onSurface,
+                color = motionColor(if (active) scheme.onPrimary else scheme.onSurface),
                 fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
             )
             Spacer(Modifier.width(4.dp))

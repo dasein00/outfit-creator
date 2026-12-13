@@ -40,6 +40,7 @@ tap_desc() {
 }
 adb shell settings put global hide_error_dialogs 1 || true
 adb shell input keyevent KEYCODE_BACK
+timeout 150 bash .github/scripts/motion.sh || { echo "::error::Motion smoke failed"; exit 1; }
 # Проверяем загрузку локальной 3D-модели и горизонтальный жест внутри вкладки «Замеры».
 adb shell "am start -n $PKG/.MainActivity --es route 'health?tab=2'"
 orbit_node() {

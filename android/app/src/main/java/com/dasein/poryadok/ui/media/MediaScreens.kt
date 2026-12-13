@@ -2,6 +2,11 @@
 
 package com.dasein.poryadok.ui.media
 
+import com.dasein.poryadok.ui.common.MotionMessage
+import com.dasein.poryadok.ui.common.gridMotion
+import com.dasein.poryadok.ui.common.listMotion
+import com.dasein.poryadok.ui.common.LoadingRows
+import com.dasein.poryadok.ui.common.fadeUp
 import com.dasein.poryadok.ui.common.cardViewport
 import com.dasein.poryadok.ui.common.Hint
 import com.dasein.poryadok.ui.common.btnLabel
@@ -251,9 +256,9 @@ fun MediaListScreen(nav: NavHostController, kind: Int) {
         },
     ) { pad ->
         val items = all
-        if (items == null) { Box(Modifier.padding(pad).fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }; return@Screen }
+        if (items == null) { LoadingRows(Modifier.padding(pad).fillMaxSize()); return@Screen }
         LazyVerticalGrid(
-            GridCells.Adaptive(110.dp), Modifier.padding(pad),
+            GridCells.Adaptive(110.dp), Modifier.padding(pad).fadeUp(),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -350,7 +355,7 @@ fun MediaListScreen(nav: NavHostController, kind: Int) {
                 if (grid) items(part, key = { "$title/${it.id}" }) { m ->
                     val on = m.id in selected
                     Column(
-                        Modifier.clip(RoundedCornerShape(12.dp))
+                        gridMotion().clip(RoundedCornerShape(12.dp))
                             .then(if (on) Modifier.background(MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)) else Modifier)
                             .combinedClickable(onClick = { open(m) }, onLongClick = { longPress(m) }),
                     ) {
@@ -369,7 +374,7 @@ fun MediaListScreen(nav: NavHostController, kind: Int) {
                         )
                     }
                 } else items(part, key = { "$title/${it.id}" }, span = { GridItemSpan(maxLineSpan) }) { m ->
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(gridMotion(), verticalAlignment = Alignment.CenterVertically) {
                         if (selected.isNotEmpty()) androidx.compose.material3.Checkbox(m.id in selected, { longPress(m) })
                         Box(Modifier.weight(1f)) { MediaRow(m, onLong = { longPress(m) }) { open(m) } }
                     }
@@ -672,12 +677,12 @@ fun MediaSearchScreen(nav: NavHostController, kind: Int, fillId: Long = 0) {
                     )
                 }
                 if (busy) Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-                error?.let { Text(it, color = extra.warn, fontSize = 13.sp, modifier = Modifier.padding(vertical = 8.dp)) }
+                MotionMessage(error) { Text(it, color = extra.warn, fontSize = 13.sp, modifier = Modifier.padding(vertical = 8.dp)) }
                 Gap(6.dp)
             }
             items(filtered.hits, key = { it.externalId }) { h ->
                 val mine = owned(h)
-                Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.Top) {
+                Row(listMotion().fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.Top) {
                     UrlImage(h.posterUrl, 64.dp)
                     Column(Modifier.weight(1f).padding(start = 10.dp)) {
                         Text(h.title, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -979,7 +984,7 @@ private fun FillFromCatalogDialog(m: MediaItem, onDismiss: () -> Unit, onPick: (
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 if (results == null) CircularProgressIndicator()
-                error?.let { Text(it) }
+                MotionMessage(error) { Text(it) }
                 results.orEmpty().take(10).forEach { h ->
                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { onPick(h) }.padding(6.dp)) {
                         UrlImage(h.posterUrl, 40.dp)

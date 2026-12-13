@@ -50,6 +50,7 @@ fun DropdownMenu(
     val state = remember { MutableTransitionState(false) }
     state.targetState = expanded
     if (!state.currentState && !state.targetState) return
+    val motion = LocalMotion.current
     val gap = 6
     val provider = remember {
         object : PopupPositionProvider {
@@ -64,8 +65,8 @@ fun DropdownMenu(
     Popup(popupPositionProvider = provider, onDismissRequest = onDismissRequest, properties = properties) {
         AnimatedVisibility(
             visibleState = state,
-            enter = fadeIn(tween(160)) + scaleIn(tween(160), initialScale = .85f, transformOrigin = TransformOrigin(1f, 1f)),
-            exit = fadeOut(tween(200)) + scaleOut(tween(200), targetScale = .85f, transformOrigin = TransformOrigin(1f, 1f)),
+            enter = if (motion) fadeIn(Motion.ease(Motion.Quick)) + scaleIn(Motion.ease(Motion.Control), initialScale = .96f, transformOrigin = TransformOrigin(1f, 1f)) else androidx.compose.animation.EnterTransition.None,
+            exit = if (motion) fadeOut(tween(Motion.Quick)) + scaleOut(tween(Motion.Quick), targetScale = .97f, transformOrigin = TransformOrigin(1f, 1f)) else androidx.compose.animation.ExitTransition.None,
         ) {
             Surface(
                 modifier = modifier.padding(4.dp),

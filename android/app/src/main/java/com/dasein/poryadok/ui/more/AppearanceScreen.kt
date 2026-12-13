@@ -1,5 +1,8 @@
 package com.dasein.poryadok.ui.more
 
+import com.dasein.poryadok.ui.common.LocalMotion
+import com.dasein.poryadok.ui.common.Motion
+import com.dasein.poryadok.ui.common.motionColor
 import com.dasein.poryadok.ui.common.evenCell
 import com.dasein.poryadok.ui.common.evenRow
 import androidx.compose.foundation.background
@@ -304,7 +307,7 @@ fun AppearanceScreen(nav: NavHostController, settings: Settings, sec: String? = 
                 }
                 Switch(com.dasein.poryadok.ui.common.TabAnim.enabled.value, { com.dasein.poryadok.ui.common.TabAnim.setEnabled(it) })
             }
-            AnimPreview(com.dasein.poryadok.ui.common.TabAnim.enabled.value)
+            AnimPreview(LocalMotion.current)
 
             }
             if (sec == "icons") {
@@ -866,12 +869,14 @@ private fun AnimPreview(enabled: Boolean) {
     val cs = MaterialTheme.colorScheme
     val r = com.dasein.poryadok.ui.theme.LocalLook.current.cardRound.dp
     var tab by remember { mutableStateOf(0) }
-    LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(1600); tab = 1 - tab } }
+    LaunchedEffect(enabled) {
+        if (enabled) repeat(2) { kotlinx.coroutines.delay(1600); tab = 1 - tab }
+    }
     val tabs = listOf("Задачи", "Привычки")
     Column(Modifier.padding(top = 8.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp)).border(1.dp, extra.line, RoundedCornerShape(16.dp)).padding(10.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             tabs.forEachIndexed { i, t ->
-                Box(Modifier.clip(RoundedCornerShape(50)).background(if (tab == i) cs.primary else extra.card).padding(horizontal = 12.dp, vertical = 4.dp)) {
+                Box(Modifier.clip(RoundedCornerShape(50)).background(motionColor(if (tab == i) cs.primary else extra.card)).clickable { tab = i }.padding(horizontal = 12.dp, vertical = 4.dp)) {
                     Text(t, fontSize = 12.sp, color = if (tab == i) cs.onPrimary else cs.onBackground)
                 }
             }
@@ -882,8 +887,8 @@ private fun AnimPreview(enabled: Boolean) {
                 if (!enabled) androidx.compose.animation.EnterTransition.None togetherWith androidx.compose.animation.ExitTransition.None
                 else {
                     val dir = if (targetState > initialState) 1 else -1
-                    (androidx.compose.animation.slideInHorizontally { it * dir } + androidx.compose.animation.fadeIn()) togetherWith
-                        (androidx.compose.animation.slideOutHorizontally { -it * dir } + androidx.compose.animation.fadeOut())
+                    (androidx.compose.animation.slideInHorizontally(Motion.ease(Motion.Page)) { it * dir } + androidx.compose.animation.fadeIn()) togetherWith
+                        (androidx.compose.animation.slideOutHorizontally(Motion.ease(Motion.Page)) { -it * dir } + androidx.compose.animation.fadeOut())
                 }
             },
             label = "tabs",

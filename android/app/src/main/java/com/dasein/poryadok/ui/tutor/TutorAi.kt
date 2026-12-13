@@ -2,6 +2,7 @@
 
 package com.dasein.poryadok.ui.tutor
 
+import com.dasein.poryadok.ui.common.MotionMessage
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -360,7 +361,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.CheckTab() {
                 busy = false
             }
         }) { Text(if (busy) "Проверяю…" else "Проверить") }
-        error?.let { Text(it, color = extra.danger, fontSize = 13.sp) }
+        MotionMessage(error) { Text(it, color = extra.danger, fontSize = 13.sp) }
         corrected?.let { c ->
             SectionTitle(if (mistakes.isEmpty()) "Ошибок нет — отлично!" else "Исправленный текст")
             if (mistakes.isNotEmpty()) Text(c, fontSize = 15.sp, modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(extra.card).padding(12.dp))
@@ -415,7 +416,7 @@ internal fun AiExamples(word: String, sp: Speaker) {
                 busy = false
             }
         }) { com.dasein.poryadok.ui.common.AiLabel("Примеры из живой речи (ИИ)", busy, "ИИ подбирает примеры…") }
-        error?.let { Text(it, color = extra.danger, fontSize = 12.sp) }
+        MotionMessage(error) { Text(it, color = extra.danger, fontSize = 12.sp) }
         return
     }
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(extra.card).padding(12.dp)) {

@@ -54,13 +54,14 @@ fun ProgressRing(
     content: @Composable () -> Unit = {},
 ) {
     val track = LocalExtra.current.line
+    val fraction = motionProgress(progress)
     Box(modifier.size(size), contentAlignment = Alignment.Center) {
         Canvas(Modifier.size(size)) {
             val s = stroke.toPx()
             val arc = Size(this.size.width - s, this.size.height - s)
             val tl = Offset(s / 2, s / 2)
             drawArc(track, -90f, 360f, false, tl, arc, style = Stroke(s))
-            drawArc(color, -90f, 360f * progress.coerceIn(0f, 1f), false, tl, arc, style = Stroke(s, cap = StrokeCap.Round))
+            drawArc(color, -90f, 360f * fraction.value, false, tl, arc, style = Stroke(s, cap = StrokeCap.Round))
         }
         content()
     }

@@ -2,6 +2,7 @@
 
 package com.dasein.poryadok.ui.recipes
 
+import com.dasein.poryadok.ui.common.listMotion
 import androidx.compose.material.icons.filled.Add
 import com.dasein.poryadok.ui.common.cardViewport
 import com.dasein.poryadok.ui.common.SectionPager
@@ -403,7 +404,7 @@ private fun Catalog(nav: NavHostController, book: RecipeBook, only: String = ALL
             Empty(Ic.search, "Ничего не нашлось", if (fridgeOn) "Отметьте в холодильнике больше продуктов или выключите «Только если всё есть»." else "Измените запрос или фильтры — или добавьте свой рецепт.")
         }
         items(Paging.slice(list, p, size), key = { it.id }) { r ->
-            Column {
+            Column(listMotion()) {
                 RecipeCard(r, book.macros(r.id), onClick = { nav.navigate(Routes.recipe(r.id)) }, onFavorite = { io { Graph.extra.setFavorite(r.id, !r.favorite) } }, onLongClick = { menuFor = r }, onArchive = { toggleArchive(ctx, r) })
                 fits[r.id]?.let { f ->
                     Text(
@@ -480,13 +481,15 @@ private fun Archive(nav: NavHostController, book: RecipeBook) {
             Empty(Ic.archive, "Архив пуст", "Не понравилось блюдо? Нажмите значок архива рядом с сердечком — оно перестанет попадаться.")
         }
         items(list, key = { it.id }) { r ->
-            RecipeCard(r, book.macros(r.id), onClick = { nav.navigate(Routes.recipe(r.id)) }, onFavorite = { io { Graph.extra.setFavorite(r.id, !r.favorite) } }, onLongClick = { menuFor = r }, onArchive = { toggleArchive(ctx, r) })
-            Row(Modifier.padding(bottom = 4.dp)) {
-                TextButton(onClick = {
-                    io { Graph.extra.setArchived(r.id, false) }
-                    Toast.makeText(ctx, "«${r.name}» снова в каталоге", Toast.LENGTH_SHORT).show()
-                }) { Text(btnLabel("Вернуть в каталог")) }
-                TextButton(onClick = { deleteOne = r }) { Text(btnLabel("Удалить навсегда"), color = LocalExtra.current.danger) }
+            Column(listMotion()) {
+                RecipeCard(r, book.macros(r.id), onClick = { nav.navigate(Routes.recipe(r.id)) }, onFavorite = { io { Graph.extra.setFavorite(r.id, !r.favorite) } }, onLongClick = { menuFor = r }, onArchive = { toggleArchive(ctx, r) })
+                Row(Modifier.padding(bottom = 4.dp)) {
+                    TextButton(onClick = {
+                        io { Graph.extra.setArchived(r.id, false) }
+                        Toast.makeText(ctx, "«${r.name}» снова в каталоге", Toast.LENGTH_SHORT).show()
+                    }) { Text(btnLabel("Вернуть в каталог")) }
+                    TextButton(onClick = { deleteOne = r }) { Text(btnLabel("Удалить навсегда"), color = LocalExtra.current.danger) }
+                }
             }
         }
         item { HowTo("recipes") }
@@ -525,7 +528,9 @@ private fun Favorites(nav: NavHostController, book: RecipeBook) {
             Empty(Ic.heart, "Избранного пока нет", "Отмечайте сердечком блюда, которые готовите чаще всего, — они будут под рукой и первыми в подборе меню.")
         }
         items(list, key = { it.id }) { r ->
-            RecipeCard(r, book.macros(r.id), onClick = { nav.navigate(Routes.recipe(r.id)) }, onFavorite = { io { Graph.extra.setFavorite(r.id, false) } }, onLongClick = { menuFor = r }, onArchive = { toggleArchive(ctx, r) })
+            Column(listMotion()) {
+                RecipeCard(r, book.macros(r.id), onClick = { nav.navigate(Routes.recipe(r.id)) }, onFavorite = { io { Graph.extra.setFavorite(r.id, false) } }, onLongClick = { menuFor = r }, onArchive = { toggleArchive(ctx, r) })
+            }
         }
         item { HowTo("recipes") }
     }
@@ -548,7 +553,9 @@ private fun Mine(nav: NavHostController, book: RecipeBook) {
             Empty(Ic.notebook, "Своих рецептов пока нет", "Добавьте блюдо: ингредиенты из базы продуктов, шаги — КБЖУ посчитается автоматически.")
         }
         items(list, key = { it.id }) { r ->
-            RecipeCard(r, book.macros(r.id), onClick = { nav.navigate(Routes.recipe(r.id)) }, onFavorite = { io { Graph.extra.setFavorite(r.id, !r.favorite) } }, onLongClick = { menuFor = r }, onArchive = { toggleArchive(ctx, r) })
+            Column(listMotion()) {
+                RecipeCard(r, book.macros(r.id), onClick = { nav.navigate(Routes.recipe(r.id)) }, onFavorite = { io { Graph.extra.setFavorite(r.id, !r.favorite) } }, onLongClick = { menuFor = r }, onArchive = { toggleArchive(ctx, r) })
+            }
         }
         item { HowTo("recipes") }
     }

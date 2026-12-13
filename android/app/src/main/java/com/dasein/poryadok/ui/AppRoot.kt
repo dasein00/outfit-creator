@@ -1,5 +1,16 @@
 package com.dasein.poryadok.ui
 
+import com.dasein.poryadok.ui.common.LocalMotion
+import com.dasein.poryadok.ui.common.Motion
+import com.dasein.poryadok.ui.common.pageEnter
+import com.dasein.poryadok.ui.common.pageExit
+import com.dasein.poryadok.ui.common.PageLayout
+import com.dasein.poryadok.ui.common.LinkedPage
+import com.dasein.poryadok.ui.common.tabTrack
+import com.dasein.poryadok.ui.common.selection
+import com.dasein.poryadok.ui.common.motionColor
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.foundation.layout.navigationBars
@@ -281,20 +292,30 @@ fun AppRoot(settings: Settings, deepLink: MutableState<String?>) {
             }
         }
     }
-    val barShift by androidx.compose.animation.core.animateFloatAsState(if (barHidden && showBar) 1f else 0f, androidx.compose.animation.core.tween(220), label = "bar")
+    val motion = LocalMotion.current
+    fun direction(from: NavBackStackEntry, to: NavBackStackEntry): Int {
+        val a = barTabs.indexOfFirst { it.base == from.destination.route?.substringBefore('?') }
+        val b = barTabs.indexOfFirst { it.base == to.destination.route?.substringBefore('?') }
+        return if (a < 0 || b < 0) 0 else b.compareTo(a)
+    }
+    val barShift by androidx.compose.animation.core.animateFloatAsState(if (barHidden && showBar) 1f else 0f, Motion.ease(if (motion) Motion.Control else 0), label = "bar")
     Column(Modifier.fillMaxSize().onSizeChanged { rootH = it.height }.editorModeHold()) {
         // Полоса режима редактора — сверху, подальше от системных кнопок Android внизу.
         if (com.dasein.poryadok.data.UiTexts.editorMode.value) EditorModeStrip()
         com.dasein.poryadok.ui.health.ScaleWeighingDialog()
         // Под экранами вкладок стоит нижняя панель, и отступ от кнопок Android даёт она сама — экранам он не нужен,
         // иначе над панелью остаётся пустая полоса.
-        NavHost(
-            nav, startDestination = Routes.TODAY,
-            modifier = Modifier.weight(1f).onSizeChanged { navH = it.height }.nestedScroll(barScroll).then(
+        PageLayout(Modifier.weight(1f).fillMaxWidth().onSizeChanged { navH = it.height }.nestedScroll(barScroll).then(
                 if (showBar) Modifier.consumeWindowInsets(androidx.compose.foundation.layout.WindowInsets.navigationBars) else Modifier,
-            ),
+            )) {
+        NavHost(
+            nav, startDestination = Routes.TODAY, modifier = Modifier.fillMaxSize(),
+            enterTransition = { pageEnter(motion, false, direction(initialState, targetState)) },
+            exitTransition = { pageExit(motion, false, direction(initialState, targetState)) },
+            popEnterTransition = { pageEnter(motion, true, direction(initialState, targetState)) },
+            popExitTransition = { pageExit(motion, true, direction(initialState, targetState)) },
         ) {
-            composable(Routes.TODAY) { TodayScreen(nav, settings) }
+            composable(Routes.TODAY) { LinkedPage { TodayScreen(nav, settings) } }
             composable(Routes.TASKS) { TasksGoalsScreen(nav, 0) { nav.popBackStack() } }
             composable(
                 "${Routes.CALENDAR}?tab={tab}",
@@ -308,7 +329,7 @@ fun AppRoot(settings: Settings, deepLink: MutableState<String?>) {
                 "${Routes.PLAN}?tab={tab}",
                 arguments = listOf(navArgument("tab") { type = NavType.IntType; defaultValue = 0 }),
             ) { PlanScreen(nav, it.int("tab")) }
-            composable(Routes.HEALTH_HUB) { HealthHubScreen(nav) }
+            composable(Routes.HEALTH_HUB) { LinkedPage { HealthHubScreen(nav) } }
             composable(
                 "${Routes.TOPS_HUB}?tab={tab}",
                 arguments = listOf(navArgument("tab") { type = NavType.IntType; defaultValue = 0 }),
@@ -327,7 +348,7 @@ fun AppRoot(settings: Settings, deepLink: MutableState<String?>) {
             composable("kpImport?kind={kind}", arguments = listOf(navArgument("kind") { type = NavType.IntType; defaultValue = 0 })) {
                 com.dasein.poryadok.ui.media.KpImportScreen(nav, it.int("kind"))
             }
-            composable(Routes.METABOLISM) { com.dasein.poryadok.ui.more.StepsCaloriesPager(nav, settings, 1) }
+            composable(Routes.METABOLISM) { LinkedPage { com.dasein.poryadok.ui.more.StepsCaloriesPager(nav, settings, 1) } }
             composable(Routes.WEIGHT_TREND) { com.dasein.poryadok.ui.health.TrendsScreen(nav) }
             composable(Routes.BODY_COMPARE) { com.dasein.poryadok.ui.health.BodyCompareScreen(nav) }
             composable(Routes.MORE) { MoreScreen(nav) }
@@ -494,7 +515,7 @@ fun AppRoot(settings: Settings, deepLink: MutableState<String?>) {
             composable(Routes.SHOPPING) { ShoppingScreen(nav) }
             composable(Routes.COOK_HISTORY) { CookHistoryScreen(nav) }
             composable(Routes.SCALE_BLE) { com.dasein.poryadok.ui.health.ScaleBleScreen(nav) }
-            composable(Routes.STEPS) { com.dasein.poryadok.ui.more.StepsCaloriesPager(nav, settings, 0) }
+            composable(Routes.STEPS) { LinkedPage { com.dasein.poryadok.ui.more.StepsCaloriesPager(nav, settings, 0) } }
             composable(Routes.SBER) { SberScreen(nav, settings) }
             composable(com.dasein.poryadok.ui.finance.STATEMENT_ROUTE) { com.dasein.poryadok.ui.finance.StatementImportScreen(nav, settings) }
             composable(com.dasein.poryadok.ui.finance.FIN_AI_ROUTE) { com.dasein.poryadok.ui.finance.FinanceAiScreen(nav, settings) }
@@ -512,6 +533,7 @@ fun AppRoot(settings: Settings, deepLink: MutableState<String?>) {
             composable(com.dasein.poryadok.ui.more.UI_TEXTS_ROUTE) { com.dasein.poryadok.ui.more.UiTextsScreen(nav) }
             // Инфографика вошла в «Обзор» финансов.
             composable(com.dasein.poryadok.ui.finance.FIN_INFO_ROUTE) { com.dasein.poryadok.ui.finance.FinanceScreen(nav, settings, 2) { nav.popBackStack() } }
+        }
         }
         if (showBar) {
             var editTab by remember { mutableStateOf<Pair<Int, Tab>?>(null) }
@@ -535,7 +557,10 @@ fun AppRoot(settings: Settings, deepLink: MutableState<String?>) {
                         val pl = m.measure(c)
                         val h = (pl.height * (1f - barShift)).roundToInt()
                         layout(pl.width, h) { pl.place(0, 0) }
-                    }.padding(horizontal = 4.dp).height(54.dp),
+                    }.padding(horizontal = 4.dp).height(54.dp).tabTrack(
+                        barTabs.indexOfFirst { it.base == current }, barTabs.size,
+                        if (holiday) Color.White.copy(alpha = .14f) else MaterialTheme.colorScheme.primaryContainer,
+                    ),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     com.dasein.poryadok.ui.theme.OnBackground(if (spooky) androidx.compose.ui.graphics.Color(0xFF2A1838) else if (holiday) androidx.compose.ui.graphics.Color(0xFF6A1020) else androidx.compose.ui.graphics.Color.Unspecified) {
@@ -608,21 +633,21 @@ private fun RowScope.TabButton(t: Tab, selected: Boolean, onClick: () -> Unit, o
     // На красной бархатной панели — золото выбранной вкладки и светлые подписи остальных.
     val primary = if (spooky) Color(0xFFC9F05A) else if (holiday) Color(0xFFF2C760) else MaterialTheme.colorScheme.primary
     Column(
-        Modifier.weight(1f).height(52.dp).clip(RoundedCornerShape(14.dp))
+        Modifier.weight(1f).height(52.dp).semantics { this.selected = selected }.clip(RoundedCornerShape(14.dp))
             .combinedClickable(onClick = onClick, onLongClick = onLongClick, onLongClickLabel = "Изменить раздел"),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
         Box(
             Modifier.clip(RoundedCornerShape(16.dp))
-                .background(if (selected) (if (holiday) Color.White.copy(alpha = .14f) else MaterialTheme.colorScheme.primaryContainer) else Color.Transparent)
+                .selection(selected)
                 .padding(horizontal = 14.dp, vertical = 2.dp),
             contentAlignment = Alignment.Center,
         ) { Glyph(look.icon, 24.dp, dimmed = !selected) }
         Text(
             look.name, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
             fontWeight = if (selected) androidx.compose.ui.text.font.FontWeight.SemiBold else androidx.compose.ui.text.font.FontWeight.Medium,
-            color = if (selected) primary else if (holiday) Color.White.copy(alpha = .78f) else com.dasein.poryadok.ui.theme.LocalExtra.current.dim, modifier = Modifier.padding(top = 1.dp),
+            color = motionColor(if (selected) primary else if (holiday) Color.White.copy(alpha = .78f) else com.dasein.poryadok.ui.theme.LocalExtra.current.dim), modifier = Modifier.padding(top = 1.dp),
         )
     }
 }

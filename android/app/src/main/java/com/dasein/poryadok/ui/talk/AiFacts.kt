@@ -1,5 +1,6 @@
 package com.dasein.poryadok.ui.talk
 
+import com.dasein.poryadok.ui.common.MotionMessage
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -244,7 +245,7 @@ fun AiFactsPanel(modifier: Modifier = Modifier, mode: AiFacts.Mode = AiFacts.Mod
             Text("Учитывать понравившееся", fontSize = 13.sp, modifier = Modifier.weight(1f))
             Switch(useInterests, { useInterests = it })
         }
-        error?.let { Text(it, fontSize = 12.sp, color = extra.danger, modifier = Modifier.padding(top = 6.dp)) }
+        MotionMessage(error) { Text(it, fontSize = 12.sp, color = extra.danger, modifier = Modifier.padding(top = 6.dp)) }
         result.forEach { i -> AiFactRow(i, likes) }
         if (result.isNotEmpty()) AiButton(
             "Ещё 5 фактов", { go(lastTopic, more = true) }, Modifier.fillMaxWidth().padding(top = 8.dp),

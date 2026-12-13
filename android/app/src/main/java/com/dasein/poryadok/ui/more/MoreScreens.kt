@@ -1,5 +1,6 @@
 package com.dasein.poryadok.ui.more
 
+import com.dasein.poryadok.ui.common.gridMotion
 import com.dasein.poryadok.ui.common.evenCell
 import com.dasein.poryadok.ui.common.evenRow
 import com.dasein.poryadok.ui.common.cardViewport
@@ -204,7 +205,7 @@ fun MoreScreen(nav: NavHostController) {
             items(order, key = { it.route }) { h ->
                 val look = com.dasein.poryadok.ui.common.rememberSection(h.route, h.title, h.icon)
                 val isMoving = moving == h.route
-                val mod = if (!isMoving) Modifier.height(tileH) else Modifier.height(tileH)
+                val mod = if (!isMoving) gridMotion().height(tileH) else Modifier.height(tileH)
                     .zIndex(1f)
                     .graphicsLayer { translationX = drag.x; translationY = drag.y; scaleX = 1.05f; scaleY = 1.05f; shadowElevation = 12f }
                     .border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(com.dasein.poryadok.ui.theme.LocalLook.current.cardRound.dp))

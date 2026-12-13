@@ -1,5 +1,6 @@
 package com.dasein.poryadok.ui.weather
 
+import com.dasein.poryadok.ui.common.MotionMessage
 import android.Manifest
 import com.dasein.poryadok.ui.common.btnLabel
 import com.dasein.poryadok.ui.common.HowTo
@@ -183,7 +184,7 @@ fun WeatherScreen(nav: NavHostController) {
                 }
                 TextButton(onClick = { reload() }, enabled = !busy) { Text(if (busy) "Обновляем…" else "Обновить") }
             }
-            error?.let { Text(it, color = extra.warn, fontSize = 13.sp, modifier = Modifier.padding(vertical = 6.dp)) }
+            MotionMessage(error) { Text(it, color = extra.warn, fontSize = 13.sp, modifier = Modifier.padding(vertical = 6.dp)) }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 6.dp)) {
                 OutlinedButton(onClick = {
                     Weather.setManualPlace(ctx, null); manual = null

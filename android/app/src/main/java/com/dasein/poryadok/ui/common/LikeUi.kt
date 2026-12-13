@@ -43,11 +43,11 @@ fun LikeButton(like: Likes.Like, liked: Boolean, size: Int = 34, onToggle: (() -
     val ctx = LocalContext.current
     Box(
         Modifier.size(size.dp).clip(CircleShape)
-            .background(if (liked) LikeGreen else Color.Transparent)
+            .background(motionColor(if (liked) LikeGreen else LikeGreen.copy(alpha = 0f)))
             .border(1.5.dp, if (liked) LikeGreen else LocalExtra.current.dim, CircleShape)
             .clickable { if (onToggle != null) onToggle() else Likes.toggle(ctx, like) },
         contentAlignment = Alignment.Center,
-    ) { Text(if (liked) "✓" else "+", fontSize = (size / 1.9).sp, fontWeight = FontWeight.Bold, color = if (liked) Color.White else MaterialTheme.colorScheme.onSurface) }
+    ) { Text(if (liked) "✓" else "+", modifier = Modifier.selection(liked), fontSize = (size / 1.9).sp, fontWeight = FontWeight.Bold, color = if (liked) Color.White else MaterialTheme.colorScheme.onSurface) }
 }
 
 /** Цвет карточки: зелёная подсветка, если понравилось. */

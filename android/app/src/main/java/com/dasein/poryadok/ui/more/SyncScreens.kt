@@ -1,5 +1,7 @@
 package com.dasein.poryadok.ui.more
 
+import com.dasein.poryadok.ui.common.AnimatedNumber
+import com.dasein.poryadok.ui.common.MotionMessage
 import com.dasein.poryadok.ui.common.Hint
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.clickable
@@ -139,7 +141,7 @@ internal fun StepsScreen(
                     AppIcon(Ic.heart, 30.dp, badge = false)
                 }
                 Column(Modifier.padding(start = 16.dp).weight(1f)) {
-                    Text(thousands(todaySteps), style = MaterialTheme.typography.headlineMedium)
+                    AnimatedNumber(thousands(todaySteps)) { Text(it, style = MaterialTheme.typography.headlineMedium) }
                     Text("из ${thousands(goal)} шагов сегодня", color = extra.dim, fontSize = 13.sp)
                     Text("Синхронизация: ${ago(settings.stepsSyncedAt)}" + if (settings.stepsSource.isNotBlank()) " · ${settings.stepsSource}" else "", color = extra.dim, fontSize = 12.sp)
                 }
@@ -424,7 +426,7 @@ private fun UnparsedSms(settings: AppSettings) {
                 }
             }
         }
-        error?.let { Text(it, color = extra.danger, fontSize = 12.sp) }
+        MotionMessage(error) { Text(it, color = extra.danger, fontSize = 12.sp) }
         if (!aiOn) Text("Нужен бесплатный ключ ИИ: «Настройки» → «ИИ-помощник».", fontSize = 12.sp, color = extra.dim)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
             Button(enabled = aiOn && picked.isNotEmpty() && !busy, onClick = {

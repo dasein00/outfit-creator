@@ -2,6 +2,7 @@
 
 package com.dasein.poryadok.ui.productivity
 
+import com.dasein.poryadok.ui.common.listMotion
 import com.dasein.poryadok.ui.common.evenCell
 import com.dasein.poryadok.ui.common.evenRow
 import com.dasein.poryadok.ui.common.cardViewport
@@ -189,7 +190,7 @@ fun HabitsContent(nav: NavHostController, modifier: Modifier = Modifier) {
                 val hLogs = logs.filter { it.habitId == h.id }.associateBy { it.day }
                 val summary = remember(logs, h) { HabitStats.summary(h.schedule(), doneDays(h, logs), today, h.createdDay) }
                 Row(
-                    Modifier.fillMaxWidth().padding(vertical = 4.dp).clip(RoundedCornerShape(14.dp))
+                    listMotion().fillMaxWidth().padding(vertical = 4.dp).clip(RoundedCornerShape(14.dp))
                         .background(extra.card).clickable { nav.navigate(Routes.habit(h.id)) }.padding(10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {

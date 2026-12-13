@@ -1,5 +1,6 @@
 package com.dasein.poryadok.ui.finance
 
+import com.dasein.poryadok.ui.common.MotionMessage
 import com.dasein.poryadok.ui.common.cardViewport
 import android.content.Context
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -597,7 +598,7 @@ fun FinanceAiScreen(nav: NavHostController, settings: Settings) {
                 com.dasein.poryadok.ui.common.AiLabel("Проанализировать с ИИ", busy, "ИИ анализирует…")
             }
             if (busy) Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) { CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp); Text(btnLabel("  Это занимает до минуты"), fontSize = 13.sp) }
-            error?.let { Text(it, color = extra.danger, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp)) }
+            MotionMessage(error) { Text(it, color = extra.danger, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp)) }
             if (summary.isNotBlank()) Tile(Modifier.padding(top = 10.dp)) {
                 Text(btnLabel("Итог"), fontWeight = FontWeight.SemiBold)
                 Text(summary, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(top = 4.dp))

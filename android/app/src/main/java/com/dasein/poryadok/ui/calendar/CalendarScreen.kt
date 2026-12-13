@@ -2,6 +2,7 @@
 
 package com.dasein.poryadok.ui.calendar
 
+import com.dasein.poryadok.ui.common.listMotion
 import com.dasein.poryadok.ui.common.cardViewport
 import com.dasein.poryadok.ui.common.SectionPager
 import androidx.activity.compose.BackHandler
@@ -299,7 +300,7 @@ private fun MonthView(nav: NavHostController, selected: Long, onSelect: (Long) -
         }
         val dayGoals = goals.filter { !it.done && it.deadline == selected }
         items(dayGoals, key = { "g" + it.id }) { g ->
-            Tile(Modifier.padding(bottom = 8.dp), onClick = { nav.navigate(Routes.goal(g.id)) }) {
+            Tile(listMotion().padding(bottom = 8.dp), onClick = { nav.navigate(Routes.goal(g.id)) }) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Glyph(g.emoji, 24.dp)
                     Column(Modifier.padding(start = 12.dp).weight(1f)) {
@@ -321,7 +322,7 @@ private fun MonthView(nav: NavHostController, selected: Long, onSelect: (Long) -
             Tile { Text("Свободный день. Нажмите «+», чтобы запланировать.", color = extra.dim) }
         }
         items(dayEvents, key = { "e" + it.id }) { e ->
-            Tile(Modifier.padding(bottom = 8.dp), onClick = { nav.navigate(Routes.event(e.id)) }) {
+            Tile(listMotion().padding(bottom = 8.dp), onClick = { nav.navigate(Routes.event(e.id)) }) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.width(4.dp).height(38.dp).clip(RoundedCornerShape(2.dp)).background(Palette.item(e.color)))
                     Column(Modifier.padding(start = 12.dp).weight(1f)) {

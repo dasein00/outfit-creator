@@ -146,19 +146,21 @@ internal fun AppIconRaw(
 /** Кнопка с иконкой фирменного набора по ключу (см. Glyphs). */
 @Composable
 fun IconAction(glyph: String, description: String, onClick: () -> Unit) {
-    IconButton(onClick = onClick) { Glyph(glyph, 24.dp, badge = false) }
+    val source = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    IconButton(onClick = onClick, interactionSource = source, modifier = Modifier.pressFeedback(source, .96f)) { Glyph(glyph, 24.dp, badge = false) }
 }
 
 /** Кнопка с иконкой набора для верхней панели. */
 @Composable
 fun IconAction(@DrawableRes res: Int, description: String, onClick: () -> Unit) {
-    IconButton(onClick = onClick) { AppIcon(res, 24.dp, badge = false) }
+    val source = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    IconButton(onClick = onClick, interactionSource = source, modifier = Modifier.pressFeedback(source, .96f)) { AppIcon(res, 24.dp, badge = false) }
 }
 
 @Composable
 fun Empty(@DrawableRes icon: Int, title: String, text: String, modifier: Modifier = Modifier) {
     Column(
-        modifier.fillMaxWidth().padding(vertical = 48.dp, horizontal = 24.dp),
+        modifier.fadeUp().fillMaxWidth().padding(vertical = 48.dp, horizontal = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         AppIcon(icon, 44.dp, badge = true)

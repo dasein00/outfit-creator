@@ -1,5 +1,6 @@
 package com.dasein.poryadok.ui.media
 
+import com.dasein.poryadok.ui.common.MotionMessage
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -66,7 +67,7 @@ fun MediaFactsSection(m: MediaItem) {
     val facts = saved?.facts.orEmpty()
     SectionTitle(if (facts.isEmpty()) "Интересные факты" else "Интересные факты · ${facts.size}")
     if (busy && facts.isEmpty()) Text("Ищу факты в Кинопоиске и Википедии…", fontSize = 13.sp, color = extra.dim)
-    error?.let { Text(it, fontSize = 12.sp, color = extra.dim) }
+    MotionMessage(error) { Text(it, fontSize = 12.sp, color = extra.dim) }
     val shown = if (showAll) facts else facts.take(6)
     shown.forEach { f ->
         var open by remember(f.text) { mutableStateOf(!f.spoiler) }

@@ -1,5 +1,6 @@
 package com.dasein.poryadok.ui.talk
 
+import com.dasein.poryadok.ui.common.MotionMessage
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -267,7 +268,7 @@ internal fun RareWordsTab() {
                     Text("Каждый день новое слово дня от ИИ", fontSize = 13.sp, modifier = Modifier.weight(1f))
                     Switch(auto, { auto = it; RareWords.setAutoDaily(ctx, it) })
                 }
-                error?.let { Text(it, fontSize = 12.sp, color = extra.danger, modifier = Modifier.padding(top = 6.dp)) }
+                MotionMessage(error) { Text(it, fontSize = 12.sp, color = extra.danger, modifier = Modifier.padding(top = 6.dp)) }
             }
         }
         items(fresh, key = { "f" + it.w }) { RareWordCard(it, open = true, modifier = Modifier.padding(top = 8.dp)) }

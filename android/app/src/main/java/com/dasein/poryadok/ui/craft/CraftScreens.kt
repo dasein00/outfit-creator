@@ -2,6 +2,7 @@
 
 package com.dasein.poryadok.ui.craft
 
+import com.dasein.poryadok.ui.common.MotionMessage
 import com.dasein.poryadok.ui.common.evenCell
 import com.dasein.poryadok.ui.common.evenRow
 import android.content.Intent
@@ -193,7 +194,7 @@ fun CraftHomeScreen(nav: NavHostController) {
                     if (busy) Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                         CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp); Text(btnLabel("  Готовлю фото…"))
                     }
-                    error?.let { Text(it, color = extra.danger, modifier = Modifier.padding(top = 8.dp)) }
+                    MotionMessage(error) { Text(it, color = extra.danger, modifier = Modifier.padding(top = 8.dp)) }
                     // Материалы — строками-переходами со счётчиками.
                     SectionTitle("Материалы")
                     if (kind == CraftPattern.Kind.DIAMOND) NavRow("craft/00", "Мои стразы по фото", "${CraftStore.mine(ctx).size} цветов", Modifier.padding(bottom = 8.dp)) { nav.navigate(Routes.CRAFT_MINE) }

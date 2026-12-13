@@ -2,6 +2,7 @@
 
 package com.dasein.poryadok.ui.finance
 
+import com.dasein.poryadok.ui.common.listMotion
 import androidx.compose.foundation.layout.height
 import com.dasein.poryadok.ui.common.evenCell
 import com.dasein.poryadok.ui.common.evenRow
@@ -272,7 +273,7 @@ private fun Operations(nav: NavHostController, monthAll: List<Txn>, cats: List<C
                     if (dayExp > 0) Text(btnLabel("−") + Money.format(dayExp, cur), color = extra.dim, fontSize = 13.sp)
                 }
             }
-            items(list, key = { it.id }) { t -> TxnRow(t, cats, accounts, cur) { nav.navigate(Routes.txn(t.id)) } }
+            items(list, key = { it.id }) { t -> Box(listMotion()) { TxnRow(t, cats, accounts, cur) { nav.navigate(Routes.txn(t.id)) } } }
         }
         item { HowTo("finance") }
     }

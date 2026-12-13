@@ -1,5 +1,6 @@
 package com.dasein.poryadok.ui.talk
 
+import com.dasein.poryadok.ui.common.MotionMessage
 import com.dasein.poryadok.ui.common.HowTo
 import com.dasein.poryadok.ui.common.btnLabel
 import android.content.Context
@@ -798,7 +799,7 @@ private fun TopicOfDay() {
             com.dasein.poryadok.ui.common.Button(onClick = { go(topic) }, enabled = topic.isNotBlank() && !busy, modifier = Modifier.padding(start = 8.dp)) { com.dasein.poryadok.ui.common.AiLabel("Найти", busy, "…") }
         }
         if (busy) Text("ИИ подбирает факты…", fontSize = 12.sp, color = extra.dim, modifier = Modifier.padding(top = 6.dp))
-        error?.let { Text(it, fontSize = 12.sp, color = extra.danger) }
+        MotionMessage(error) { Text(it, fontSize = 12.sp, color = extra.danger) }
         res?.let { r ->
             if (r.facts.isNotEmpty()) {
                 Text("Факты", fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, modifier = Modifier.padding(top = 10.dp))

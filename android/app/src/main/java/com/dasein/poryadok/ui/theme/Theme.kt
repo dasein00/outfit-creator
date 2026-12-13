@@ -244,7 +244,7 @@ fun PoryadokTheme(theme: String, accent: Int, content: @Composable () -> Unit) {
             // Цвет текста по умолчанию — цвет темы, а не чёрный: экраны без своей подложки (читалка, полноэкранные окна)
             // раньше получали чёрные надписи на тёмной теме.
             androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides scheme.onBackground) {
-                OnBackground(scheme.background, content)
+                com.dasein.poryadok.ui.common.MotionProvider { OnBackground(scheme.background, content) }
             }
         }
     }

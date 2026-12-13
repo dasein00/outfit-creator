@@ -1,5 +1,6 @@
 package com.dasein.poryadok.ui.productivity
 
+import com.dasein.poryadok.ui.common.listMotion
 import com.dasein.poryadok.ui.common.cardViewport
 import androidx.activity.compose.BackHandler
 import com.dasein.poryadok.ui.common.btnLabel
@@ -121,7 +122,7 @@ fun GoalsScreen(nav: NavHostController, embedded: Boolean = false) {
                 val gt = tasks.filter { it.goalId == g.id }
                 val gm = milestones.filter { it.goalId == g.id }
                 val pr = goalProgress(g, gt.count { it.done }, gt.size, gm.count { it.done }, gm.size)
-                Tile(Modifier.padding(bottom = 10.dp), onClick = { nav.navigate(Routes.goal(g.id)) }) {
+                Tile(listMotion().padding(bottom = 10.dp), onClick = { nav.navigate(Routes.goal(g.id)) }) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         ProgressRing(pr, Palette.item(g.color), size = 52.dp) { Glyph(g.emoji, 24.dp, badge = false) }
                         Column(Modifier.weight(1f).padding(start = 12.dp)) {

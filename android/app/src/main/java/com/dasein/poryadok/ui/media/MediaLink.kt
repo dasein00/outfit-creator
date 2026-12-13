@@ -1,5 +1,6 @@
 package com.dasein.poryadok.ui.media
 
+import com.dasein.poryadok.ui.common.MotionMessage
 import android.content.ClipboardManager
 import android.content.Context
 import androidx.compose.foundation.layout.Column
@@ -93,7 +94,7 @@ fun MediaLinkScreen(nav: NavHostController) {
             if (busy) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 10.dp)) {
                 CircularProgressIndicator(strokeWidth = 2.dp); Text("  Загружаю данные…", color = extra.dim)
             }
-            error?.let { Text(it, color = extra.danger, fontSize = 13.sp, modifier = Modifier.padding(top = 10.dp)) }
+            MotionMessage(error) { Text(it, color = extra.danger, fontSize = 13.sp, modifier = Modifier.padding(top = 10.dp)) }
         }
     }
 }

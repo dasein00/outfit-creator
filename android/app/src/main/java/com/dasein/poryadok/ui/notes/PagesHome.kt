@@ -2,6 +2,7 @@
 
 package com.dasein.poryadok.ui.notes
 
+import com.dasein.poryadok.ui.common.listMotion
 import com.dasein.poryadok.ui.common.cardViewport
 import androidx.compose.foundation.clickable
 import com.dasein.poryadok.ui.common.btnLabel
@@ -173,7 +174,7 @@ fun PagesHome(nav: NavHostController, embedded: Boolean = false) {
             if (q.isNotEmpty()) {
                 item { SectionTitle("Найдено: ${results.size}") }
                 items(results, key = { "r" + it.first.id }) { (p, snippet) ->
-                    Tile(Modifier.padding(bottom = 6.dp), onClick = { open(p.id) }, padding = 12.dp) {
+                    Tile(listMotion().padding(bottom = 6.dp), onClick = { open(p.id) }, padding = 12.dp) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Glyph(p.icon.ifBlank { "ui:document" }, 20.dp, badge = false)
                             HGap(8.dp)
@@ -320,7 +321,7 @@ fun PagesHome(nav: NavHostController, embedded: Boolean = false) {
                 item { SectionTitle("Недавние") }
                 items(recent, key = { "n" + it.id }) { p ->
                     Row(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { open(p.id) }.padding(vertical = 8.dp, horizontal = 4.dp),
+                        listMotion().fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { open(p.id) }.padding(vertical = 8.dp, horizontal = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Glyph(p.icon.ifBlank { "ui:document" }, 18.dp, badge = false)

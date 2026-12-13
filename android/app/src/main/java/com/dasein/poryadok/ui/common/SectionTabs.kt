@@ -33,14 +33,14 @@ fun SectionTabs(labels: List<String>, glyphs: List<String>, selected: Int, count
     val scheme = MaterialTheme.colorScheme
     val extra = LocalExtra.current
     Column {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp).tabTrack(selected, labels.size, scheme.primary, underline = true)) {
             labels.forEachIndexed { i, label ->
                 val on = i == selected
                 Column(
                     Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).clickable { onSelect(i) }.padding(top = 10.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Box {
+                    Box(Modifier.selection(on)) {
                         Glyph(glyphs[i], 22.dp, dimmed = !on)
                         val n = counts.getOrElse(i) { 0 }
                         if (n > 0) Text(
@@ -51,11 +51,11 @@ fun SectionTabs(labels: List<String>, glyphs: List<String>, selected: Int, count
                     }
                     Text(
                         label, fontSize = 12.sp, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip,
-                        color = if (on) scheme.primary else extra.dim,
+                        color = motionColor(if (on) scheme.primary else extra.dim),
                         fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
                         modifier = Modifier.padding(top = 4.dp, bottom = 6.dp),
                     )
-                    Box(Modifier.width(36.dp).height(3.dp).background(if (on) scheme.primary else scheme.background, RoundedCornerShape(2.dp)))
+                    Box(Modifier.width(36.dp).height(3.dp))
                 }
             }
         }
