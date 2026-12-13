@@ -139,6 +139,12 @@ function setupProgram() {
       if (male) {
         float rim = pow(1. - clamp(view.z,0.,1.), 3.);
         color += vec3(.034,.032,.030)*rim;
+        // Local occlusion below the alar rim, in model space so it follows rotation.
+        if (part == 0. && p.y < 120. && p.z > 56.) {
+          vec2 nose = vec2(abs(p.x) - 5.85, p.y - 107.85);
+          vec2 d = vec2(nose.x * .47, (nose.y + .28 * nose.x) * .78);
+          color *= 1. - .43 * exp(-dot(d,d));
+        }
       }
       float dy = .5 - local.y - level;
       float edge = 1. - smoothstep(.7 * band, band, abs(dy));
@@ -188,14 +194,26 @@ async function loadModel() {
     bind("POSITION", position, 3);
     bind("NORMAL", normal, 3);
     bind("TEXCOORD_0", longitude, 2);
-    parts = model.meshes[0].primitives.map(p => {
-      const indices = model.accessors[p.indices];
-      return {
-        region: p.extras.region,
-        count: indices.count,
-        indices: buffer(bytes(indices.bufferView), gl.ELEMENT_ARRAY_BUFFER),
-      };
-    });
+    // Sculta's parts share a single position/normal/UV stream. Rebase their
+    // local indices once so each measurement region still takes one draw call.
+    const groups = new Map();
+    for (const mesh of model.meshes) {
+      for (const p of mesh.primitives) {
+        const pos = model.accessors[p.attributes.POSITION];
+        const first = (pos.byteOffset || 0) / 12;
+        const indices = model.accessors[p.indices];
+        const data = bytes(indices.bufferView);
+        const local = new Uint16Array(file, data.byteOffset + (indices.byteOffset || 0), indices.count);
+        const region = p.extras.region;
+        if (!groups.has(region)) groups.set(region, []);
+        const group = groups.get(region);
+        for (const index of local) group.push(first + index);
+      }
+    }
+    parts = Array.from(groups, ([region, indices]) => ({
+      region, count: indices.length,
+      indices: buffer(new Uint16Array(indices), gl.ELEMENT_ARRAY_BUFFER),
+    }));
   } else {
     const profiles = {};
     for (const p of model.meshes[0].primitives) {
