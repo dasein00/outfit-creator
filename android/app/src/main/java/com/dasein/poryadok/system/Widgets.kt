@@ -51,6 +51,7 @@ import com.dasein.poryadok.MainActivity
 import com.dasein.poryadok.Repo
 import com.dasein.poryadok.logic.Dates
 import com.dasein.poryadok.logic.Energy
+import com.dasein.poryadok.logic.Movement
 import com.dasein.poryadok.logic.HabitSchedule
 import com.dasein.poryadok.ui.Routes
 
@@ -67,10 +68,14 @@ object Widgets {
         val dao = Graph.dao
         val today = Dates.today()
         val steps = dao.dayLogNow(today)?.steps ?: 0
+        val stepSettings = Graph.prefs.now()
+        val movementKg = dao.lastWeight()?.kg ?: dao.profileNow()?.startWeight ?: 70.0
+        val movementHeight = dao.profileNow()?.heightCm
         val burned = Energy.burned(
-            steps, dao.lastWeight()?.kg ?: dao.profileNow()?.startWeight ?: 70.0, dao.workoutKcalOn(today), Graph.extra.dayEnergyOf(today)?.activeKcal,
-            dao.profileNow()?.heightCm, Graph.prefs.now().walkPace,
+            steps, movementKg, dao.workoutKcalOn(today), Graph.extra.dayEnergyOf(today)?.activeKcal,
+            movementHeight, stepSettings.walkPace,
             restKcalDay(), Energy.dayFractionNow(),
+            movement = Movement.day(stepSettings, today, steps, movementKg, movementHeight),
         ).total
         return WidgetRing.render(ctx, steps, dao.profileNow()?.stepsGoal ?: 8000, burned)
     }

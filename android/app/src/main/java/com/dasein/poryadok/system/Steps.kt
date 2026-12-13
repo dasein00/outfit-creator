@@ -15,6 +15,16 @@ import androidx.health.connect.client.records.ActiveCaloriesBurnedRecord
 import androidx.health.connect.client.records.StepsRecord
 import androidx.health.connect.client.request.AggregateGroupByDurationRequest
 import com.dasein.poryadok.logic.StepHours
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import com.dasein.poryadok.logic.Movement
+import com.dasein.poryadok.logic.WalkEnergy
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import androidx.health.connect.client.request.AggregateGroupByPeriodRequest
 import androidx.health.connect.client.time.TimeRangeFilter
 import androidx.work.CoroutineWorker
@@ -80,26 +90,6 @@ object Steps {
         return res.associate { it.startTime.toLocalDate().toEpochDay() to (it.result[StepsRecord.COUNT_TOTAL] ?: 0L).toInt() }
     }
 
-    /** Шаги по часам за день [day] из Health Connect (читать можно, только пока приложение на экране). */
-    suspend fun readHcHours(ctx: Context, day: Long): IntArray {
-        val client = HealthConnectClient.getOrCreate(ctx)
-        val date = LocalDate.ofEpochDay(day)
-        val zone = java.time.ZoneId.systemDefault()
-        val res = client.aggregateGroupByDuration(
-            AggregateGroupByDurationRequest(
-                metrics = setOf(StepsRecord.COUNT_TOTAL),
-                timeRangeFilter = TimeRangeFilter.between(date.atStartOfDay(zone).toInstant(), date.plusDays(1).atStartOfDay(zone).toInstant()),
-                timeRangeSlicer = java.time.Duration.ofHours(1),
-            )
-        )
-        val out = IntArray(24)
-        res.forEach { r ->
-            val h = r.startTime.atZone(zone).hour
-            out[h] += (r.result[StepsRecord.COUNT_TOTAL] ?: 0L).toInt()
-        }
-        return out
-    }
-
     /** Шаги по минутам за день из Health Connect (1440 значений) — для точного темпа и калорий. */
     suspend fun readHcMinutes(ctx: Context, day: Long): IntArray? {
         val s = Graph.prefs.now()
@@ -118,34 +108,31 @@ object Steps {
             )
             val out = IntArray(1440)
             res.forEach { r ->
-                val m = java.time.Duration.between(start.toInstant(), r.startTime).toMinutes().toInt()
+                val m = r.startTime.atZone(zone).toLocalTime().toSecondOfDay() / 60
                 if (m in 0 until 1440) out[m] += (r.result[StepsRecord.COUNT_TOTAL] ?: 0L).toInt()
             }
             out
         }.onFailure { Log.w(TAG, "minutes", it) }.getOrNull()
     }
 
-    /**
-     * Обычный темп ходьбы по последним дням (медиана скорости минут ходьбы) — сохраняется,
-     * если включено автоопределение. Вызывается при синхронизации не чаще раза в 6 часов.
-     */
-    suspend fun updatePace(ctx: Context) {
-        val s = Graph.prefs.now()
-        if (!s.walkPaceAuto || !s.stepsHc) return
-        val height = Graph.dao.profileNow()?.heightCm
-        val today = com.dasein.poryadok.logic.Dates.today()
-        val all = (0..2).mapNotNull { readHcMinutes(ctx, today - it) }
-        if (all.isEmpty()) return
-        val joined = all.flatMap { it.asList() }.toIntArray()
-        val pace = com.dasein.poryadok.logic.WalkEnergy.typicalPace(joined, height) ?: return
-        if (kotlin.math.abs(pace - s.walkPace) >= 0.1) Graph.prefs.update { it.copy(walkPace = pace) }
+    private val minutesLock = Mutex()
+
+    suspend fun refreshMinutes(ctx: Context, day: Long): IntArray? = minutesLock.withLock {
+        val minutes = readHcMinutes(ctx, day) ?: return@withLock null
+        Graph.prefs.update { it.copy(hcMinutes = Movement.saveMinutes(it.hcMinutes, day, minutes)) }
+        minutes
     }
 
-    /** Шаги по часам: Health Connect и датчик телефона, в каждом часе — большее. */
-    suspend fun hours(ctx: Context, day: Long): IntArray {
-        val s = Graph.prefs.now()
-        val hc = if (s.stepsHc && hcGranted(ctx)) runCatching { readHcHours(ctx, day) }.onFailure { Log.w(TAG, "hours", it) }.getOrNull() else null
-        return StepHours.merge(hc, StepHours.decode(s.sensorHours)[day])
+    private suspend fun updatePace(ctx: Context) {
+        if (!Graph.prefs.now().stepsHc) return
+        val today = Dates.today()
+        val current = refreshMinutes(ctx, today) ?: return
+        if (System.currentTimeMillis() - paceCheckedAt < 6 * 3600_000L) return
+        val previous = (1..2).mapNotNull { refreshMinutes(ctx, today - it) }
+        val minutes = (listOf(current) + previous).flatMap { it.asList() }.toIntArray()
+        val pace = WalkEnergy.typicalPace(minutes, Graph.dao.profileNow()?.heightCm)
+        if (pace != null) Graph.prefs.update { it.copy(walkPace = pace) }
+        paceCheckedAt = System.currentTimeMillis()
     }
 
     /** Активные калории по дням из Health Connect (если разрешено). */
@@ -167,7 +154,14 @@ object Steps {
     }
 
     /** Текущее значение аппаратного счётчика (шаги с момента включения телефона). */
-    private suspend fun readCounter(ctx: Context): Float? {
+    private data class Reading(val count: Long, val time: Long)
+
+    private fun reading(event: SensorEvent): Reading {
+        val age = android.os.SystemClock.elapsedRealtime() - event.timestamp / 1_000_000L
+        return Reading(event.values[0].toLong(), System.currentTimeMillis() - age.coerceAtLeast(0))
+    }
+
+    private suspend fun readCounter(ctx: Context): Reading? {
         val sm = ctx.getSystemService(Context.SENSOR_SERVICE) as SensorManager
         val sensor = sm.getDefaultSensor(Sensor.TYPE_STEP_COUNTER) ?: return null
         return withTimeoutOrNull(5_000) {
@@ -175,7 +169,7 @@ object Steps {
                 val l = object : SensorEventListener {
                     override fun onSensorChanged(e: SensorEvent) {
                         sm.unregisterListener(this)
-                        if (cont.isActive) cont.resume(e.values[0])
+                        if (cont.isActive) cont.resume(reading(e))
                     }
 
                     override fun onAccuracyChanged(s: Sensor?, a: Int) {}
@@ -186,33 +180,61 @@ object Steps {
         }
     }
 
-    /**
-     * Прибавляет к сегодняшним шагам разницу с прошлым замером датчика.
-     * После перезагрузки счётчик начинается с нуля — тогда прибавляется само значение.
-     */
-    private suspend fun sampleSensor(ctx: Context): Int? {
-        if (!hasSensor(ctx) || !sensorAllowed(ctx)) return null
-        val value = readCounter(ctx)?.toLong() ?: return null
-        val s = Graph.prefs.now()
-        val today = Dates.today()
-        val delta = when {
-            s.sensorLast < 0 -> 0L
-            value < s.sensorLast -> value
-            else -> value - s.sensorLast
+    private val sensorLock = Mutex()
+
+    suspend fun trackWhileVisible(ctx: Context) {
+        if (!sensorAllowed(ctx)) return
+        val manager = ctx.getSystemService(Context.SENSOR_SERVICE) as SensorManager
+        val sensor = manager.getDefaultSensor(Sensor.TYPE_STEP_COUNTER) ?: return
+        callbackFlow<Reading> {
+            val listener = object : SensorEventListener {
+                override fun onSensorChanged(event: SensorEvent) { trySend(reading(event)) }
+                override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
+            }
+            if (!manager.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_NORMAL)) close()
+            awaitClose { manager.unregisterListener(listener) }
+        }.conflate().collect { sample ->
+            withContext(Dispatchers.Default) { sampleSensor(ctx, sample) }
         }
-        val daySteps = (if (s.sensorDay == today) s.sensorSteps else 0) + delta.toInt()
-        val hour = java.time.LocalTime.now().hour
-        Graph.prefs.update {
-            it.copy(
-                sensorLast = value, sensorDay = today, sensorSteps = daySteps,
-                sensorHours = StepHours.add(it.sensorHours, today, hour, delta.toInt()),
-            )
-        }
-        return daySteps
     }
 
-    private suspend fun store(day: Long, steps: Int, source: String) {
-        if (steps <= 0) return
+    private suspend fun sampleSensor(ctx: Context, live: Reading? = null): Int? = sensorLock.withLock {
+        if (!hasSensor(ctx) || !sensorAllowed(ctx)) return@withLock null
+        val sample = live ?: readCounter(ctx) ?: return@withLock null
+        val s = Graph.prefs.now()
+        if (!s.stepsSensor) return@withLock null
+        val elapsed = sample.time - s.sensorTime
+        val today = Dates.today()
+        val saved = if (s.sensorDay == today) s.sensorSteps else 0
+        if (elapsed < 0 || (live != null && elapsed < 20_000)) return@withLock saved
+        val reset = sample.count < s.sensorLast
+        val delta = when {
+            s.sensorLast < 0 -> 0
+            reset -> sample.count.toInt()
+            else -> (sample.count - s.sensorLast).toInt()
+        }
+        val daySteps = saved + delta
+        val hour = Dates.minutesOf(sample.time) / 60
+        val cadence = if (reset) null else Movement.cadence(delta, elapsed)
+        val pace = if (cadence != null && cadence in 60..140) {
+            WalkEnergy.speedKmh(cadence.toDouble(), Graph.dao.profileNow()?.heightCm)
+        } else null
+        Graph.prefs.update {
+            it.copy(
+                sensorLast = sample.count, sensorTime = sample.time, sensorDay = today, sensorSteps = daySteps,
+                sensorHours = StepHours.add(it.sensorHours, today, hour, delta),
+                sensorCadence = Movement.sensorInterval(it.sensorCadence, today, hour, delta, cadence),
+                walkPace = if (pace == null) it.walkPace else (it.walkPace * 0.8 + pace * 0.2).coerceIn(2.5, 8.0),
+            )
+        }
+        if (delta > 0 || live == null) store(today, daySteps, "датчик телефона")
+        daySteps
+    }
+
+    private val storeLock = Mutex()
+
+    private suspend fun store(day: Long, steps: Int, source: String) = storeLock.withLock {
+        if (steps <= 0) return@withLock
         val d = Graph.dao.dayLogNow(day) ?: DayLog(day)
         if (steps > d.steps) Graph.dao.upsertDayLog(d.copy(steps = steps))
         Graph.prefs.update { it.copy(stepsSyncedAt = System.currentTimeMillis(), stepsSource = source) }
@@ -223,10 +245,7 @@ object Steps {
 
     suspend fun sync(ctx: Context): Int? {
         val r = syncInner(ctx)
-        if (System.currentTimeMillis() - paceCheckedAt > 6 * 3600_000L) {
-            paceCheckedAt = System.currentTimeMillis()
-            runCatching { updatePace(ctx) }.onFailure { Log.w(TAG, "pace", it) }
-        }
+        runCatching { updatePace(ctx) }.onFailure { Log.w(TAG, "pace", it) }
         runCatching { Widgets.refresh(ctx) }
         return r
     }
@@ -244,7 +263,7 @@ object Steps {
         }
         if (s.stepsSensor) {
             runCatching { sampleSensor(ctx) }
-                .onSuccess { v -> if (v != null) { store(Dates.today(), v, "датчик телефона"); today = maxOf(today ?: 0, v) } }
+                .onSuccess { v -> if (v != null) { today = maxOf(today ?: 0, v) } }
                 .onFailure { Log.w(TAG, "sensor", it) }
         }
         return today

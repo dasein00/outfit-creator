@@ -14,19 +14,18 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.navigation.NavHostController
 import com.dasein.poryadok.Graph
+import com.dasein.poryadok.data.Settings
+import com.dasein.poryadok.logic.Movement
+import com.dasein.poryadok.ui.more.HourlyCard
+import androidx.compose.ui.draw.clip
+import java.time.LocalDateTime
 import com.dasein.poryadok.logic.Dates
 import com.dasein.poryadok.logic.Energy
 import com.dasein.poryadok.ui.common.Bar
@@ -35,16 +34,13 @@ import com.dasein.poryadok.ui.common.Donut
 import com.dasein.poryadok.ui.common.FitText
 import com.dasein.poryadok.ui.common.Gap
 import com.dasein.poryadok.ui.common.Glyphs
-import com.dasein.poryadok.ui.common.Screen
 import com.dasein.poryadok.ui.common.SectionTitle
-import com.dasein.poryadok.ui.common.Segments
 import com.dasein.poryadok.ui.common.Text
 import com.dasein.poryadok.ui.common.Tile
 import com.dasein.poryadok.ui.common.btnLabel
 import com.dasein.poryadok.ui.common.observe
 import com.dasein.poryadok.ui.theme.LocalExtra
 import com.dasein.poryadok.ui.theme.Palette
-import kotlinx.coroutines.flow.map
 
 /** Из чего сложились сожжённые калории за день: покой, шаги и активность, силовые, кардио, прочее. */
 private data class Split(val rest: Int, val steps: Int, val strength: Int, val cardio: Int, val other: Int) {
@@ -55,9 +51,46 @@ private data class Split(val rest: Int, val steps: Int, val strength: Int, val c
 private val STRENGTH = setOf("Силовая", "Турник")
 private val OTHER = setOf("Йога", "Растяжка", "Другое")
 
+private fun partsFor(shown: Split): List<Triple<String, Int, Color>> {
+    return listOf(
+        Triple("Базовый обмен", shown.rest, Palette.item(0)),
+        Triple("Ходьба, бег и другая активность", shown.steps, Palette.item(2)),
+        Triple("Силовые тренировки", shown.strength, Palette.item(4)),
+        Triple("Кардионагрузки", shown.cardio, Palette.item(6)),
+        Triple("Йога, растяжка и прочее", shown.other, Palette.item(8)),
+    ).filter { it.second > 0 || it.first == "Базовый обмен" }
+}
+
+@Composable
+private fun EnergyRing(shown: Split) {
+    val extra = LocalExtra.current
+    val parts = partsFor(shown)
+    Tile {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Donut(parts.filter { it.second > 0 }.map { it.second.toFloat() to it.third }, size = 116.dp) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    FitText("${shown.total}", Modifier.size(width = 66.dp, height = 28.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                    Text("ккал", fontSize = 12.sp, color = extra.dim)
+                }
+            }
+            Column(Modifier.weight(1f).padding(start = 14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                parts.forEach { (title, v, c) ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(10.dp).clip(CircleShape).background(c))
+                        Text(title, Modifier.weight(1f).padding(start = 6.dp), fontSize = 12.sp, maxLines = 2)
+                        Text("$v", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
+        }
+    }
+}
+
 /** Метаболизм: сколько организм сжигает на жизнедеятельность (покой), на шаги и на силовые и кардио тренировки. */
 @Composable
-fun MetabolismScreen(nav: NavHostController, header: @Composable () -> Unit = {}) {
+internal fun MetabolismScreen(
+    settings: Settings, now: LocalDateTime, selectedDay: Long, activity: Map<Long, Movement.Day>, onDay: (Long) -> Unit,
+) {
     val extra = LocalExtra.current
     val dao = Graph.dao
     val logs by observe(emptyList()) { dao.dayLogs() }
@@ -66,9 +99,9 @@ fun MetabolismScreen(nav: NavHostController, header: @Composable () -> Unit = {}
     val energy by observe(emptyList()) { Graph.extra.dayEnergy() }
     val profile by observe(null) { dao.profile() }
     val bmr by observe(null) { Graph.extra.lastBmrFlow() }
-    val pace by observe(4.8) { Graph.prefs.settings.map { it.walkPace } }
+    val fraction = now.toLocalTime().toSecondOfDay() / 86400.0
 
-    val today = Dates.today()
+    val today = now.toLocalDate().toEpochDay()
     val kg = weights.lastOrNull()?.kg ?: profile?.startWeight ?: 70.0
     val restDay = profile?.let { Energy.restDay(bmr, it.male, it.heightCm, it.age, kg) } ?: 0.0
     fun split(day: Long): Split {
@@ -79,7 +112,7 @@ fun MetabolismScreen(nav: NavHostController, header: @Composable () -> Unit = {}
         val cardio = ws.sumOf { it.kcal } - strength - other
         val b = Energy.burned(
             logs.firstOrNull { it.day == day }?.steps ?: 0, kg, ws.sumOf { it.kcal }, energy.firstOrNull { it.day == day }?.activeKcal,
-            profile?.heightCm, pace, restDay, if (day == today) Energy.dayFractionNow() else 1.0,
+            profile?.heightCm, settings.walkPace, restDay, if (day == today) fraction else 1.0, activity[day],
         )
         return Split(b.rest, b.activity, strength, cardio, other)
     }
@@ -88,75 +121,60 @@ fun MetabolismScreen(nav: NavHostController, header: @Composable () -> Unit = {}
     val perDay = days.map { split(it) }
     val shown = perDay.reduce { a, b -> a + b }
 
-    val parts = listOf(
-        Triple("Базовый обмен", shown.rest, Palette.item(0)),
-        Triple("Ходьба и бытовая активность", shown.steps, Palette.item(2)),
-        Triple("Силовые тренировки", shown.strength, Palette.item(4)),
-        Triple("Кардионагрузки", shown.cardio, Palette.item(6)),
-        Triple("Йога, растяжка и прочее", shown.other, Palette.item(8)),
-    ).filter { it.second > 0 || it.first == "Базовый обмен" }
+    val parts = partsFor(shown)
+    val daily = split(selectedDay)
+    val hourly = Movement.hourly(daily.rest, if (selectedDay == today) fraction else 1.0, activity.getValue(selectedDay))
+    val unassigned = daily.total - hourly.sum().toInt()
 
-    Screen("Метаболизм", onBack = { nav.popBackStack() }) { pad ->
-        Column(Modifier.padding(pad).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
-            header()
-            Gap(8.dp)
-            com.dasein.poryadok.ui.common.PeriodChooser(period)
-            Gap(12.dp)
-            Tile {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Donut(parts.map { it.second.toFloat().coerceAtLeast(0.0001f) to it.third }) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            FitText("${shown.total}", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-                            Text("ккал", fontSize = 12.sp, color = extra.dim)
-                        }
-                    }
-                    Column(Modifier.weight(1f).padding(start = 14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        parts.forEach { (title, v, c) ->
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Box(Modifier.size(10.dp).clip(CircleShape).background(c))
-                                Text(title, Modifier.weight(1f).padding(start = 6.dp), fontSize = 12.sp, maxLines = 2)
-                                Text("$v", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                            }
-                        }
-                    }
-                }
+    Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
+        Gap(8.dp)
+        Text("Сожжено · ${Dates.label(selectedDay, today)}", fontWeight = FontWeight.SemiBold)
+        Gap(6.dp)
+        EnergyRing(daily)
+        HourlyCard(today, selectedDay, onDay, hourly, { i -> "${hourly[i].toInt()} ккал" }) {
+            if (unassigned > 0) {
+                Text("В итог включено $unassigned ккал без разбивки по часам.", color = extra.dim, fontSize = 12.sp)
             }
-            SectionTitle("Куда уходит энергия")
-            Tile {
-                parts.forEach { (title, v, c) ->
-                    val share = if (shown.total > 0) v.toFloat() / shown.total else 0f
-                    Row(Modifier.fillMaxWidth().padding(top = 6.dp)) {
-                        Text(title, Modifier.weight(1f), fontSize = 14.sp)
-                        Text("$v ккал · ${(share * 100).toInt()} %", fontSize = 13.sp, color = extra.dim)
-                    }
-                    Bar(share, c, Modifier.padding(top = 4.dp, bottom = 4.dp))
-                }
-                Text(
-                    "За выбранный период (${days.size} дн.). Сегодняшний день неполный: базовый обмен учитывается по мере прошедшего времени, за сутки он составит ${restDay.toInt()} ккал.",
-                    fontSize = 12.sp, color = extra.dim, modifier = Modifier.padding(top = 6.dp),
-                )
-            }
-            SectionTitle("Сожжено по дням")
-            Tile {
-                BarChart(
-                    perDay.map { it.total.toFloat() }, days.map { Dates.short(it) }, Palette.item(0), highlight = days.lastIndex, thin = true,
-                    target = restDay.toFloat().takeIf { it > 0 },
-                    format = { "${it.toInt()} ккал" },
-                    bubble = { i -> val s = perDay[i]; "${Dates.short(days[i])}: ${s.total} ккал\nбазовый обмен ${s.rest}\nходьба ${s.steps} · тренировки ${s.strength + s.cardio + s.other}" },
-                )
-                Text(btnLabel("Пунктир — ваш базовый обмен за сутки. Два пальца — масштаб, двойное касание — весь период."), fontSize = 12.sp, color = extra.dim, modifier = Modifier.padding(top = 6.dp))
-            }
-            SectionTitle("Как это считается")
-            Tile {
-                Text(
-                    (if (bmr != null) "Базовый обмен — энергия, которую организм тратит в состоянии покоя на дыхание, кровообращение и поддержание температуры тела. Взят из вашего последнего замера на весах: ${restDay.toInt()} ккал в сутки. "
-                    else "Базовый обмен — энергия, которую организм тратит в состоянии покоя на дыхание, кровообращение и поддержание температуры тела. Рассчитан по росту, возрасту, полу и массе тела (формула Миффлина — Сан-Жеора): ${restDay.toInt()} ккал в сутки. Внесите замер с весов, и значение станет точнее. ") +
-                        "Энергозатраты на ходьбу рассчитываются по числу шагов и темпу (или берутся из Health Connect, если часы насчитали больше). " +
-                        "Тренировочные затраты — калории из журнала тренировок: к силовым относятся «Силовая» и «Турник», остальные виды — к кардионагрузкам, а йога и растяжка учитываются отдельно.",
-                    fontSize = 13.sp, color = extra.dim,
-                )
-            }
-            Gap(24.dp)
         }
+        SectionTitle("За период")
+        com.dasein.poryadok.ui.common.PeriodChooser(period)
+        Gap(12.dp)
+        EnergyRing(shown)
+        SectionTitle("Куда уходит энергия")
+        Tile {
+            parts.forEach { (title, v, c) ->
+                val share = if (shown.total > 0) v.toFloat() / shown.total else 0f
+                Row(Modifier.fillMaxWidth().padding(top = 6.dp)) {
+                    Text(title, Modifier.weight(1f), fontSize = 14.sp)
+                    Text("$v ккал · ${(share * 100).toInt()} %", fontSize = 13.sp, color = extra.dim)
+                }
+                Bar(share, c, Modifier.padding(top = 4.dp, bottom = 4.dp))
+            }
+            Text(
+                "За выбранный период (${days.size} дн.). Сегодняшний день неполный: базовый обмен учитывается по мере прошедшего времени, за сутки он составит ${restDay.toInt()} ккал.",
+                fontSize = 12.sp, color = extra.dim, modifier = Modifier.padding(top = 6.dp),
+            )
+        }
+        SectionTitle("Сожжено по дням")
+        Tile {
+            BarChart(
+                perDay.map { it.total.toFloat() }, days.map { Dates.short(it) }, Palette.item(0), highlight = days.lastIndex, thin = true,
+                target = restDay.toFloat().takeIf { it > 0 },
+                format = { "${it.toInt()} ккал" },
+                bubble = { i -> val s = perDay[i]; "${Dates.short(days[i])}: ${s.total} ккал\nбазовый обмен ${s.rest}\nходьба ${s.steps} · тренировки ${s.strength + s.cardio + s.other}" },
+            )
+            Text(btnLabel("Пунктир — ваш базовый обмен за сутки. Два пальца — масштаб, двойное касание — весь период."), fontSize = 12.sp, color = extra.dim, modifier = Modifier.padding(top = 6.dp))
+        }
+        SectionTitle("Как это считается")
+        Tile {
+            Text(
+                (if (bmr != null) "Базовый обмен — энергия, которую организм тратит в состоянии покоя на дыхание, кровообращение и поддержание температуры тела. Взят из вашего последнего замера на весах: ${restDay.toInt()} ккал в сутки. "
+                else "Базовый обмен — энергия, которую организм тратит в состоянии покоя на дыхание, кровообращение и поддержание температуры тела. Рассчитан по росту, возрасту, полу и массе тела (формула Миффлина — Сан-Жеора): ${restDay.toInt()} ккал в сутки. Внесите замер с весов, и значение станет точнее. ") +
+                    "Для ходьбы и бега темп оценивается по частоте шагов и росту. Если время шагов неизвестно, используется средний темп. Если Health Connect показывает больший активный расход, разница входит в итог за день. " +
+                    "Тренировочные затраты — калории из журнала тренировок: к силовым относятся «Силовая» и «Турник», остальные виды — к кардионагрузкам, а йога и растяжка учитываются отдельно.",
+                fontSize = 13.sp, color = extra.dim,
+            )
+        }
+        Gap(24.dp)
     }
 }

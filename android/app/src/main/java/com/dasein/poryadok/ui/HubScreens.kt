@@ -48,6 +48,7 @@ import kotlinx.coroutines.flow.map
 import com.dasein.poryadok.data.MediaKind
 import com.dasein.poryadok.logic.Dates
 import com.dasein.poryadok.logic.Energy
+import com.dasein.poryadok.logic.Movement
 import com.dasein.poryadok.ui.calendar.CalendarScreen
 import com.dasein.poryadok.ui.common.Bar
 import com.dasein.poryadok.ui.common.Glyph
@@ -138,12 +139,13 @@ fun HealthHubScreen(nav: NavHostController) {
     val stepsGoal = profile?.stepsGoal ?: 8000
     val waterGoal = profile?.waterGoalMl ?: 2000
     val weight = weights.lastOrNull()
-    val pace by observe(4.8) { Graph.prefs.settings.map { it.walkPace } }
+    val stepSettings by observe(com.dasein.poryadok.data.Settings()) { Graph.prefs.settings }
     val bmrNow by observe(null) { Graph.extra.lastBmrFlow() }
     val burnedKg = weight?.kg ?: profile?.startWeight ?: 70.0
     val burned = Energy.burned(
-        steps, burnedKg, workouts.filter { it.day == today }.sumOf { it.kcal }, energy.firstOrNull { it.day == today }?.activeKcal, profile?.heightCm, pace,
+        steps, burnedKg, workouts.filter { it.day == today }.sumOf { it.kcal }, energy.firstOrNull { it.day == today }?.activeKcal, profile?.heightCm, stepSettings.walkPace,
         profile?.let { Energy.restDay(bmrNow, it.male, it.heightCm, it.age, burnedKg) } ?: 0.0, Energy.dayFractionNow(),
+        movement = Movement.day(stepSettings, today, steps, burnedKg, profile?.heightCm),
     )
     val lastSleep = sleep.maxByOrNull { it.day }?.takeIf { it.day >= today - 1 }
     val weekStart = Dates.weekStart(today)

@@ -11,7 +11,7 @@ import kotlin.math.roundToInt
  * иначе обмен покоя посчитался бы дважды (он уже входит в норму калорий).
  *
  * Скорость = частота шагов × длина шага. Длина шага ≈ 0,415 × рост (стандарт шагомеров).
- * Частота шагов берётся поминутно из Health Connect; если её нет — из вашего обычного темпа.
+ * Частота шагов оценивается по минутам Health Connect и коротким интервалам счётчика телефона.
  */
 object WalkEnergy {
     /** Скорость, км/ч → MET (Компендиум). Между точками — линейно. */
@@ -27,8 +27,6 @@ object WalkEnergy {
         8.0 to 8.3,   // 5,0 миль/ч, скоростная ходьба
     )
 
-    /** Темпы на выбор, км/ч. */
-    val PACES = listOf(3.2 to "Медленно", 4.0 to "Спокойно", 4.8 to "Обычно", 5.6 to "Бодро", 6.4 to "Быстро", 7.2 to "Очень быстро")
     const val DEFAULT_PACE = 4.8
 
     fun met(kmh: Double): Double {
@@ -45,14 +43,32 @@ object WalkEnergy {
     fun stepLength(heightCm: Double?): Double = if (heightCm != null && heightCm in 100.0..230.0) heightCm * 0.415 / 100 else 0.72
 
     /** Скорость при частоте [cadence] шагов в минуту, км/ч. */
-    fun speedKmh(cadence: Double, heightCm: Double?): Double = cadence * stepLength(heightCm) * 60 / 1000
+    fun speedKmh(cadence: Double, heightCm: Double?): Double = cadence * stride(cadence, heightCm) * 60 / 1000
+
+    fun stride(cadence: Double, heightCm: Double?): Double {
+        val running = ((cadence - 140) / 40).coerceIn(0.0, 1.0)
+        return stepLength(heightCm) * (1.0 + 0.32 * running)
+    }
+
+    // Для высокой частоты шагов продолжаем шкалу по разделу Running (pacompendium.com/running/).
+    fun movementMet(kmh: Double): Double = when {
+        kmh <= 8.0 -> met(kmh)
+        kmh <= 9.0 -> 8.3 + (kmh - 8.0) * 0.7
+        else -> 9.0 + (kmh.coerceAtMost(16.0) - 9.0) * 0.8
+    }
 
     /** Активные калории за [steps] шагов обычным темпом [paceKmh]. */
     fun kcalAtPace(steps: Int, weightKg: Double, heightCm: Double?, paceKmh: Double = DEFAULT_PACE): Double {
         if (steps <= 0) return 0.0
-        val pace = paceKmh.coerceIn(1.5, 8.0)
+        val pace = paceKmh.coerceIn(1.5, 16.0)
         val hours = steps * stepLength(heightCm) / 1000 / pace
-        return (met(pace) - 1) * weightKg * hours
+        return (movementMet(pace) - 1) * weightKg * hours
+    }
+
+    fun intervalKcal(steps: Int, cadence: Double, weightKg: Double, heightCm: Double?): Double {
+        if (steps <= 0 || cadence <= 0) return 0.0
+        val speed = speedKmh(cadence, heightCm).coerceAtLeast(1.5)
+        return (movementMet(speed) - 1) * weightKg * steps * stride(cadence, heightCm) / 1000 / speed
     }
 
     /** Разбор дня по минутам. */
@@ -71,23 +87,23 @@ object WalkEnergy {
      * расход минуты = (MET(скорость) − 1) × вес / 60. Минуты с ходьбой — от 60 шагов (≈ 2,5 км/ч и выше).
      */
     fun byMinutes(minutes: IntArray, weightKg: Double, heightCm: Double?): Day {
-        var kcal = 0.0; var walk = 0; var speedSum = 0.0; var slow = 0; var mod = 0; var brisk = 0; var steps = 0
+        var kcal = 0.0; var walk = 0; var speedSum = 0.0; var slow = 0; var mod = 0; var brisk = 0; var meters = 0.0
         for (s in minutes) {
             if (s <= 0) continue
-            steps += s
+            meters += s * stride(s.toDouble(), heightCm)
             val v = speedKmh(s.toDouble(), heightCm)
-            kcal += (met(v) - 1) * weightKg / 60
+            kcal += intervalKcal(s, s.toDouble(), weightKg, heightCm)
             if (s >= 60) {
                 walk++; speedSum += v
                 when { v < 4.0 -> slow++; v <= 5.6 -> mod++; else -> brisk++ }
             }
         }
-        return Day(kcal.roundToInt(), walk, if (walk > 0) speedSum / walk else 0.0, slow, mod, brisk, steps * stepLength(heightCm) / 1000)
+        return Day(kcal.roundToInt(), walk, if (walk > 0) speedSum / walk else 0.0, slow, mod, brisk, meters / 1000)
     }
 
     /** Обычный темп человека по минутам ходьбы (медиана скорости), если ходьбы набралось хотя бы 20 минут. */
     fun typicalPace(minutes: IntArray, heightCm: Double?): Double? {
-        val v = minutes.filter { it >= 60 }.map { speedKmh(it.toDouble(), heightCm) }.sorted()
+        val v = minutes.filter { it in 60..140 }.map { speedKmh(it.toDouble(), heightCm) }.sorted()
         if (v.size < 20) return null
         return ((v[v.size / 2] * 10).roundToInt() / 10.0).coerceIn(2.5, 8.0)
     }

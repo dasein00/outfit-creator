@@ -66,6 +66,7 @@ import com.dasein.poryadok.data.Settings
 import com.dasein.poryadok.data.TxnType
 import com.dasein.poryadok.logic.Dates
 import com.dasein.poryadok.logic.Energy
+import com.dasein.poryadok.logic.Movement
 import com.dasein.poryadok.logic.HabitSchedule
 import com.dasein.poryadok.logic.Money
 import com.dasein.poryadok.logic.plural
@@ -178,6 +179,7 @@ fun TodayScreen(nav: NavHostController, settings: Settings) {
                             val burned = Energy.burned(
                                 stepsNow, weightKg, workoutsAll.filter { it.day == today }.sumOf { it.kcal }, energyAll.firstOrNull { it.day == today }?.activeKcal, profile?.heightCm, settings.walkPace,
                                 profile?.let { Energy.restDay(bmrNow, it.male, it.heightCm, it.age, weightKg) } ?: 0.0, Energy.dayFractionNow(),
+                                movement = Movement.day(settings, today, stepsNow, weightKg, profile?.heightCm),
                             )
                             Row(Modifier.fillMaxWidth().evenRow(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Tile(Modifier.weight(1f).evenCell(), onClick = { nav.navigate(Routes.STEPS) }, padding = 12.dp, caps = false) {

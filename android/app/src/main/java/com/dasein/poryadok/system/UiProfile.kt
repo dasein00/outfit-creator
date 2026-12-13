@@ -85,14 +85,14 @@ object UiProfile {
         theme = s.theme, accent = s.accent, name = s.name, currency = s.currency,
         focusWork = s.focusWork, focusBreak = s.focusBreak, focusLong = s.focusLong,
         summaryHour = s.summaryHour, summaryOn = s.summaryOn, eveningReviewOn = s.eveningReviewOn,
-        walkPace = s.walkPace, walkPaceAuto = s.walkPaceAuto, talkSpheres = s.talkSpheres,
+        talkSpheres = s.talkSpheres,
     )
 
     private fun applySettings(cur: Settings, p: Settings) = cur.copy(
         theme = p.theme, accent = p.accent, name = p.name.ifBlank { cur.name }, currency = p.currency,
         focusWork = p.focusWork, focusBreak = p.focusBreak, focusLong = p.focusLong,
         summaryHour = p.summaryHour, summaryOn = p.summaryOn, eveningReviewOn = p.eveningReviewOn,
-        walkPace = p.walkPace, walkPaceAuto = p.walkPaceAuto, talkSpheres = p.talkSpheres,
+        talkSpheres = p.talkSpheres,
     )
 
     /** Это файл оформления (а не полная копия): внутри profile.json и нет manifest.json. */

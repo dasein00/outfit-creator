@@ -7,6 +7,7 @@ import com.dasein.poryadok.Graph
 import com.dasein.poryadok.data.TxnType
 import com.dasein.poryadok.logic.Dates
 import com.dasein.poryadok.logic.Energy
+import com.dasein.poryadok.logic.Movement
 import com.dasein.poryadok.logic.HabitSchedule
 import com.dasein.poryadok.logic.Nutrition
 import com.dasein.poryadok.logic.WeatherLogic
@@ -256,10 +257,14 @@ object WidgetModels {
         val steps = log?.steps ?: 0
         val stepsGoal = profile?.stepsGoal ?: 8000
         val lastW = dao.lastWeight()
+        val stepSettings = Graph.prefs.now()
+        val movementKg = lastW?.kg ?: profile?.startWeight ?: 70.0
+        val movementHeight = profile?.heightCm
         val burned = Energy.burned(
-            steps, lastW?.kg ?: profile?.startWeight ?: 70.0, dao.workoutKcalOn(today), Graph.extra.dayEnergyOf(today)?.activeKcal,
-            profile?.heightCm, Graph.prefs.now().walkPace,
+            steps, movementKg, dao.workoutKcalOn(today), Graph.extra.dayEnergyOf(today)?.activeKcal,
+            movementHeight, stepSettings.walkPace,
             Widgets.restKcalDay(), Energy.dayFractionNow(),
+            movement = Movement.day(stepSettings, today, steps, movementKg, movementHeight),
         ).total
 
         val rows = mutableListOf<WRow>()

@@ -6,7 +6,7 @@ import kotlin.math.roundToInt
 object Energy {
     /**
      * Активные калории за шаги по скорости ходьбы — метод MET (Компендиум физической активности), см. [WalkEnergy].
-     * [paceKmh] — обычный темп: определяется сам по минутам из Health Connect или задаётся в разделе «Шаги».
+     * [paceKmh] — обычный темп: определяется сам по минутам из Health Connect или коротким интервалам счётчика.
      */
     fun stepsKcal(steps: Int, weightKg: Double, heightCm: Double? = null, paceKmh: Double = WalkEnergy.DEFAULT_PACE): Int =
         WalkEnergy.kcalAtPace(steps, weightKg, heightCm, paceKmh).roundToInt()
@@ -33,8 +33,9 @@ object Energy {
         steps: Int, weightKg: Double, workoutsKcal: Int, hcActiveKcal: Int?,
         heightCm: Double? = null, paceKmh: Double = WalkEnergy.DEFAULT_PACE,
         restDayKcal: Double = 0.0, dayFraction: Double = 1.0,
+        movement: Movement.Day? = null,
     ): Burned {
-        val est = stepsKcal(steps, weightKg, heightCm, paceKmh)
+        val est = movement?.kcal ?: stepsKcal(steps, weightKg, heightCm, paceKmh)
         val act = maxOf(est, hcActiveKcal ?: 0)
         val rest = (restDayKcal * dayFraction.coerceIn(0.0, 1.0)).roundToInt()
         return Burned(act + workoutsKcal + rest, act, workoutsKcal, hcActiveKcal != null && hcActiveKcal >= est, rest, restDayKcal.roundToInt())

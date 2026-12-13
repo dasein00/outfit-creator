@@ -21,6 +21,9 @@ import com.dasein.poryadok.ui.Routes
 import com.dasein.poryadok.ui.LockScreen
 import com.dasein.poryadok.ui.theme.PoryadokTheme
 import kotlinx.coroutines.launch
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 
 object Lock {
     val unlocked = mutableStateOf(false)
@@ -53,6 +56,16 @@ class MainActivity : FragmentActivity() {
         setContent {
             val settings by Graph.prefs.settings.collectAsStateWithLifecycle(initialValue = null)
             val s = settings ?: return@setContent
+            val owner = LocalLifecycleOwner.current
+            androidx.compose.runtime.LaunchedEffect(owner, s.stepsSensor) {
+                if (s.stepsSensor) owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                    try {
+                        Steps.trackWhileVisible(applicationContext)
+                    } catch (_: SecurityException) {
+                        // Разрешение на физическую активность отозвано во время работы.
+                    }
+                }
+            }
             androidx.compose.runtime.LaunchedEffect(s.accent) {
                 com.dasein.poryadok.ui.theme.Palette.accents.getOrNull(s.accent)?.second?.let {
                     com.dasein.poryadok.system.IconSets.rememberAccent(applicationContext, it.toArgb())

@@ -16,10 +16,6 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
-import kotlinx.coroutines.flow.map
-import com.dasein.poryadok.ui.common.Pill
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -41,7 +37,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -65,6 +60,7 @@ import androidx.compose.material.icons.filled.Schedule
 import com.dasein.poryadok.ui.common.HourlyBarChart
 import com.dasein.poryadok.data.Settings as AppSettings
 import com.dasein.poryadok.logic.Dates
+import com.dasein.poryadok.logic.Movement
 import com.dasein.poryadok.system.Sber
 import com.dasein.poryadok.system.Steps
 import com.dasein.poryadok.ui.common.AppIcon
@@ -97,14 +93,15 @@ private fun OnResume(block: suspend () -> Unit) {
 }
 
 @Composable
-fun StepsScreen(nav: NavHostController, settings: AppSettings, header: @Composable () -> Unit = {}) {
+internal fun StepsScreen(
+    settings: AppSettings, today: Long, day: Long, movement: Movement.Day, onDay: (Long) -> Unit,
+) {
     val ctx = LocalContext.current
     val extra = LocalExtra.current
     val scope = rememberCoroutineScope()
     val dayLogs by observe(emptyList()) { Graph.dao.dayLogs() }
     val profile by observe(null) { Graph.dao.profile() }
     val goal = profile?.stepsGoal ?: 8000
-    val today = Dates.today()
     val todaySteps = dayLogs.firstOrNull { it.day == today }?.steps ?: 0
     var hcStatus by remember { mutableStateOf(Steps.HcStatus.UNAVAILABLE) }
     var hcGranted by remember { mutableStateOf(false) }
@@ -134,89 +131,84 @@ fun StepsScreen(nav: NavHostController, settings: AppSettings, header: @Composab
         if (ok) scope.launch { Graph.prefs.update { it.copy(stepsSensor = true) }; Steps.ensureScheduled(ctx); sync() }
     }
 
-    Screen("Шаги", onBack = { nav.popBackStack() }) { pad ->
-        Column(Modifier.padding(pad).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
-            header()
+    Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
+        Gap(8.dp)
+        Tile {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                ProgressRing(todaySteps / goal.coerceAtLeast(1).toFloat(), extra.ok, size = 96.dp, stroke = 9.dp) {
+                    AppIcon(Ic.heart, 30.dp, badge = false)
+                }
+                Column(Modifier.padding(start = 16.dp).weight(1f)) {
+                    Text(thousands(todaySteps), style = MaterialTheme.typography.headlineMedium)
+                    Text("из ${thousands(goal)} шагов сегодня", color = extra.dim, fontSize = 13.sp)
+                    Text("Синхронизация: ${ago(settings.stepsSyncedAt)}" + if (settings.stepsSource.isNotBlank()) " · ${settings.stepsSource}" else "", color = extra.dim, fontSize = 12.sp)
+                }
+            }
             Gap(8.dp)
-            Tile {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    ProgressRing(todaySteps / goal.coerceAtLeast(1).toFloat(), extra.ok, size = 96.dp, stroke = 9.dp) {
-                        AppIcon(Ic.heart, 30.dp, badge = false)
-                    }
-                    Column(Modifier.padding(start = 16.dp).weight(1f)) {
-                        Text(thousands(todaySteps), style = MaterialTheme.typography.headlineMedium)
-                        Text("из ${thousands(goal)} шагов сегодня", color = extra.dim, fontSize = 13.sp)
-                        Text("Синхронизация: ${ago(settings.stepsSyncedAt)}" + if (settings.stepsSource.isNotBlank()) " · ${settings.stepsSource}" else "", color = extra.dim, fontSize = 12.sp)
-                    }
-                }
-                Gap(8.dp)
-                Button(onClick = { sync() }, enabled = !syncing && (settings.stepsHc || settings.stepsSensor), modifier = Modifier.fillMaxWidth()) {
-                    Text(if (syncing) "Синхронизирую…" else "Синхронизировать сейчас")
-                }
+            Button(onClick = { sync() }, enabled = !syncing && (settings.stepsHc || settings.stepsSensor), modifier = Modifier.fillMaxWidth()) {
+                Text(if (syncing) "Синхронизирую…" else "Синхронизировать сейчас")
             }
-            Gap(10.dp)
-            val lastKg by observe<Double?>(null) { Graph.dao.weights().map { it.lastOrNull()?.kg } }
-            StepsByHour(today, dayLogs.firstOrNull { it.day == today }?.steps ?: 0, profile?.heightCm, lastKg ?: profile?.startWeight ?: 70.0, settings.stepsSyncedAt, settings)
-
-            SectionTitle("Шаги по дням")
-            val period = com.dasein.poryadok.ui.common.rememberPeriod("steps", 14)
-            com.dasein.poryadok.ui.common.PeriodChooser(period)
-            Gap(8.dp)
-            val days = period.days
-            BarChart(
-                days.map { d -> (dayLogs.firstOrNull { it.day == d }?.steps ?: 0).toFloat() },
-                days.map { Dates.day(it).dayOfMonth.toString() },
-                extra.danger, highlight = days.lastIndex, target = goal.toFloat(), thin = true,
-                format = { v -> chartNumber(v) + " " + com.dasein.poryadok.logic.plural(v.toInt(), "шаг", "шага", "шагов") },
-                bubble = { i -> Dates.full(days[i]) + "\n" + chartNumber((dayLogs.firstOrNull { it.day == days[i] }?.steps ?: 0).toFloat()) + " " + com.dasein.poryadok.logic.plural(dayLogs.firstOrNull { it.day == days[i] }?.steps ?: 0, "шаг", "шага", "шагов") },
-            )
-            Text("Нажмите на столбик — появится плашка с датой и шагами. Два пальца — масштаб, двойное касание — весь период. Пунктир — цель.", fontSize = 11.sp, color = extra.dim, modifier = Modifier.padding(top = 4.dp))
-
-            SectionTitle("Health Connect — любые фитнес-приложения")
-            Tile {
-                Hint("steps_hc_about", "Через Health Connect шаги приходят из Mi Fitness (Xiaomi Wear), Zepp Life, Google Fit, Samsung Health, Huawei Health и других. " +
-                        "На Poco F7 шаги, которые показывает виджет, считает приложение Xiaomi — включите в нём синхронизацию с Health Connect.", title = "Откуда берутся шаги")
-                Gap(8.dp)
-                val statusText = when (hcStatus) {
-                    Steps.HcStatus.AVAILABLE -> if (hcGranted) "Подключено" else "Доступно, нужно разрешение"
-                    Steps.HcStatus.NEEDS_UPDATE -> "Нужно обновить Health Connect"
-                    Steps.HcStatus.UNAVAILABLE -> "Health Connect не найден"
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(statusText, Modifier.weight(1f), fontWeight = FontWeight.SemiBold, color = if (hcGranted) extra.ok else MaterialTheme.colorScheme.onSurface)
-                    if (hcGranted) Switch(settings.stepsHc, { on -> io { Graph.prefs.update { it.copy(stepsHc = on) }; Steps.ensureScheduled(ctx) } })
-                }
-                Gap(6.dp)
-                when {
-                    hcStatus == Steps.HcStatus.AVAILABLE && !hcGranted ->
-                        Button(onClick = { hcLauncher.launch(Steps.HC_PERMISSIONS) }, Modifier.fillMaxWidth()) { Text(btnLabel("Разрешить чтение шагов")) }
-                    hcStatus != Steps.HcStatus.AVAILABLE ->
-                        OutlinedButton(onClick = { openStore(ctx, "com.google.android.apps.healthdata") }, Modifier.fillMaxWidth()) { Text(btnLabel("Установить Health Connect")) }
-                }
-                Hint("steps_hc_howto", "Как включить в Mi Fitness: Профиль → значок настроек → «Health Connect» (или «Сторонние сервисы») → разрешить запись шагов. " +
-                        "В Google Fit: Профиль → Настройки → Health Connect.", Modifier.padding(top = 8.dp), title = "Как включить в Mi Fitness и Google Fit")
-            }
-
-            SectionTitle("Датчик шагов телефона")
-            Tile {
-                val hasSensor = remember { Steps.hasSensor(ctx) }
-                Text(
-                    if (hasSensor) "Телефон сам считает шаги. DASEIN снимает показания раз в 15 минут — отдельное приложение не нужно. Считается с момента включения."
-                    else "В этом телефоне нет аппаратного счётчика шагов — используйте Health Connect.",
-                    fontSize = 13.sp,
-                )
-                if (hasSensor) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
-                    Text(btnLabel("Считать шаги датчиком"), Modifier.weight(1f))
-                    Switch(settings.stepsSensor && sensorOk, { on ->
-                        if (on && !sensorOk && Build.VERSION.SDK_INT >= 29) activityLauncher.launch(Manifest.permission.ACTIVITY_RECOGNITION)
-                        else io { Graph.prefs.update { it.copy(stepsSensor = on) }; Steps.ensureScheduled(ctx); if (on) Steps.sync(ctx) }
-                    })
-                }
-            }
-            Hint("steps_both", "Если включены оба источника, за день берётся большее значение. Шаги также можно ввести вручную в «Питание» раздела «Здоровье».", Modifier.padding(vertical = 12.dp), title = "Если источников два")
-            HowTo("steps")
-            Gap(40.dp)
         }
+        StepsByHour(today, day, movement, onDay)
+
+        SectionTitle("Шаги по дням")
+        val period = com.dasein.poryadok.ui.common.rememberPeriod("steps", 14)
+        com.dasein.poryadok.ui.common.PeriodChooser(period)
+        Gap(8.dp)
+        val days = period.days
+        BarChart(
+            days.map { d -> (dayLogs.firstOrNull { it.day == d }?.steps ?: 0).toFloat() },
+            days.map { Dates.day(it).dayOfMonth.toString() },
+            extra.danger, highlight = days.lastIndex, target = goal.toFloat(), thin = true,
+            format = { v -> chartNumber(v) + " " + com.dasein.poryadok.logic.plural(v.toInt(), "шаг", "шага", "шагов") },
+            bubble = { i -> Dates.full(days[i]) + "\n" + chartNumber((dayLogs.firstOrNull { it.day == days[i] }?.steps ?: 0).toFloat()) + " " + com.dasein.poryadok.logic.plural(dayLogs.firstOrNull { it.day == days[i] }?.steps ?: 0, "шаг", "шага", "шагов") },
+        )
+        Text("Нажмите на столбик — появится плашка с датой и шагами. Два пальца — масштаб, двойное касание — весь период. Пунктир — цель.", fontSize = 11.sp, color = extra.dim, modifier = Modifier.padding(top = 4.dp))
+
+        SectionTitle("Health Connect — любые фитнес-приложения")
+        Tile {
+            Hint("steps_hc_about", "Через Health Connect шаги приходят из Mi Fitness (Xiaomi Wear), Zepp Life, Google Fit, Samsung Health, Huawei Health и других. " +
+                    "На Poco F7 шаги, которые показывает виджет, считает приложение Xiaomi — включите в нём синхронизацию с Health Connect.", title = "Откуда берутся шаги")
+            Gap(8.dp)
+            val statusText = when (hcStatus) {
+                Steps.HcStatus.AVAILABLE -> if (hcGranted) "Подключено" else "Доступно, нужно разрешение"
+                Steps.HcStatus.NEEDS_UPDATE -> "Нужно обновить Health Connect"
+                Steps.HcStatus.UNAVAILABLE -> "Health Connect не найден"
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(statusText, Modifier.weight(1f), fontWeight = FontWeight.SemiBold, color = if (hcGranted) extra.ok else MaterialTheme.colorScheme.onSurface)
+                if (hcGranted) Switch(settings.stepsHc, { on -> io { Graph.prefs.update { it.copy(stepsHc = on) }; Steps.ensureScheduled(ctx) } })
+            }
+            Gap(6.dp)
+            when {
+                hcStatus == Steps.HcStatus.AVAILABLE && !hcGranted ->
+                    Button(onClick = { hcLauncher.launch(Steps.HC_PERMISSIONS) }, Modifier.fillMaxWidth()) { Text(btnLabel("Разрешить чтение шагов")) }
+                hcStatus != Steps.HcStatus.AVAILABLE ->
+                    OutlinedButton(onClick = { openStore(ctx, "com.google.android.apps.healthdata") }, Modifier.fillMaxWidth()) { Text(btnLabel("Установить Health Connect")) }
+            }
+            Hint("steps_hc_howto", "Как включить в Mi Fitness: Профиль → значок настроек → «Health Connect» (или «Сторонние сервисы») → разрешить запись шагов. " +
+                    "В Google Fit: Профиль → Настройки → Health Connect.", Modifier.padding(top = 8.dp), title = "Как включить в Mi Fitness и Google Fit")
+        }
+
+        SectionTitle("Датчик шагов телефона")
+        Tile {
+            val hasSensor = remember { Steps.hasSensor(ctx) }
+            Text(
+                if (hasSensor) "Телефон сам считает шаги. При открытом приложении темп оценивается по частоте шагов. В фоне показания приходят примерно раз в 15 минут. Для шагов без точного времени используется средний темп."
+                else "В этом телефоне нет аппаратного счётчика шагов — используйте Health Connect.",
+                fontSize = 13.sp,
+            )
+            if (hasSensor) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
+                Text(btnLabel("Считать шаги датчиком"), Modifier.weight(1f))
+                Switch(settings.stepsSensor && sensorOk, { on ->
+                    if (on && !sensorOk && Build.VERSION.SDK_INT >= 29) activityLauncher.launch(Manifest.permission.ACTIVITY_RECOGNITION)
+                    else io { Graph.prefs.update { it.copy(stepsSensor = on) }; Steps.ensureScheduled(ctx); if (on) Steps.sync(ctx) }
+                })
+            }
+        }
+        Hint("steps_both", "Если включены оба источника, за день берётся большее значение. Шаги также можно ввести вручную в «Питание» раздела «Здоровье».", Modifier.padding(vertical = 12.dp), title = "Если источников два")
+        HowTo("steps")
+        Gap(40.dp)
     }
 }
 
@@ -335,98 +327,48 @@ fun SberScreen(nav: NavHostController, settings: AppSettings) {
 }
 
 
-/**
- * Шаги по часам за выбранный день: столбики с 0 до 23 часов, нажатие показывает «17:00–18:00 · 1 542 шага»,
- * ниже — итоги: время в движении, расстояние, калории и самый активный час.
- */
 @Composable
-private fun StepsByHour(today: Long, todayTotal: Int, heightCm: Double?, weightKg: Double, syncedAt: Long, settings: AppSettings) {
-    val ctx = LocalContext.current
+internal fun HourlyCard(
+    today: Long, day: Long, onDay: (Long) -> Unit,
+    values: List<Float>, subtitle: (Int) -> String, details: @Composable () -> Unit,
+) {
     val extra = LocalExtra.current
-    var day by remember { mutableStateOf(today) }
-    val hours by produceState<IntArray?>(null, day, syncedAt) { value = runCatching { Steps.hours(ctx, day) }.getOrNull() ?: IntArray(24) }
-    // Поминутные шаги из Health Connect — для расчёта калорий по реальной скорости каждой минуты.
-    val minutes by produceState<IntArray?>(null, day, syncedAt) { value = runCatching { Steps.readHcMinutes(ctx, day) }.getOrNull() }
     SectionTitle("По часам")
-    Tile {
+    Tile(padding = 12.dp) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = { day -= 1 }, enabled = day > today - com.dasein.poryadok.logic.StepHours.KEEP + 1) {
+            IconButton(onClick = { onDay(day - 1) }, enabled = day > today - com.dasein.poryadok.logic.StepHours.KEEP + 1) {
                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Предыдущий день")
             }
             Text(
                 if (day == today) "Сегодня" else if (day == today - 1) "Вчера" else Dates.full(day),
                 Modifier.weight(1f), fontWeight = FontWeight.SemiBold, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             )
-            IconButton(onClick = { day += 1 }, enabled = day < today) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Следующий день") }
+            IconButton(onClick = { onDay(day + 1) }, enabled = day < today) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Следующий день") }
         }
-        val h = hours
-        if (h == null) Text(btnLabel("Загружаю…"), color = extra.dim, fontSize = 13.sp)
-        else if (h.sum() == 0) Text(
-            "За этот день нет разбивки по часам. Она приходит из Health Connect, а с датчика телефона копится с этой версии приложения.",
-            color = extra.dim, fontSize = 13.sp, modifier = Modifier.padding(vertical = 12.dp),
-        ) else {
-            HourlyBarChart(
-                h.map { it.toFloat() }, extra.danger, height = 150.dp,
-                title = { i -> "%02d:00-%02d:00".format(i, (i + 1) % 24) },
-                subtitle = { i -> h[i].toString() + " " + com.dasein.poryadok.logic.plural(h[i], "шаг", "шага", "шагов") },
-            )
-            val sum = com.dasein.poryadok.logic.StepHours.summary(h, heightCm)
-            val total = maxOf(sum.total, if (day == today) todayTotal else 0)
-            Row(Modifier.fillMaxWidth().padding(top = 12.dp)) {
-                IconStat(Icons.Filled.Schedule, extra.ok, "${sum.activeMinutes / 60} ч ${sum.activeMinutes % 60} мин", "Длительность", Modifier.weight(1f))
-                IconStat(Icons.Filled.Place, extra.warn, "%.1f км".format(total * (sum.km / sum.total.coerceAtLeast(1))).replace('.', ','), "Расстояние", Modifier.weight(1f))
-                val walk = minutes?.takeIf { it.sum() > 0 }?.let { com.dasein.poryadok.logic.WalkEnergy.byMinutes(it, weightKg, heightCm) }
-                // Шаги, которых нет в поминутных данных (датчик телефона), считаются по обычному темпу.
-                val rest = (total - (minutes?.sum() ?: 0)).coerceAtLeast(0)
-                val kcal = (walk?.kcal ?: 0) + com.dasein.poryadok.logic.Energy.stepsKcal(if (walk != null) rest else total, weightKg, heightCm, settings.walkPace)
-                IconStat(Icons.Filled.LocalFireDepartment, extra.danger, "$kcal ккал", "Калории", Modifier.weight(1f))
-            }
-            if (sum.peakHour >= 0) Text(
-                "Самый активный час — %02d:00–%02d:00. Активных часов (от 250 шагов): %d.".format(sum.peakHour, (sum.peakHour + 1) % 24, sum.activeHours),
-                fontSize = 12.sp, color = extra.dim, modifier = Modifier.padding(top = 8.dp),
-            )
-            Text("Нажмите на столбик — появится плашка со временем и числом шагов за час.", fontSize = 11.sp, color = extra.dim, modifier = Modifier.padding(top = 4.dp))
-        }
-        // Темп и способ расчёта калорий видны всегда — даже если за день нет разбивки по часам.
-        WalkPaceBlock(minutes, weightKg, heightCm, settings)
+        HourlyBarChart(
+            values, extra.danger, height = 98.dp,
+            title = { i -> "%02d:00–%02d:00".format(i, (i + 1) % 24) },
+            subtitle = subtitle,
+        )
+        details()
     }
 }
 
-/** Темп и скорость ходьбы: откуда берётся расход калорий, разбор минут и выбор обычного темпа. */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun WalkPaceBlock(minutes: IntArray?, weightKg: Double, heightCm: Double?, settings: AppSettings) {
+private fun StepsByHour(today: Long, day: Long, movement: Movement.Day, onDay: (Long) -> Unit) {
     val extra = LocalExtra.current
-    val w = com.dasein.poryadok.logic.WalkEnergy
-    val day = minutes?.takeIf { it.sum() > 0 }?.let { w.byMinutes(it, weightKg, heightCm) }
-    Column(Modifier.fillMaxWidth().padding(top = 12.dp)) {
-        if (day != null && day.walkMinutes > 0) {
-            Text(
-                "Средняя скорость ходьбы %.1f км/ч · %d мин ходьбы".format(day.avgKmh, day.walkMinutes).replace('.', ','),
-                fontWeight = FontWeight.SemiBold, fontSize = 14.sp,
-            )
-            Row(Modifier.fillMaxWidth().padding(top = 6.dp)) {
-                HourStat("${day.slow} мин", "медленно\n< 4 км/ч", Modifier.weight(1f))
-                HourStat("${day.moderate} мин", "умеренно\n4–5,6 км/ч", Modifier.weight(1f))
-                HourStat("${day.brisk} мин", "бодро\n> 5,6 км/ч", Modifier.weight(1f))
-            }
+    val hours = movement.steps
+    HourlyCard(today, day, onDay, hours.map { it.toFloat() }, { i ->
+        "${hours[i]} " + com.dasein.poryadok.logic.plural(hours[i], "шаг", "шага", "шагов")
+    }) {
+        if (hours.sum() == 0) {
+            Text("За этот день нет разбивки по часам.", color = extra.dim, fontSize = 12.sp)
         }
-        Text(btnLabel("Обычный темп ходьбы"), fontSize = 13.sp, color = extra.dim, modifier = Modifier.padding(top = 10.dp, bottom = 4.dp))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Pill("Авто", settings.walkPaceAuto) { io { Graph.prefs.update { it.copy(walkPaceAuto = true) } } }
-            w.PACES.forEach { (kmh, name) ->
-                Pill("$name ${"%.1f".format(kmh).replace('.', ',')}", !settings.walkPaceAuto && kotlin.math.abs(settings.walkPace - kmh) < 0.05) {
-                    io { Graph.prefs.update { it.copy(walkPace = kmh, walkPaceAuto = false) } }
-                }
-            }
+        Row(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+            IconStat(Icons.Filled.Schedule, extra.ok, "${movement.minutes / 60} ч ${movement.minutes % 60} мин", "Длительность", Modifier.weight(1f))
+            IconStat(Icons.Filled.Place, extra.warn, "%.1f км".format(movement.km).replace('.', ','), "Расстояние", Modifier.weight(1f))
+            IconStat(Icons.Filled.LocalFireDepartment, extra.danger, "${movement.kcal} ккал", "Калории", Modifier.weight(1f))
         }
-        Text(
-            (if (settings.walkPaceAuto) "Сейчас: %.1f км/ч — определяется сам по минутам ходьбы из Health Connect. ".format(settings.walkPace).replace('.', ',') else "") +
-                "Калории считаются по скорости: расход в MET из «Компендиума физической активности» (Ainsworth и соавт.) " +
-                "для этой скорости, минус расход покоя, × вес × время. Скорость = шаги в минуту × длина шага (0,415 роста). " +
-                "Если есть данные Health Connect по минутам — каждая минута считается по своей скорости, иначе — по обычному темпу.",
-            fontSize = 11.sp, color = extra.dim, lineHeight = 15.sp, modifier = Modifier.padding(top = 6.dp),
-        )
     }
 }
 
@@ -442,15 +384,6 @@ private fun IconStat(icon: androidx.compose.ui.graphics.vector.ImageVector, tint
         Text(label, fontSize = 12.sp, color = LocalExtra.current.dim)
     }
 }
-
-@Composable
-private fun HourStat(value: String, label: String, modifier: Modifier) {
-    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(value, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
-        Text(label, fontSize = 12.sp, color = LocalExtra.current.dim, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-    }
-}
-
 
 /**
  * «Не распознано»: сообщения банка с суммой, которые встроенный разбор не понял. Отмечаете нужные —

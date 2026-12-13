@@ -39,13 +39,16 @@ data class Settings(
     val stepsHc: Boolean = false,
     /** Обычный темп ходьбы, км/ч — для расчёта калорий по шагам. */
     val walkPace: Double = 4.8,
-    /** Определять темп самому по минутам из Health Connect. */
+    /** Совместимость со старыми резервными копиями. */
     val walkPaceAuto: Boolean = true,
     val stepsSensor: Boolean = false,
     val sensorLast: Long = -1L,
     val sensorDay: Long = 0L,
     val sensorSteps: Int = 0,
     /** Шаги с датчика по часам за последние дни (см. StepHours). */
+    val sensorTime: Long = 0L,
+    val sensorCadence: String = "",
+    val hcMinutes: String = "",
     val sensorHours: String = "",
     val stepsSyncedAt: Long = 0L,
     val stepsSource: String = "",
@@ -97,6 +100,9 @@ class Prefs(private val context: Context) {
         val stepsSensor = booleanPreferencesKey("stepsSensor")
         val sensorLast = longPreferencesKey("sensorLast")
         val sensorDay = longPreferencesKey("sensorDay")
+        val sensorTime = longPreferencesKey("sensorTime")
+        val sensorCadence = stringPreferencesKey("sensorCadence")
+        val hcMinutes = stringPreferencesKey("hcMinutes")
         val sensorHours = stringPreferencesKey("sensorHours")
         val sensorSteps = intPreferencesKey("sensorSteps")
         val stepsSyncedAt = longPreferencesKey("stepsSyncedAt")
@@ -143,8 +149,10 @@ class Prefs(private val context: Context) {
         focusTaskId = this[K.focusTaskId] ?: 0,
         focusCycle = this[K.focusCycle] ?: 0,
         stepsHc = this[K.stepsHc] ?: false,
-        walkPace = this[K.walkPace] ?: 4.8,
-        walkPaceAuto = this[K.walkPaceAuto] ?: true,
+        walkPace = if (this[K.walkPaceAuto] == false) 4.8 else this[K.walkPace] ?: 4.8,
+        sensorTime = this[K.sensorTime] ?: 0L,
+        sensorCadence = this[K.sensorCadence] ?: "",
+        hcMinutes = this[K.hcMinutes] ?: "",
         stepsSensor = this[K.stepsSensor] ?: false,
         sensorLast = this[K.sensorLast] ?: -1L,
         sensorDay = this[K.sensorDay] ?: 0L,
@@ -193,7 +201,10 @@ class Prefs(private val context: Context) {
             p[K.focusCycle] = s.focusCycle
             p[K.stepsHc] = s.stepsHc
             p[K.walkPace] = s.walkPace
-            p[K.walkPaceAuto] = s.walkPaceAuto
+            p[K.walkPaceAuto] = true
+            p[K.sensorTime] = s.sensorTime
+            p[K.sensorCadence] = s.sensorCadence
+            p[K.hcMinutes] = s.hcMinutes
             p[K.stepsSensor] = s.stepsSensor
             p[K.sensorLast] = s.sensorLast
             p[K.sensorDay] = s.sensorDay
