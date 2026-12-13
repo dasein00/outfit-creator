@@ -91,19 +91,16 @@ private fun EnergyRing(shown: Split) {
 @Composable
 internal fun MetabolismScreen(
     settings: Settings, now: LocalDateTime, selectedDay: Long, activity: Map<Long, Movement.Day>, onDay: (Long) -> Unit,
+    logs: List<com.dasein.poryadok.data.DayLog>, profile: com.dasein.poryadok.data.BodyProfile?, kg: Double,
 ) {
     val extra = LocalExtra.current
     val dao = Graph.dao
-    val logs by observe(emptyList()) { dao.dayLogs() }
-    val weights by observe(emptyList()) { dao.weights() }
     val workouts by observe(emptyList()) { dao.workouts() }
     val energy by observe(emptyList()) { Graph.extra.dayEnergy() }
-    val profile by observe(null) { dao.profile() }
     val bmr by observe(null) { Graph.extra.lastBmrFlow() }
     val fraction = now.toLocalTime().toSecondOfDay() / 86400.0
 
     val today = now.toLocalDate().toEpochDay()
-    val kg = weights.lastOrNull()?.kg ?: profile?.startWeight ?: 70.0
     val restDay = profile?.let { Energy.restDay(bmr, it.male, it.heightCm, it.age, kg) } ?: 0.0
     fun split(day: Long): Split {
         val ws = workouts.filter { it.day == day }

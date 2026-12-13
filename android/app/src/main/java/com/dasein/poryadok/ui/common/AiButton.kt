@@ -36,7 +36,7 @@ fun AiButton(
                 Glyph(Glyphs.AI, 22.dp, badge = false)
                 Spacer(Modifier.width(8.dp))
                 Text(btnLabel(text))
-        }
+            }
         }
     }
     if (outlined) OutlinedButton(onClick = onClick, modifier = modifier, enabled = enabled && !busy, content = content)

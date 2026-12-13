@@ -161,10 +161,17 @@ routes=(
 )
 i=1
 for r in "${routes[@]}"; do
+  # Проверяем независимые глубокие ссылки сериями, без накопления сотни экранов в стеке.
+  if (( (i - 1) % 18 == 0 )); then
+    adb shell am force-stop "$PKG" || exit 1
+  fi
   adb shell "am start -n $PKG/.MainActivity --es route '$r'"
   sleep 4
   name=$(printf "%02d_%s" "$i" "$(echo "$r" | tr '?=/' '___')")
-  adb exec-out screencap -p > "shots/$name.png"
+  if ! timeout 18 adb exec-out screencap -p > "shots/$name.png" || [ ! -s "shots/$name.png" ]; then
+    echo "::error::No emulator screenshot at $name"
+    exit 1
+  fi
   i=$((i + 1))
 done
 
@@ -280,9 +287,9 @@ b=$(adb shell cat /sdcard/ui.xml | grep -o 'text="Талия"[^>]*bounds="[^"]*"
 if [ -n "$b" ]; then set -- $b; adb shell input tap $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 )); sleep 3; fi
 adb exec-out screencap -p > shots/93_measure_one.png
 
-adb logcat -d -b crash > shots/crash.txt || true
+timeout 20 adb logcat -d -b crash > shots/crash.txt || exit 1
 [ -s shots/crash.txt ] || echo "no crashes" > shots/crash.txt
-adb logcat -d | grep -E "AndroidRuntime|FATAL|Poryadok|poryadok|System.err" | tail -300 > shots/log.txt || true
+timeout 20 adb logcat -d | grep -E "AndroidRuntime|FATAL|Poryadok|poryadok|System.err" | tail -300 > shots/log.txt || true
 if adb shell pidof $PKG > /dev/null; then echo "APP ALIVE" > shots/status.txt; else echo "APP DEAD" > shots/status.txt; fi
 cat shots/status.txt
 echo "---- crash buffer ----"

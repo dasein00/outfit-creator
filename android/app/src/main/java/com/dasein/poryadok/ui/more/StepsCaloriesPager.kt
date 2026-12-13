@@ -1,5 +1,12 @@
 package com.dasein.poryadok.ui.more
 
+import com.dasein.poryadok.data.BodyProfile
+import com.dasein.poryadok.data.DayLog
+import com.dasein.poryadok.ui.common.LoadingRows
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dasein.poryadok.ui.common.activityBounds
 import com.dasein.poryadok.ui.Routes
 import androidx.compose.foundation.layout.Column
@@ -27,10 +34,16 @@ import com.dasein.poryadok.ui.common.Screen
 import com.dasein.poryadok.ui.common.SectionPager
 import androidx.compose.runtime.mutableIntStateOf
 import com.dasein.poryadok.ui.common.Segments
-import com.dasein.poryadok.ui.common.observe
 import com.dasein.poryadok.ui.health.MetabolismScreen
 import kotlinx.coroutines.delay
 import java.time.LocalDateTime
+
+private data class ActivitySnapshot(
+    val logs: List<DayLog>,
+    val profile: BodyProfile?,
+    val kg: Double,
+    val movement: Map<Long, Movement.Day>,
+)
 
 @Composable
 fun StepsCaloriesPager(nav: NavHostController, settings: Settings, start: Int) {
@@ -45,18 +58,19 @@ fun StepsCaloriesPager(nav: NavHostController, settings: Settings, start: Int) {
     val today = now.toLocalDate().toEpochDay()
     var offset by rememberSaveable { mutableLongStateOf(0L) }
     val day = today + offset
-    val logs by observe(emptyList()) { Graph.dao.dayLogs() }
-    val profile by observe(null) { Graph.dao.profile() }
-    val weights by observe(emptyList()) { Graph.dao.weights() }
-    val kg = weights.lastOrNull()?.kg ?: profile?.startWeight ?: 70.0
-    val height = profile?.heightCm
-    val activity = remember(settings, today, logs, kg, height) {
-        val totals = logs.associate { it.day to it.steps }
-        (0 until StepHours.KEEP).associate { ago ->
-            val date = today - ago
-            date to Movement.day(settings, date, totals[date] ?: 0, kg, height)
-        }
+    val snapshots = remember(today, settings.sensorHours, settings.sensorCadence, settings.hcMinutes, settings.walkPace) {
+        val dao = Graph.dao
+        combine(dao.dayLogs(), dao.profile(), dao.weights()) { logs, profile, weights ->
+            val kg = weights.lastOrNull()?.kg ?: profile?.startWeight ?: 70.0
+            val totals = logs.associate { it.day to it.steps }
+            val movement = (0 until StepHours.KEEP).associate { ago ->
+                val date = today - ago
+                date to Movement.day(settings, date, totals[date] ?: 0, kg, profile?.heightCm)
+            }
+            ActivitySnapshot(logs, profile, kg, movement)
+        }.flowOn(Dispatchers.Default)
     }
+    val snapshot by snapshots.collectAsStateWithLifecycle(initialValue = null)
     LaunchedEffect(day, settings.stepsHc) {
         if (settings.stepsHc) Steps.refreshMinutes(ctx, day)
     }
@@ -69,11 +83,16 @@ fun StepsCaloriesPager(nav: NavHostController, settings: Settings, start: Int) {
     Screen(options[tab].second, modifier = Modifier.activityBounds(bounds), onBack = { nav.popBackStack() }) { pad ->
         Column(Modifier.fillMaxSize().padding(pad)) {
             Segments(options, tab, { tab = it }, Modifier.padding(horizontal = 16.dp))
+            val data = snapshot
+            if (data == null || today !in data.movement) {
+                LoadingRows(Modifier.fillMaxSize())
+                return@Column
+            }
             SectionPager(listOf(0, 1), tab, { tab = it }, preload = 1) { page ->
                 if (page == 0) {
-                    StepsScreen(settings, today, day, activity.getValue(day), changeDay)
+                    StepsScreen(settings, today, day, data.movement.getValue(day), changeDay, data.logs, data.profile?.stepsGoal ?: 8000)
                 } else {
-                    MetabolismScreen(settings, now, day, activity, changeDay)
+                    MetabolismScreen(settings, now, day, data.movement, changeDay, data.logs, data.profile, data.kg)
                 }
             }
         }

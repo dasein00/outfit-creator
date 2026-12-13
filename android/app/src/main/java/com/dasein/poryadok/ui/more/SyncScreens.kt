@@ -97,13 +97,11 @@ private fun OnResume(block: suspend () -> Unit) {
 @Composable
 internal fun StepsScreen(
     settings: AppSettings, today: Long, day: Long, movement: Movement.Day, onDay: (Long) -> Unit,
+    dayLogs: List<com.dasein.poryadok.data.DayLog>, goal: Int,
 ) {
     val ctx = LocalContext.current
     val extra = LocalExtra.current
     val scope = rememberCoroutineScope()
-    val dayLogs by observe(emptyList()) { Graph.dao.dayLogs() }
-    val profile by observe(null) { Graph.dao.profile() }
-    val goal = profile?.stepsGoal ?: 8000
     val todaySteps = dayLogs.firstOrNull { it.day == today }?.steps ?: 0
     var hcStatus by remember { mutableStateOf(Steps.HcStatus.UNAVAILABLE) }
     var hcGranted by remember { mutableStateOf(false) }

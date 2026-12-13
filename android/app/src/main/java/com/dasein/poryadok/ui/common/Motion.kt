@@ -122,12 +122,15 @@ internal fun Modifier.fadeUp(order: Int = 0): Modifier {
     if (!LocalMotion.current) return this
     var seen by rememberSaveable { mutableStateOf(false) }
     val progress = remember { Animatable(if (seen) 1f else 0f) }
+    var done by remember { mutableStateOf(seen) }
     LaunchedEffect(Unit) {
         if (!seen) {
             seen = true
             progress.animateTo(1f, tween(Motion.Card, order.coerceIn(0, 4) * Motion.Step, Motion.settle))
+            done = true
         }
     }
+    if (done) return this
     return graphicsLayer {
         alpha = progress.value
         translationY = 8.dp.toPx() * (1f - progress.value)

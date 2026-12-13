@@ -4,7 +4,6 @@ import android.content.Context
 import android.os.BatteryManager
 import android.os.Build
 import android.os.PowerManager
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -20,10 +19,8 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.drop
-import kotlin.math.abs
 
 /** Панель вкладок остаётся снаружи. Значения вкладок могут отличаться от их порядка на экране. */
 @OptIn(ExperimentalFoundationApi::class)
@@ -68,10 +65,7 @@ internal fun SectionPager(
         flingBehavior = PagerDefaults.flingBehavior(state = pager, snapAnimationSpec = Motion.ease(if (animated) 300 else 0)),
     ) { page ->
         val value = values[page]
-        Column(Modifier.fillMaxSize().graphicsLayer {
-            val distance = abs(pager.currentPage - page + pager.currentPageOffsetFraction).coerceAtMost(1f)
-            alpha = if (animated) 1f - .18f * distance else 1f
-        }.then(pageModifier(value))) {
+        Column(Modifier.fillMaxSize().then(pageModifier(value))) {
             content(value)
         }
     }
