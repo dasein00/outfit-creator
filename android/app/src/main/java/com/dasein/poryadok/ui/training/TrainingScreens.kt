@@ -4,9 +4,7 @@ package com.dasein.poryadok.ui.training
 
 import com.dasein.poryadok.ui.common.evenCell
 import com.dasein.poryadok.ui.common.evenRow
-import com.dasein.poryadok.ui.common.swipeTabs
-import com.dasein.poryadok.ui.common.tabSlide
-import com.dasein.poryadok.ui.common.swipeTabsOf
+import com.dasein.poryadok.ui.common.SectionPager
 import android.content.Context
 import com.dasein.poryadok.ui.common.btnLabel
 import com.dasein.poryadok.ui.common.HowTo
@@ -217,7 +215,7 @@ fun TrainingScreen(nav: NavHostController, initialTab: Int = 0) {
             }
         },
     ) { pad ->
-        Column(Modifier.padding(pad).fillMaxSize().swipeTabs(tab, 5) { tab = it }) {
+        Column(Modifier.padding(pad).fillMaxSize()) {
             androidx.compose.material3.ScrollableTabRow(selectedTabIndex = tab, edgePadding = 12.dp, containerColor = MaterialTheme.colorScheme.background) {
                 listOf("Программы", "Упражнения", "История", "Прогресс", "Журнал").forEachIndexed { i, label ->
                     androidx.compose.material3.Tab(tab == i, onClick = { tab = i }, text = { Text(label) })
@@ -229,8 +227,8 @@ fun TrainingScreen(nav: NavHostController, initialTab: Int = 0) {
                     Text(btnLabel("Нажмите, чтобы продолжить"), fontSize = 12.sp, color = extra.dim)
                 }
             }
-            Column(Modifier.tabSlide(tab)) {
-                when (tab) {
+            SectionPager((0..4).toList(), tab, { tab = it }) { page ->
+                when (page) {
                     0 -> LazyColumn(contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 96.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         item {
                             Hint(

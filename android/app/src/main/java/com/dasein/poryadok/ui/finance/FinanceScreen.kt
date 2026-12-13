@@ -8,9 +8,7 @@ import com.dasein.poryadok.ui.common.evenRow
 import kotlinx.coroutines.launch
 import android.widget.Toast
 import com.dasein.poryadok.ui.common.cardViewport
-import com.dasein.poryadok.ui.common.swipeTabs
-import com.dasein.poryadok.ui.common.tabSlide
-import com.dasein.poryadok.ui.common.swipeTabsOf
+import com.dasein.poryadok.ui.common.SectionPager
 import com.dasein.poryadok.ui.common.FitText
 import com.dasein.poryadok.ui.common.btnLabel
 import androidx.compose.foundation.clickable
@@ -162,35 +160,35 @@ fun FinanceScreen(nav: NavHostController, settings: Settings, initialTab: Int, o
             ) { Icon(Icons.Default.Add, "Добавить") }
         },
     ) { pad ->
-        Column(Modifier.padding(pad).swipeTabs(tab, FIN_TABS.size) { tab = it }) {
+        Column(Modifier.padding(pad)) {
             ScrollableTabRow(selectedTabIndex = tab, edgePadding = 12.dp, containerColor = MaterialTheme.colorScheme.background) {
                 FIN_TABS.forEachIndexed { i, t ->
                     Tab(tab == i, onClick = { tab = i }, text = { Text(t) })
                 }
             }
-            // Месяц — для операций и бюджетов; у обзора, расходов, доходов и календаря свой выбор периода.
-            if (tab == 0 || tab == 6) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { ymText = ym.minusMonths(1).toString() }) { Icon(Icons.Default.ChevronLeft, "Раньше") }
-                Text(Dates.monthTitle(ym), Modifier.weight(1f), textAlign = TextAlign.Center, style = MaterialTheme.typography.titleMedium)
-                IconButton(onClick = { ymText = ym.plusMonths(1).toString() }) { Icon(Icons.Default.ChevronRight, "Позже") }
-            }
-            val range = Dates.monthRange(ym)
-            val month = txns.filter { it.day in range }
-            val monthNotes = nbNotes.filter { it.year == ym.year && it.month == ym.monthValue }
-            if (tab == 0 && monthNotes.isNotEmpty()) {
-                val undated = monthNotes.filter { it.kind == NoteKind.UNDATED_EXPENSE }
-                val written = monthNotes.filter { it.kind == NoteKind.WRITTEN_TOTAL }
-                Tile(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), padding = 10.dp) {
-                    Text(btnLabel("Тетрадь за месяц"), fontSize = 12.sp, color = LocalExtra.current.dim)
-                    Text(
-                        (if (undated.isNotEmpty()) "Расходы без даты: ${Money.format(undated.sumOf { it.amount ?: 0.0 }, cur)} (${undated.size})" else "") +
-                            (if (written.isNotEmpty()) (if (undated.isNotEmpty()) " · " else "") + written.joinToString { "${it.label} ${Money.format(it.amount ?: 0.0, cur)}" } else ""),
-                        fontSize = 13.sp, maxLines = 2,
-                    )
+            SectionPager(FIN_TABS.indices.toList(), tab, { tab = it }) { page ->
+                // Месяц — для операций и бюджетов; у обзора, расходов, доходов и календаря свой выбор периода.
+                if (page == 0 || page == 6) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = { ymText = ym.minusMonths(1).toString() }) { Icon(Icons.Default.ChevronLeft, "Раньше") }
+                    Text(Dates.monthTitle(ym), Modifier.weight(1f), textAlign = TextAlign.Center, style = MaterialTheme.typography.titleMedium)
+                    IconButton(onClick = { ymText = ym.plusMonths(1).toString() }) { Icon(Icons.Default.ChevronRight, "Позже") }
                 }
-            }
-            Column(Modifier.tabSlide(tab)) {
-                when (tab) {
+                val range = Dates.monthRange(ym)
+                val month = txns.filter { it.day in range }
+                val monthNotes = nbNotes.filter { it.year == ym.year && it.month == ym.monthValue }
+                if (page == 0 && monthNotes.isNotEmpty()) {
+                    val undated = monthNotes.filter { it.kind == NoteKind.UNDATED_EXPENSE }
+                    val written = monthNotes.filter { it.kind == NoteKind.WRITTEN_TOTAL }
+                    Tile(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), padding = 10.dp) {
+                        Text(btnLabel("Тетрадь за месяц"), fontSize = 12.sp, color = LocalExtra.current.dim)
+                        Text(
+                            (if (undated.isNotEmpty()) "Расходы без даты: ${Money.format(undated.sumOf { it.amount ?: 0.0 }, cur)} (${undated.size})" else "") +
+                                (if (written.isNotEmpty()) (if (undated.isNotEmpty()) " · " else "") + written.joinToString { "${it.label} ${Money.format(it.amount ?: 0.0, cur)}" } else ""),
+                            fontSize = 13.sp, maxLines = 2,
+                        )
+                    }
+                }
+                when (page) {
                     0 -> Operations(nav, month, cats, accounts, cur)
                     1 -> AccountsTab(nav, accounts, txns, cats, cur, onAlign = { align = true }, onStatement = { nav.navigate(STATEMENT_ROUTE) }) { editAccount = it }
                     // «Обзор»: итоги периода, затем метрики обзора, аналитики и инфографики — без повторов.

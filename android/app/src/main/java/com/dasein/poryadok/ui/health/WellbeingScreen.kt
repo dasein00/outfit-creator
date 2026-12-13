@@ -4,9 +4,7 @@ package com.dasein.poryadok.ui.health
 
 import com.dasein.poryadok.ui.common.evenCell
 import com.dasein.poryadok.ui.common.evenRow
-import com.dasein.poryadok.ui.common.swipeTabs
-import com.dasein.poryadok.ui.common.tabSlide
-import com.dasein.poryadok.ui.common.swipeTabsOf
+import com.dasein.poryadok.ui.common.SectionPager
 import com.dasein.poryadok.ui.common.HowTo
 import com.dasein.poryadok.ui.common.btnLabel
 import com.dasein.poryadok.ui.common.Hint
@@ -100,16 +98,18 @@ fun WellbeingScreen(nav: NavHostController, initialTab: Int) {
     // Раздел «Настроение» убран: остались «Сон» (1) и «Вода» (2).
     var tab by rememberSaveable(initialTab) { mutableStateOf(initialTab.coerceIn(1, 2)) }
     Screen(title = "Самочувствие", onBack = { nav.popBackStack() }) { pad ->
-        Column(Modifier.padding(pad).swipeTabsOf(listOf(1, 2), tab) { tab = it }) {
+        Column(Modifier.padding(pad)) {
             TabRow(selectedTabIndex = tab - 1, containerColor = MaterialTheme.colorScheme.background) {
                 listOf("Сон", "Вода").forEachIndexed { i, t -> Tab(tab == i + 1, onClick = { tab = i + 1 }, text = { Text(t) }) }
             }
-            Column(Modifier.tabSlide(tab - 1).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
-                when (tab) {
+            SectionPager(listOf(1, 2), tab, { tab = it },
+                pageModifier = { Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp) },
+            ) { page ->
+                when (page) {
                     1 -> SleepTab()
                     else -> WaterTab()
                 }
-                HowTo(listOf("mood", "sleep", "water")[tab])
+                HowTo(listOf("mood", "sleep", "water")[page])
                 Gap(80.dp)
             }
         }

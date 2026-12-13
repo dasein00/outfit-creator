@@ -1,5 +1,6 @@
 package com.dasein.poryadok.ui.wardrobe
 
+import com.dasein.poryadok.ui.common.SectionPager
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -134,12 +135,14 @@ fun WardrobePlannerContent(nav: NavHostController, modifier: Modifier = Modifier
             }
             TextButton(onClick = { day = today; tab = 0 }) { Text(btnLabel("Сегодня")) }
         }
-        if (tab == 0) DayView(
-            day, today, byDay, forecast, weather == null, weatherError,
-            onDay = { day = it }, onAdd = { pickFor = it }, onOpen = { openEditor(nav, outfit = it.id, view = true) }, onUnplan = { o, d -> unplan(o, d) },
-            onDress = { d, hint -> openEditor(nav, items = WardrobeWeather.pick(hint, allItems), planDay = d) },
-        )
-        else MonthView(today, day, byDay) { d -> day = d; tab = 0 }
+        SectionPager(listOf(0, 1), tab, { tab = it }) { page ->
+            if (page == 0) DayView(
+                day, today, byDay, forecast, weather == null, weatherError,
+                onDay = { day = it }, onAdd = { pickFor = it }, onOpen = { openEditor(nav, outfit = it.id, view = true) }, onUnplan = { o, d -> unplan(o, d) },
+                onDress = { d, hint -> openEditor(nav, items = WardrobeWeather.pick(hint, allItems), planDay = d) },
+            )
+            else MonthView(today, day, byDay) { d -> day = d; tab = 0 }
+        }
     }
     pickFor?.let { d ->
         PickOutfitDialog(outfits, d, onDismiss = { pickFor = null }, onNew = { pickFor = null; openEditor(nav, planDay = d) }) { o ->

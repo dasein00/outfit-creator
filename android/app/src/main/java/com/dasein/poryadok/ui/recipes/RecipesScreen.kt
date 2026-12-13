@@ -4,9 +4,7 @@ package com.dasein.poryadok.ui.recipes
 
 import androidx.compose.material.icons.filled.Add
 import com.dasein.poryadok.ui.common.cardViewport
-import com.dasein.poryadok.ui.common.swipeTabs
-import com.dasein.poryadok.ui.common.tabSlide
-import com.dasein.poryadok.ui.common.swipeTabsOf
+import com.dasein.poryadok.ui.common.SectionPager
 import androidx.compose.foundation.layout.Arrangement
 import com.dasein.poryadok.ui.common.btnLabel
 import com.dasein.poryadok.ui.common.HowTo
@@ -129,7 +127,7 @@ fun RecipesScreen(nav: NavHostController, initialTab: Int, initialMode: Int, emb
             )
         },
     ) { pad ->
-        Column(Modifier.padding(pad).fillMaxSize().swipeTabs(tab, RECIPE_TABS.size) { tab = it }) {
+        Column(Modifier.padding(pad).fillMaxSize()) {
             Text(
                 "Кулинарная книга: ${book.recipes.size} рецептов, меню и планирование питания", fontSize = 13.sp, color = LocalExtra.current.dim,
                 modifier = Modifier.padding(horizontal = 16.dp),
@@ -143,8 +141,8 @@ fun RecipesScreen(nav: NavHostController, initialTab: Int, initialMode: Int, emb
                 FullCenter { CircularProgressIndicator() }
                 return@Column
             }
-            Column(Modifier.tabSlide(tab)) {
-                when (tab) {
+            SectionPager(RECIPE_TABS.indices.toList(), tab, { tab = it }) { page ->
+                when (page) {
                     0 -> Catalog(nav, book)
                     1 -> MenuPlanner(nav, book, initialMode)
                     2 -> Catalog(nav, book, FAV)

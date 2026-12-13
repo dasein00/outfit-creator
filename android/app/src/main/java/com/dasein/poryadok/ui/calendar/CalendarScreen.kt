@@ -3,9 +3,7 @@
 package com.dasein.poryadok.ui.calendar
 
 import com.dasein.poryadok.ui.common.cardViewport
-import com.dasein.poryadok.ui.common.swipeTabs
-import com.dasein.poryadok.ui.common.tabSlide
-import com.dasein.poryadok.ui.common.swipeTabsOf
+import com.dasein.poryadok.ui.common.SectionPager
 import androidx.activity.compose.BackHandler
 import com.dasein.poryadok.ui.common.btnLabel
 import com.dasein.poryadok.ui.common.HowTo
@@ -134,7 +132,7 @@ fun CalendarScreen(nav: NavHostController, initialTab: Int, onBack: (() -> Unit)
             }
         },
     ) { pad ->
-        Column(Modifier.padding(pad).swipeTabsOf(listOf(0, 2, 3, 4, 1), tab) { tab = it }) {
+        Column(Modifier.padding(pad)) {
             androidx.compose.material3.ScrollableTabRow(
                 selectedTabIndex = when (tab) { 2 -> 1; 3 -> 2; 4 -> 3; 1 -> 4; else -> 0 }, containerColor = MaterialTheme.colorScheme.background, edgePadding = 8.dp,
             ) {
@@ -144,8 +142,8 @@ fun CalendarScreen(nav: NavHostController, initialTab: Int, onBack: (() -> Unit)
                 Tab(tab == 4, onClick = { tab = 4 }, text = { Text(btnLabel("Культура"), fontSize = 13.sp, maxLines = 1) })
                 Tab(tab == 1, onClick = { tab = 1 }, text = { Text(btnLabel("Напоминалки"), fontSize = 13.sp, maxLines = 1, softWrap = false) })
             }
-            Column(Modifier.tabSlide(listOf(0, 2, 3, 4, 1).indexOf(tab))) {
-                when (tab) {
+            SectionPager(listOf(0, 2, 3, 4, 1), tab, { tab = it }) { page ->
+                when (page) {
                     0 -> MonthView(nav, selected, onSelect = { selected = it }, onReminder = { editReminder = it }, onNewDay = { newDay = it })
                     2 -> HolidaysTab(nav, selected, onSelect = { selected = it })
                     3 -> HistoryTab(selected)

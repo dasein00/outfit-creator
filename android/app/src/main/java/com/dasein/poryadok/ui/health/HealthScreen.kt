@@ -4,9 +4,7 @@ package com.dasein.poryadok.ui.health
 
 import com.dasein.poryadok.ui.common.evenCell
 import com.dasein.poryadok.ui.common.evenRow
-import com.dasein.poryadok.ui.common.swipeTabs
-import com.dasein.poryadok.ui.common.tabSlide
-import com.dasein.poryadok.ui.common.swipeTabsOf
+import com.dasein.poryadok.ui.common.SectionPager
 import com.dasein.poryadok.ui.common.HowTo
 import com.dasein.poryadok.ui.common.btnLabel
 import com.dasein.poryadok.ui.common.Hint
@@ -140,7 +138,7 @@ fun HealthScreen(nav: NavHostController, initialTab: Int) {
     val current = weights.lastOrNull()?.kg ?: profile.startWeight
     val plan = Nutrition.plan(profile.input(current))
     Screen(title = "Здоровье и тело", onBack = { nav.popBackStack() }) { pad ->
-        Column(Modifier.padding(pad).swipeTabsOf(listOf(0, 1, 2, 5), tab) { tab = it }) {
+        Column(Modifier.padding(pad)) {
             // Калькулятор КБЖУ убран из вкладок; норма калорий по-прежнему считается по «Замерам».
             if (tab == 4) tab = 0
             // «Тренировки» переехали в раздел «Тренировки» → «Журнал»; старые ссылки ведут туда.
@@ -149,9 +147,11 @@ fun HealthScreen(nav: NavHostController, initialTab: Int) {
             ScrollableTabRow(selectedTabIndex = tabs.indexOfFirst { it.first == tab }.coerceAtLeast(0), edgePadding = 12.dp, containerColor = MaterialTheme.colorScheme.background) {
                 tabs.forEach { (i, t) -> Tab(tab == i, onClick = { tab = i }, text = { Text(t) }) }
             }
-            Column(Modifier.tabSlide(tabs.indexOfFirst { it.first == tab }).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
+            SectionPager(tabs.map { it.first }, tab, { tab = it },
+                pageModifier = { Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp) },
+            ) { page ->
                 if (profileOrNull == null) Text(btnLabel("Загрузка…"), Modifier.padding(16.dp), color = LocalExtra.current.dim)
-                else when (tab) {
+                else when (page) {
                     0 -> FoodTab(nav, plan, profile)
                     1 -> BodyTab(nav, profile, weights)
                     2 -> MeasureTab(nav, profileOrNull, current, plan)
@@ -159,7 +159,7 @@ fun HealthScreen(nav: NavHostController, initialTab: Int) {
                     4 -> CalcTab(profile, current, plan) { tab = 2 }
                     5 -> ProgressTab(weights)
                 }
-                if (profileOrNull != null) HowTo(listOf("food", "weight", "measure", "workout_tab", "calc", "progress")[tab])
+                if (profileOrNull != null) HowTo(listOf("food", "weight", "measure", "workout_tab", "calc", "progress")[page])
                 Gap(80.dp)
             }
         }

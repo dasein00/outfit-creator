@@ -298,7 +298,7 @@ fun AppearanceScreen(nav: NavHostController, settings: Settings, sec: String? = 
                 Column(Modifier.weight(1f)) {
                     Text(btnLabel("Анимация переходов"), fontWeight = FontWeight.SemiBold)
                     Text(
-                        "Подразделы плавно сменяют друг друга при свайпе влево-вправо и нажатии на вкладку. Сама выключается в режиме энергосбережения и при заряде ${com.dasein.poryadok.ui.common.TabAnim.LOW_BATTERY} % и меньше.",
+                        "При свайпе содержимое движется за пальцем. При нажатии на вкладку экран плавно сдвигается в нужную сторону.",
                         fontSize = 12.sp, color = extra.dim, lineHeight = 16.sp,
                     )
                 }

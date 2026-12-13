@@ -4,9 +4,7 @@ package com.dasein.poryadok.ui
 
 import androidx.compose.foundation.layout.height
 import com.dasein.poryadok.ui.common.cardViewport
-import com.dasein.poryadok.ui.common.swipeTabs
-import com.dasein.poryadok.ui.common.tabSlide
-import com.dasein.poryadok.ui.common.swipeTabsOf
+import com.dasein.poryadok.ui.common.SectionPager
 import com.dasein.poryadok.ui.common.FitText
 import com.dasein.poryadok.ui.common.btnLabel
 import androidx.compose.foundation.background
@@ -67,9 +65,9 @@ import com.dasein.poryadok.ui.theme.Palette
 /** Вкладка с переключателем сверху; вложенный экран не получает отступ под статус-бар повторно. */
 @Composable
 private fun TabbedHost(options: List<Pair<Int, String>>, tab: Int, onTab: (Int) -> Unit, content: @Composable (Int) -> Unit) {
-    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).swipeTabsOf(options.map { it.first }, tab, onTab)) {
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         Segments(options, tab, onTab, Modifier.statusBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp))
-        Box(Modifier.weight(1f).consumeWindowInsets(WindowInsets.statusBars).tabSlide(options.indexOfFirst { it.first == tab })) { content(tab) }
+        SectionPager(options.map { it.first }, tab, onTab, Modifier.weight(1f).consumeWindowInsets(WindowInsets.statusBars)) { page -> content(page) }
     }
 }
 

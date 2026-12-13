@@ -1,8 +1,6 @@
 package com.dasein.poryadok.ui.tutor
 
-import com.dasein.poryadok.ui.common.swipeTabs
-import com.dasein.poryadok.ui.common.tabSlide
-import com.dasein.poryadok.ui.common.swipeTabsOf
+import com.dasein.poryadok.ui.common.SectionPager
 import android.content.ClipData
 import com.dasein.poryadok.ui.common.btnLabel
 import android.content.ClipboardManager
@@ -81,12 +79,12 @@ fun TranslatorScreen(nav: NavHostController, initialTab: Int) {
     var tab by rememberSaveable(initialTab) { mutableIntStateOf(initialTab) }
     val sp = rememberSpeaker()
     Screen("Переводчик", onBack = { nav.popBackStack() }) { pad ->
-        Column(Modifier.padding(pad).swipeTabs(tab, 2) { tab = it }) {
+        Column(Modifier.padding(pad)) {
             TabRow(selectedTabIndex = tab, containerColor = MaterialTheme.colorScheme.background) {
                 Tab(tab == 0, onClick = { tab = 0 }, text = { Text(btnLabel("Перевод")) })
                 Tab(tab == 1, onClick = { tab = 1 }, text = { Text(btnLabel("Идиомы и фразы")) })
             }
-            Column(Modifier.tabSlide(tab)) { if (tab == 0) TranslateTab(sp) else PhrasesTab(sp) }
+            SectionPager(listOf(0, 1), tab, { tab = it }) { page -> if (page == 0) TranslateTab(sp) else PhrasesTab(sp) }
         }
     }
 }

@@ -1,7 +1,6 @@
 package com.dasein.poryadok.ui.wardrobe
 
-import com.dasein.poryadok.ui.common.swipeTabs
-import com.dasein.poryadok.ui.common.tabSlide
+import com.dasein.poryadok.ui.common.SectionPager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -143,13 +142,13 @@ fun WardrobeScreen(nav: NavHostController) {
         },
     ) { pad ->
         // Свайп влево/вправо листает «Одежда → Наряды → Календарь».
-        Column(Modifier.padding(pad).fillMaxSize().then(if (reorder) Modifier else Modifier.swipeTabs(tab, 3) { tab = it })) {
+        Column(Modifier.padding(pad).fillMaxSize()) {
             TabRow(selectedTabIndex = tab, containerColor = MaterialTheme.colorScheme.background) {
                 listOf("Одежда", "Наряды", "Календарь").forEachIndexed { i, t ->
                     Tab(tab == i, onClick = { tab = i }, text = { Text(btnLabel(t), fontWeight = if (tab == i) FontWeight.SemiBold else FontWeight.Normal) })
                 }
             }
-            Box(Modifier.weight(1f).tabSlide(tab)) { when (tab) {
+            SectionPager(listOf(0, 1, 2), tab, { tab = it }, Modifier.weight(1f), swipeEnabled = !reorder) { page -> when (page) {
                 0 -> ClothesTab(nav, allItems, wears, busy, reorder, { reorder = it }) { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
                 1 -> OutfitsTab(nav, outfits, today) { openEditor(nav, outfit = it.id, view = true) }
                 else -> WardrobePlannerContent(nav)
