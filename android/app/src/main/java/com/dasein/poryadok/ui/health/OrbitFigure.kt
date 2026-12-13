@@ -99,7 +99,7 @@ internal fun OrbitFigure(male: Boolean, selected: String?, modifier: Modifier) =
             onRelease = { it.webChromeClient = null; it.destroy() },
             update = { view ->
                 if (ready) {
-                    val region = JSONObject.quote(selected ?: "waist")
+                    val region = JSONObject.quote(selected.orEmpty())
                     view.evaluateJavascript("window.setFigure($degrees,$region,$accent,$ink)", null)
                 }
             },

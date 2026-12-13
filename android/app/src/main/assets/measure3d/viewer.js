@@ -1,6 +1,6 @@
 "use strict";
 
-// Coordinates in the GLB are in body heights, with the origin halfway up the figure.
+// Normalize the model to one body height, with the origin halfway up the figure.
 const canvas = document.querySelector("canvas");
 const male = location.search === "?male";
 // Keep the last frame in a regular canvas while WebView composites the page.
@@ -8,7 +8,7 @@ const display = canvas.getContext("2d");
 const surface = document.createElement("canvas");
 const gl = surface.getContext("webgl", {alpha: true, antialias: true, depth: true});
 let meshes, uniforms, texture;
-let angle = 0, selected = "waist", accent = [1, .72, .29], ink = [.15, .12, .09];
+let angle = 0, selected = "", accent = [1, .72, .29], ink = [.15, .12, .09];
 
 const levels = {
   head: [.061, .068], neck: [.152, .167], shoulder: [.215, .225], chest: [.266, .307],
@@ -27,8 +27,6 @@ function setupProgram() {
   const program = gl.createProgram();
   gl.attachShader(program, shader(gl.VERTEX_SHADER, `
     attribute vec3 position;
-    attribute vec4 pigment;
-    varying vec3 albedo;
     attribute vec3 normal;
     attribute vec2 longitude;
     varying vec2 meridian;
@@ -37,16 +35,17 @@ function setupProgram() {
     varying vec3 local;
     void main() {
       local = ${male ? "position / 1.72 - vec3(0., .5, 0.)" : "position"};
-      albedo = pigment.rgb;
       direction = normal;
       meridian = longitude;
       float x = rotation.x * local.x + rotation.y * local.z;
       float z = rotation.x * local.z - rotation.y * local.x;
-      gl_Position = vec4(x * viewport.x, local.y * viewport.y, -z, 1.);
+      // A slightly elevated camera exposes the instep and separates the toes.
+      float tilt = ${male ? ".073" : "0."};
+      float height = local.y * cos(tilt) - z * sin(tilt);
+      gl_Position = vec4(x * viewport.x, height * viewport.y, -z * cos(tilt) - local.y * sin(tilt), 1.);
     }`));
   gl.attachShader(program, shader(gl.FRAGMENT_SHADER, `
     precision highp float;
-    varying vec3 albedo;
     uniform sampler2D skin;
     uniform float level, band, marked;
     uniform vec3 accent, ink;
@@ -135,10 +134,17 @@ function setupProgram() {
       vec3 p = vec3(local.x,.5-local.y,local.z)*1000.;
       vec3 view = vec3(dot(rotation,n.xz),n.y,rotation.x*n.z-rotation.y*n.x);
       float light = .81+.22*max(0.,dot(view,vec3(-.44,.55,.71)))+.055*view.z;
-      vec3 color = male ? pow(albedo, vec3(1./2.2))*light : material(p,n)*light;
+      // The male mesh has a separate UV island for each anatomical surface.
+      vec3 color = male ? texture2D(skin, meridian).rgb * light : material(p,n)*light;
+      if (male) {
+        float rim = pow(1. - clamp(view.z,0.,1.), 3.);
+        color += vec3(.034,.032,.030)*rim;
+      }
       float dy = .5 - local.y - level;
       float edge = 1. - smoothstep(.7 * band, band, abs(dy));
-      float tick = 1. - smoothstep(.10,.23,fract((atan(meridian.x,meridian.y)/6.2831853+.5)*(part==0. ? 96. : 44.)));
+      float around = male ? meridian.x * 1536. / (part == 0. ? 7.8 : part == 1. ? 6. : 9.5)
+                          : (atan(meridian.x,meridian.y)/6.2831853+.5)*(part==0. ? 96. : 44.);
+      float tick = 1. - smoothstep(.10,.23,fract(around));
       vec3 tape = mix(accent, ink, .72 * tick * (1. - step(0.,dy)));
       gl_FragColor = vec4(mix(color, tape, marked * edge), 1.);
     }`));
@@ -147,13 +153,13 @@ function setupProgram() {
   gl.useProgram(program);
   uniforms = Object.fromEntries(["rotation","viewport","level","band","marked","accent","ink","part"]
     .map(name => [name, gl.getUniformLocation(program, name)]));
-  return ["position","normal","longitude","pigment"].map(name => gl.getAttribLocation(program,name));
+  return ["position","normal","longitude"].map(name => gl.getAttribLocation(program,name));
 }
 
 // Read the indexed, textured primitives of the two bundled glTF 2.0 models.
 async function loadModel() {
   if (!gl || !display) throw Error("Renderer unavailable");
-  const [position, normal, longitude, pigment] = setupProgram();
+  const [position, normal, longitude] = setupProgram();
   const response = await fetch(male ? "male.glb" : "female.glb");
   if (!response.ok) throw Error("Model unavailable");
   const file = await response.arrayBuffer();
@@ -170,6 +176,7 @@ async function loadModel() {
     gl.bufferData(target,data,gl.STATIC_DRAW);
     return object;
   }
+  let parts;
   if (male) {
     const attributes = model.meshes[0].primitives[0].attributes;
     function bind(name, location, count, type = gl.FLOAT) {
@@ -181,8 +188,7 @@ async function loadModel() {
     bind("POSITION", position, 3);
     bind("NORMAL", normal, 3);
     bind("TEXCOORD_0", longitude, 2);
-    bind("COLOR_0", pigment, 4, gl.UNSIGNED_BYTE);
-    const parts = model.meshes[0].primitives.map(p => {
+    parts = model.meshes[0].primitives.map(p => {
       const indices = model.accessors[p.indices];
       return {
         region: p.extras.region,
@@ -190,27 +196,24 @@ async function loadModel() {
         indices: buffer(bytes(indices.bufferView), gl.ELEMENT_ARRAY_BUFFER),
       };
     });
-    gl.enable(gl.DEPTH_TEST);
-    meshes = {parts};
-    draw();
-    return;
+  } else {
+    const profiles = {};
+    for (const p of model.meshes[0].primitives) {
+      const data = bytes(model.accessors[p.attributes.POSITION].bufferView);
+      profiles[p.extras.region] = new Float32Array(file,data.byteOffset,data.byteLength/4);
+    }
+    const {vertices,groups} = buildFigure(male,profiles);
+    buffer(vertices,gl.ARRAY_BUFFER);
+    gl.enableVertexAttribArray(position);
+    gl.enableVertexAttribArray(normal);
+    gl.enableVertexAttribArray(longitude);
+    gl.vertexAttribPointer(position,3,gl.FLOAT,false,32,0);
+    gl.vertexAttribPointer(normal,3,gl.FLOAT,false,32,12);
+    gl.vertexAttribPointer(longitude,2,gl.FLOAT,false,32,24);
+    parts = Object.entries(groups).map(([region,indices]) => ({
+      region, count: indices.length, indices: buffer(new Uint16Array(indices), gl.ELEMENT_ARRAY_BUFFER),
+    }));
   }
-  const profiles = {};
-  for (const p of model.meshes[0].primitives) {
-    const data = bytes(model.accessors[p.attributes.POSITION].bufferView);
-    profiles[p.extras.region] = new Float32Array(file,data.byteOffset,data.byteLength/4);
-  }
-  const {vertices,groups} = buildFigure(male,profiles);
-  buffer(vertices,gl.ARRAY_BUFFER);
-  gl.enableVertexAttribArray(position);
-  gl.enableVertexAttribArray(normal);
-  gl.enableVertexAttribArray(longitude);
-  gl.vertexAttribPointer(position,3,gl.FLOAT,false,32,0);
-  gl.vertexAttribPointer(normal,3,gl.FLOAT,false,32,12);
-  gl.vertexAttribPointer(longitude,2,gl.FLOAT,false,32,24);
-  const parts = Object.entries(groups).map(([region,indices]) => ({
-    region, count: indices.length, indices: buffer(new Uint16Array(indices), gl.ELEMENT_ARRAY_BUFFER),
-  }));
   const url = URL.createObjectURL(new Blob([bytes(model.images[0].bufferView)], {type:"image/jpeg"}));
   try {
     const img = new Image();
@@ -231,9 +234,12 @@ async function loadModel() {
 function draw() {
   if (!meshes || !canvas.clientWidth || !canvas.clientHeight) return;
   const dpr = Math.min(window.devicePixelRatio || 1, 3);
+  // Oversample only the small preview. Bound the WebGL surface on dense displays.
   const w = Math.max(1,Math.round(canvas.clientWidth*dpr)), h = Math.max(1,Math.round(canvas.clientHeight*dpr));
-  if (surface.width !== w || surface.height !== h) { surface.width = w; surface.height = h; }
-  gl.viewport(0,0,w,h);
+  const sampling = male ? Math.max(1, Math.min(1.5, 930/h)) : 1;
+  const sw = Math.round(w*sampling), sh = Math.round(h*sampling);
+  if (surface.width !== sw || surface.height !== sh) { surface.width = sw; surface.height = sh; }
+  gl.viewport(0,0,sw,sh);
   gl.clearColor(0,0,0,0);
   gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
   const scale = Math.min(1.94,1.94*w/h/(male ? .406 : .41));
@@ -247,7 +253,7 @@ function draw() {
   gl.uniform3fv(uniforms.accent,accent);
   gl.uniform3fv(uniforms.ink,ink);
   for (const p of meshes.parts) {
-    gl.uniform1f(uniforms.marked, Number(p.region === region || (selected === "shoulder" && p.region.startsWith("arm"))));
+    gl.uniform1f(uniforms.marked, Number(!!selected && (p.region === region || (selected === "shoulder" && p.region.startsWith("arm")))));
     gl.uniform1f(uniforms.part, p.region === "trunk" ? 0 : p.region.startsWith("arm") ? 1 : 2);
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,p.indices);
     gl.drawElements(gl.TRIANGLES,p.count,gl.UNSIGNED_SHORT,0);
@@ -255,12 +261,31 @@ function draw() {
   if (document.title !== "ready") {
     // At every rotation the center of the upper torso is opaque.
     const pixel = new Uint8Array(4);
-    gl.readPixels(Math.floor(w / 2), Math.floor(h * .55), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+    gl.readPixels(Math.floor(sw / 2), Math.floor(sh * .55), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
     if (!pixel[3] || gl.getError() !== gl.NO_ERROR) { showFallback(); return; }
   }
   if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
-  display.globalCompositeOperation = "copy";
-  display.drawImage(surface, 0, 0);
+  display.clearRect(0,0,w,h);
+  if (male) {
+    // Contact shadows follow the model on the ground plane.
+    for (const side of [-1,1]) {
+      display.save();
+      const unit = scale*h/2;
+      display.translate(w/2, h/2 + unit*.499);
+      display.scale(unit, unit*.073);
+      display.rotate(-angle);
+      display.translate(side*.096,.012);
+      display.rotate(-side*.25);
+      display.scale(.058,.113);
+      const shadow = display.createRadialGradient(0,0,0,0,0,1);
+      shadow.addColorStop(0,"rgba(26,17,14,.36)");
+      shadow.addColorStop(1,"rgba(26,17,14,0)");
+      display.fillStyle = shadow;
+      display.fillRect(-1,-1,2,2);
+      display.restore();
+    }
+  }
+  display.drawImage(surface, 0, 0, w, h);
   if (document.title !== "ready") document.title = "ready";
 }
 
@@ -279,13 +304,14 @@ window.setFigureSize = (width, height) => {
   draw();
 };
 
+let frame = 0;
 window.setFigure = (degrees, key, color, marks) => {
   angle = degrees*Math.PI/180;
   selected = key;
   const rgb = n => [((n>>16)&255)/255, ((n>>8)&255)/255, (n&255)/255];
   accent = rgb(color);
   ink = rgb(marks);
-  draw();
+  if (!frame) frame = requestAnimationFrame(() => { frame = 0; draw(); });
 };
 surface.addEventListener("webglcontextlost", e => { e.preventDefault(); showFallback(); });
 surface.addEventListener("webglcontextrestored", () => loadModel().catch(showFallback));
