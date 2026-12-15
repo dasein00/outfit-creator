@@ -29,6 +29,30 @@ wait_for() {
 }
 for key in "${settings[@]}"; do adb shell settings put global "$key" 1; done
 adb shell am force-stop "$pkg"
+# Both switch halves, saved style on cold launch and return to the original theme.
+tap_match() {
+  wait_for "$1"
+  xy=$(grep -m1 "$1" motion-ui.txt | sed -E 's/.*bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]".*/\1 \2 \3 \4/' | awk 'NF==4{print int(($1+$3)/2),int(($2+$4)/2)}')
+  test -n "$xy"
+  adb shell input tap $xy
+  sleep 2
+}
+adb shell am start -W -n "$pkg/.MainActivity" --es route appearance
+tap_match 'content-desc="Дневной стиль'
+wait_for 'text="Дневной стиль"'
+adb exec-out screencap -p > shots/eclipse_day.png
+tap_match 'content-desc="Ночной стиль'
+wait_for 'text="Ночной стиль"'
+adb exec-out screencap -p > shots/eclipse_night.png
+tap_match 'text="Сохранить изменения"'
+adb shell am force-stop "$pkg"
+adb shell am start -W -n "$pkg/.MainActivity" --es route appearance
+wait_for 'text="Ночной стиль"'
+tap_match 'text="Выключить"'
+wait_for 'text="Выберите стиль"'
+tap_match 'text="Сохранить изменения"'
+echo 'Eclipse smoke passed'
+adb shell am force-stop "$pkg"
 adb shell am start -W -n "$pkg/.MainActivity" --es route healthHub
 sleep 3
 wait_for 'text="[^"]*Шаги'

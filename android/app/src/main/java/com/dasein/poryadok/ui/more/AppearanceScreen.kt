@@ -77,6 +77,7 @@ import com.dasein.poryadok.ui.common.io
 import com.dasein.poryadok.ui.theme.LocalExtra
 import com.dasein.poryadok.ui.theme.Look
 import com.dasein.poryadok.ui.theme.LookSettings
+import com.dasein.poryadok.ui.theme.EclipseMode
 import com.dasein.poryadok.ui.theme.Palette
 import kotlin.math.roundToInt
 
@@ -165,8 +166,20 @@ fun AppearanceScreen(nav: NavHostController, settings: Settings, sec: String? = 
             }
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
-            if (elems == null) Preview()
-            if (sec == null) AppearanceHub(nav, settings)
+            if (sec == null) {
+                EclipsePanel(look.eclipse) { choice -> set { it.copy(eclipse = choice) } }
+                AppearanceHub(nav, settings)
+            } else {
+                if (look.eclipse != EclipseMode.Off && (elems != null || sec == "font" || sec == "icons")) {
+                    Text("Минимализм задаёт цвета, шрифт и форму карточек. Размер текста можно менять.",
+                        color = extra.dim, fontSize = 13.sp)
+                    OutlinedButton(onClick = { set { it.copy(eclipse = EclipseMode.Off) } },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                        Text(btnLabel("Выключить минимализм"))
+                    }
+                }
+                if (elems == null) Preview()
+            }
 
             if (sec == "presets") {
             LookPresetsSection(settings)
@@ -941,7 +954,7 @@ internal val LOOK_SECTIONS = listOf(
 @Composable
 private fun AppearanceHub(nav: NavHostController, settings: Settings) {
     val extra = LocalExtra.current
-    val look = Look.state.value
+    val look = com.dasein.poryadok.ui.theme.LocalLook.current
     val cs = MaterialTheme.colorScheme
     val r = RoundedCornerShape(look.cardRound.dp)
     @Composable
@@ -981,6 +994,10 @@ private fun AppearanceHub(nav: NavHostController, settings: Settings) {
         }
     }
     SectionTitle("Праздничные темы")
+    if (look.eclipse != EclipseMode.Off) {
+        Text("Праздничные темы приостановлены, пока включён минимализм.", color = extra.dim,
+            fontSize = 13.sp, modifier = Modifier.padding(bottom = 10.dp))
+    }
     Row(modifier = Modifier.evenRow(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         val ny = com.dasein.poryadok.ui.theme.Holiday.active
         val hw = com.dasein.poryadok.ui.theme.Halloween.active

@@ -144,10 +144,10 @@ object Holiday {
     fun letItSnow() { entry.intValue++ }
 
     /** Новогодние цвета сейчас включены. */
-    val active: Boolean get() = HolidaySeason.themeActive(auto.value, today.value, preview.value) && !Halloween.preview.value
+    val active: Boolean get() = Look.state.value.eclipse == EclipseMode.Off && HolidaySeason.themeActive(auto.value, today.value, preview.value) && !Halloween.preview.value
 
     /** Снегопад при входе сейчас разрешён. */
-    val snowNow: Boolean get() = HolidaySeason.snowAllowed(auto.value, snow.value, today.value, preview.value)
+    val snowNow: Boolean get() = Look.state.value.eclipse == EclipseMode.Off && HolidaySeason.snowAllowed(auto.value, snow.value, today.value, preview.value)
 
     fun refreshDate() {
         val d = LocalDate.now()

@@ -58,6 +58,9 @@ import com.dasein.poryadok.ui.theme.LocalExtra
 import com.dasein.poryadok.ui.theme.LocalLook
 import com.dasein.poryadok.ui.theme.Look
 import com.dasein.poryadok.ui.theme.LookPreset
+import com.dasein.poryadok.ui.theme.EclipseMode
+import com.dasein.poryadok.ui.theme.eclipseScheme
+import com.dasein.poryadok.ui.theme.forDisplay
 import com.dasein.poryadok.ui.theme.LookPresets
 import com.dasein.poryadok.ui.theme.LookSettings
 import com.dasein.poryadok.ui.theme.Palette
@@ -161,17 +164,19 @@ private fun presetBg(p: LookPreset, systemDark: Boolean): Color = when {
 @Composable
 private fun PresetBadge(p: LookPreset, modifier: Modifier) {
     val systemDark = androidx.compose.foundation.isSystemInDarkTheme()
-    val bg = presetBg(p, systemDark)
+    val shown = p.look.forDisplay()
+    val scheme = if (shown.eclipse != EclipseMode.Off) eclipseScheme(shown.eclipse == EclipseMode.Night) else null
+    val bg = scheme?.background ?: presetBg(p, systemDark)
     val dark = Look.isDark(bg)
-    val g = Look.gradient(p.look, bg)
-    val pal = Look.paletteFor(p.look, bg)
-    val text = if (p.look.textRgb != 0) Look.color(p.look.textRgb) else if (dark) Color(0xFFF0ECE3) else Color(0xFF211D18)
-    val card = Look.cardColor(p.look, dark) ?: Look.mix(bg, text, if (dark) .08f else .04f).let { if (!dark) Look.mix(bg, Color.White, .6f) else it }
-    val decor = cardDecor(p.look.cardFx, card, pal, dark)
-    val accent = if (p.look.accentRgb != 0) Look.color(p.look.accentRgb) else Palette.accents.getOrNull(p.accent)?.second ?: Palette.Brass
+    val g = Look.gradient(shown, bg)
+    val pal = Look.paletteFor(shown, bg)
+    val text = scheme?.onBackground ?: if (shown.textRgb != 0) Look.color(shown.textRgb) else if (dark) Color(0xFFF0ECE3) else Color(0xFF211D18)
+    val card = scheme?.surfaceContainer ?: Look.cardColor(shown, dark) ?: Look.mix(bg, text, if (dark) .08f else .04f).let { if (!dark) Look.mix(bg, Color.White, .6f) else it }
+    val decor = cardDecor(shown.cardFx, card, pal, dark)
+    val accent = scheme?.primary ?: if (shown.accentRgb != 0) Look.color(shown.accentRgb) else Palette.accents.getOrNull(p.accent)?.second ?: Palette.Brass
     Canvas(modifier) {
-        if (g != null) fancyBackground(g, Look.fx(p.look), pal, dark) else drawRect(bg)
-        val r = CornerRadius(p.look.cardRound * .35f * density)
+        if (g != null) fancyBackground(g, Look.fx(shown), pal, dark) else drawRect(bg)
+        val r = CornerRadius(shown.cardRound * .35f * density)
         val tl = Offset(size.width * .12f, size.height * .2f)
         val sz = Size(size.width * .76f, size.height * .52f)
         if (decor?.brush != null) drawRoundRect(decor.brush, tl, sz, r) else drawRoundRect(decor?.fill ?: card, tl, sz, r)
@@ -180,7 +185,7 @@ private fun PresetBadge(p: LookPreset, modifier: Modifier) {
         drawRoundRect(text.copy(alpha = .8f), Offset(tl.x + 8 * density, tl.y + 8 * density), Size(sz.width * .5f, 4 * density), CornerRadius(2 * density))
         drawRoundRect(accent, Offset(tl.x + 8 * density, tl.y + sz.height - 14 * density), Size(sz.width * .34f, 7 * density), CornerRadius(4 * density))
         // Цвета сочетания иконок — точки внизу.
-        listOf(pal.accent, pal.mid, pal.light).forEachIndexed { i, c ->
+        if (scheme == null) listOf(pal.accent, pal.mid, pal.light).forEachIndexed { i, c ->
             drawCircle(rgb(c), 4 * density, Offset(size.width * .2f + i * 11 * density, size.height * .86f))
         }
     }

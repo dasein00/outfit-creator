@@ -4,6 +4,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.dp
 import com.dasein.poryadok.ui.theme.LocalExtra
+import com.dasein.poryadok.ui.theme.LocalLook
+import com.dasein.poryadok.ui.theme.EclipseMode
 
 /**
  * Единая сетка отступов приложения (шаг 4 dp). Общие компоненты берут размеры отсюда,
@@ -30,9 +32,9 @@ object Space {
     val fieldRound = 14.dp
 }
 
-/** Тонкая рамка карточки: в светлой теме отделяет карточку от фона, в тёмной не нужна. */
+/** Тонкая рамка отделяет карточку от фона в светлых темах и обоих стилях Eclipse. */
 @Composable
 fun cardBorder(): BorderStroke? {
     val extra = LocalExtra.current
-    return if (extra.dark) null else BorderStroke(1.dp, extra.line)
+    return if (extra.dark && LocalLook.current.eclipse == EclipseMode.Off) null else BorderStroke(1.dp, extra.line)
 }

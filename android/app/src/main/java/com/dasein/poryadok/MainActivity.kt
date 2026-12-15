@@ -73,6 +73,21 @@ class MainActivity : FragmentActivity() {
                 }
             }
             PoryadokTheme(theme = s.theme, accent = s.accent) {
+                val eclipse = com.dasein.poryadok.ui.theme.LocalLook.current.eclipse
+                if (eclipse != com.dasein.poryadok.ui.theme.EclipseMode.Off) {
+                    androidx.compose.runtime.DisposableEffect(eclipse) {
+                        val bars = androidx.core.view.WindowCompat.getInsetsController(window, window.decorView)
+                        val status = bars.isAppearanceLightStatusBars
+                        val navigation = bars.isAppearanceLightNavigationBars
+                        val light = eclipse == com.dasein.poryadok.ui.theme.EclipseMode.Day
+                        bars.isAppearanceLightStatusBars = light
+                        bars.isAppearanceLightNavigationBars = light
+                        onDispose {
+                            bars.isAppearanceLightStatusBars = status
+                            bars.isAppearanceLightNavigationBars = navigation
+                        }
+                    }
+                }
                 // Новогодний режим: следит за датой и при входе показывает снегопад поверх экрана.
                 com.dasein.poryadok.ui.common.HolidayHost {
                     val unlocked by Lock.unlocked

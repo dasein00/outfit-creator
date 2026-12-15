@@ -61,7 +61,7 @@ object Halloween {
     fun card(): CardStyle = CARD_STYLES.getOrElse(cardStyle.intValue) { CARD_STYLES[0] }
 
     /** Хэллоуинская тема сейчас включена (дата — общая с новогодним режимом). */
-    val active: Boolean get() = HalloweenSeason.themeActive(auto.value, Holiday.today.value, preview.value)
+    val active: Boolean get() = Look.state.value.eclipse == EclipseMode.Off && HalloweenSeason.themeActive(auto.value, Holiday.today.value, preview.value)
 
     private var loaded = false
     private fun sp(ctx: Context) = ctx.getSharedPreferences("ui_state", Context.MODE_PRIVATE)

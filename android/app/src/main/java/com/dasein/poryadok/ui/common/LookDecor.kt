@@ -103,6 +103,11 @@ fun cardDecor(fx: Int, c: Color, pal: IconPalette, dark: Boolean): CardDecor? = 
 @Composable
 fun currentCardDecor(c: Color, fx: Int = LocalLook.current.cardFx): CardDecor? {
     if (com.dasein.poryadok.ui.theme.Holiday.active) return null
+    val extra = LocalExtra.current
+    if (LocalLook.current.eclipse != com.dasein.poryadok.ui.theme.EclipseMode.Off && (c == extra.card || c == extra.cardHigh)) {
+        val top = Look.mix(c, Color.White, if (extra.dark) .03f else .24f)
+        return CardDecor(Brush.verticalGradient(listOf(top, c)), c, BorderStroke(1.dp, extra.line))
+    }
     return cardDecor(fx, c, com.dasein.poryadok.ui.theme.currentPalette(), LocalExtra.current.dark)
 }
 

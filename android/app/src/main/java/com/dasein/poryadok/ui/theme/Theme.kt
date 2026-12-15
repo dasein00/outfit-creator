@@ -90,22 +90,25 @@ val Serif = FontFamily.Serif
  * Один файл, насыщенность задаётся осью wght — каждому начертанию свой вес.
  */
 @OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
-val Medeo = FontFamily(
+private fun variableFamily(resource: Int) = FontFamily(
     listOf(300, 400, 500, 600, 700, 800).map { w ->
         androidx.compose.ui.text.font.Font(
-            com.dasein.poryadok.R.font.medeo_sans, FontWeight(w),
+            resource, FontWeight(w),
             variationSettings = androidx.compose.ui.text.font.FontVariation.Settings(androidx.compose.ui.text.font.FontVariation.weight(w)),
         )
     },
 )
 
+val Medeo = variableFamily(com.dasein.poryadok.R.font.medeo_sans)
+internal val EclipseInter = variableFamily(com.dasein.poryadok.R.font.eclipse_inter)
+
 /**
  * Типографика Medeo: крупные заголовки — плотнее (лёгкий отрицательный трекинг), текст — 15 sp с воздухом 1,5,
  * подписи — чуть разреженнее. Иерархия держится насыщенностью, а не только кеглем.
  */
-private fun medeoTypography(): Typography {
+private fun sansTypography(family: FontFamily): Typography {
     fun s(size: Int, line: Double, weight: Int, track: Double) = TextStyle(
-        fontFamily = Medeo, fontSize = size.sp, lineHeight = line.em, fontWeight = FontWeight(weight), letterSpacing = track.sp,
+        fontFamily = family, fontSize = size.sp, lineHeight = line.em, fontWeight = FontWeight(weight), letterSpacing = track.sp,
     )
     return Typography(
         displayLarge = s(52, 1.1, 700, -1.2), displayMedium = s(42, 1.12, 700, -0.9), displaySmall = s(34, 1.15, 700, -0.6),
@@ -124,7 +127,7 @@ private fun medeoTypography(): Typography {
 
 /** Шрифты по выбору в «Оформлении»: заголовки и основной текст. */
 private fun typographyFor(font: Int): Typography {
-    if (font == 5) return medeoTypography()
+    if (font == 5) return sansTypography(Medeo)
     val (head, body) = when (font) {
         1 -> FontFamily.SansSerif to FontFamily.SansSerif
         2 -> Serif to Serif
@@ -161,16 +164,17 @@ val LocalLook = staticCompositionLocalOf { LookSettings() }
 fun PoryadokTheme(theme: String, accent: Int, content: @Composable () -> Unit) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     androidx.compose.runtime.remember { Look.load(ctx) }
-    val look = Look.state.value
+    val look = Look.state.value.forDisplay()
+    val minimal = look.eclipse != EclipseMode.Off
     val systemDark = isSystemInDarkTheme()
     // Свой фон задаёт и светлоту темы: тёмный фон — тёмная тема.
-    val dark = if (look.bgRgb != 0) Look.isDark(Look.color(look.bgRgb)) else when (theme) {
+    val dark = if (minimal) look.eclipse == EclipseMode.Night else if (look.bgRgb != 0) Look.isDark(Look.color(look.bgRgb)) else when (theme) {
         "dark" -> true
         "light" -> false
         else -> systemDark
     }
     val acc = if (look.accentRgb != 0) Look.color(look.accentRgb) else Palette.accents.getOrNull(accent)?.second ?: Palette.Brass
-    val base = if (dark) baseDark(acc) else baseLight(acc)
+    val base = if (minimal) eclipseScheme(dark) else if (dark) baseDark(acc) else baseLight(acc)
     // Новогодний режим: фон глубокого клюквенно-красного цвета (тёмная тема) или нежно-розовый (светлая).
     // Тёмный и приглушённый, чтобы красные детали иконок и текст оставались на нём хорошо различимы.
     val holiday = Holiday.active && !look.contrast
@@ -228,12 +232,19 @@ fun PoryadokTheme(theme: String, accent: Int, content: @Composable () -> Unit) {
     }
     // Плашки полупрозрачные (холодное «матовое стекло»): сквозь них видно красный фон и снег.
     val extra = when {
+        minimal && look.contrast -> eclipseExtra(dark).copy(
+            dim = scheme.onSurfaceVariant, card = scheme.surfaceContainer, cardHigh = scheme.surfaceContainerHigh,
+            line = scheme.outlineVariant,
+        )
+        minimal -> eclipseExtra(dark)
         holiday -> extra0.copy(card = Holiday.card().let { if (dark) it.dark else it.light })
         halloween -> extra0.copy(card = Halloween.card().let { if (dark) it.dark else it.light })
         cardOver != null -> extra0.copy(card = cardOver)
         else -> extra0
     }
-    val typography = androidx.compose.runtime.remember(look.font) { typographyFor(look.font) }
+    val typography = androidx.compose.runtime.remember(look.font, minimal) {
+        if (minimal) sansTypography(EclipseInter) else typographyFor(look.font)
+    }
     val density = androidx.compose.ui.platform.LocalDensity.current
     androidx.compose.runtime.CompositionLocalProvider(
         LocalExtra provides extra,

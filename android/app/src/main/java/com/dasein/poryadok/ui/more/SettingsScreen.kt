@@ -65,6 +65,8 @@ import com.dasein.poryadok.ui.common.TextInput
 import com.dasein.poryadok.ui.common.Tile
 import com.dasein.poryadok.ui.common.io
 import com.dasein.poryadok.ui.theme.LocalExtra
+import com.dasein.poryadok.ui.theme.EclipseMode
+import com.dasein.poryadok.ui.theme.LocalLook
 import com.dasein.poryadok.ui.theme.Palette
 import kotlinx.coroutines.launch
 
@@ -99,10 +101,15 @@ fun SettingsScreen(nav: NavHostController, s: Settings) {
             }
 
             SectionTitle("Оформление")
-            Segments(listOf("system" to "Как в системе", "light" to "Светлая", "dark" to "Тёмная"), s.theme, { v -> upd { it.copy(theme = v) } })
+            when (LocalLook.current.eclipse) {
+                EclipseMode.Off -> Segments(listOf("system" to "Как в системе", "light" to "Светлая", "dark" to "Тёмная"),
+                    s.theme, { v -> upd { it.copy(theme = v) } })
+                EclipseMode.Day -> Text("Минимализм · Дневной стиль")
+                EclipseMode.Night -> Text("Минимализм · Ночной стиль")
+            }
             Gap(10.dp)
             Button(onClick = { nav.navigate(APPEARANCE_ROUTE) }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
-                Text(btnLabel("Цвета, фон, шрифт, размер текста, иконки"))
+                Text(btnLabel("Минимализм, цвета, фон, шрифт и иконки"))
             }
 
             SectionTitle("Подсказки и инструкции")
