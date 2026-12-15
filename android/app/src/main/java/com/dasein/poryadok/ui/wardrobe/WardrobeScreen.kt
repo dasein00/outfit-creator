@@ -1,7 +1,9 @@
 package com.dasein.poryadok.ui.wardrobe
 
+import com.dasein.poryadok.ui.common.TabMark
 import com.dasein.poryadok.ui.common.gridMotion
 import com.dasein.poryadok.ui.common.SectionPager
+import com.dasein.poryadok.ui.common.rememberSectionPages
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -144,12 +146,15 @@ fun WardrobeScreen(nav: NavHostController) {
     ) { pad ->
         // Свайп влево/вправо листает «Одежда → Наряды → Календарь».
         Column(Modifier.padding(pad).fillMaxSize()) {
-            TabRow(selectedTabIndex = tab, containerColor = MaterialTheme.colorScheme.background) {
+            val sections = rememberSectionPages(listOf(0, 1, 2), tab, { tab = it })
+            TabRow(selectedTabIndex = sections.index,
+                indicator = { TabMark(it, sections.pager) },
+                containerColor = MaterialTheme.colorScheme.background) {
                 listOf("Одежда", "Наряды", "Календарь").forEachIndexed { i, t ->
-                    Tab(tab == i, onClick = { tab = i }, text = { Text(btnLabel(t), fontWeight = if (tab == i) FontWeight.SemiBold else FontWeight.Normal) })
+                    Tab(sections.visible == i, onClick = { sections.onTap(i) }, text = { Text(btnLabel(t), fontWeight = if (sections.visible == i) FontWeight.SemiBold else FontWeight.Normal) })
                 }
             }
-            SectionPager(listOf(0, 1, 2), tab, { tab = it }, Modifier.weight(1f), swipeEnabled = !reorder) { page -> when (page) {
+            SectionPager(sections, Modifier.weight(1f), swipeEnabled = !reorder) { page -> when (page) {
                 0 -> ClothesTab(nav, allItems, wears, busy, reorder, { reorder = it }) { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
                 1 -> OutfitsTab(nav, outfits, today) { openEditor(nav, outfit = it.id, view = true) }
                 else -> WardrobePlannerContent(nav)
@@ -404,7 +409,7 @@ private fun OutfitsTab(nav: NavHostController, outfits: List<Outfit>, today: Lon
             val days = o.days()
             val worn = days.filter { it <= today }
             val next = days.firstOrNull { it > today }
-            Column(Modifier.clip(RoundedCornerShape(16.dp)).background(extra.card).clickable { onOpen(o) }) {
+            Column(gridMotion().clip(RoundedCornerShape(16.dp)).background(extra.card).clickable { onOpen(o) }) {
                 Box(Modifier.fillMaxWidth().aspectRatio(.75f).background(if (o.bg != 0) Color(o.bg) else BoardColor)) {
                     img?.let { Image(it, o.name, Modifier.fillMaxSize(), contentScale = ContentScale.Fit) }
                     if (today in days) Text(

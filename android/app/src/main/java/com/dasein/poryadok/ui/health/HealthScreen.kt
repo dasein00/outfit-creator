@@ -2,9 +2,11 @@
 
 package com.dasein.poryadok.ui.health
 
+import com.dasein.poryadok.ui.common.TabMark
 import com.dasein.poryadok.ui.common.evenCell
 import com.dasein.poryadok.ui.common.evenRow
 import com.dasein.poryadok.ui.common.SectionPager
+import com.dasein.poryadok.ui.common.rememberSectionPages
 import com.dasein.poryadok.ui.common.HowTo
 import com.dasein.poryadok.ui.common.btnLabel
 import com.dasein.poryadok.ui.common.Hint
@@ -144,10 +146,13 @@ fun HealthScreen(nav: NavHostController, initialTab: Int) {
             // «Тренировки» переехали в раздел «Тренировки» → «Журнал»; старые ссылки ведут туда.
             if (tab == 3) tab = 1
             val tabs = listOf(0 to "Питание", 1 to "Вес", 2 to "Замеры", 5 to "Прогресс")
-            ScrollableTabRow(selectedTabIndex = tabs.indexOfFirst { it.first == tab }.coerceAtLeast(0), edgePadding = 12.dp, containerColor = MaterialTheme.colorScheme.background) {
-                tabs.forEach { (i, t) -> Tab(tab == i, onClick = { tab = i }, text = { Text(t) }) }
+            val sections = rememberSectionPages(tabs.map { it.first }, tab, { tab = it })
+            ScrollableTabRow(selectedTabIndex = sections.index,
+                indicator = { TabMark(it, sections.pager) },
+                edgePadding = 12.dp, containerColor = MaterialTheme.colorScheme.background) {
+                tabs.forEach { (i, t) -> Tab(sections.visible == i, onClick = { sections.onTap(i) }, text = { Text(t) }) }
             }
-            SectionPager(tabs.map { it.first }, tab, { tab = it },
+            SectionPager(sections,
                 pageModifier = { Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp) },
             ) { page ->
                 if (profileOrNull == null) Text(btnLabel("Загрузка…"), Modifier.padding(16.dp), color = LocalExtra.current.dim)

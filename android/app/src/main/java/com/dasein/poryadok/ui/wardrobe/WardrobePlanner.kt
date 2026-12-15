@@ -1,6 +1,8 @@
 package com.dasein.poryadok.ui.wardrobe
 
+import com.dasein.poryadok.ui.common.TabMark
 import com.dasein.poryadok.ui.common.SectionPager
+import com.dasein.poryadok.ui.common.rememberSectionPages
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -129,13 +131,16 @@ fun WardrobePlannerContent(nav: NavHostController, modifier: Modifier = Modifier
     }
 
     Column(modifier.fillMaxSize()) {
+        val sections = rememberSectionPages(listOf(0, 1), tab, { tab = it })
         Row(verticalAlignment = Alignment.CenterVertically) {
-            TabRow(selectedTabIndex = tab, containerColor = MaterialTheme.colorScheme.background, modifier = Modifier.weight(1f)) {
-                listOf("День", "Месяц").forEachIndexed { i, t -> Tab(tab == i, onClick = { tab = i }, text = { Text(btnLabel(t)) }) }
+            TabRow(selectedTabIndex = sections.index,
+                indicator = { TabMark(it, sections.pager) },
+                containerColor = MaterialTheme.colorScheme.background, modifier = Modifier.weight(1f)) {
+                listOf("День", "Месяц").forEachIndexed { i, t -> Tab(sections.visible == i, onClick = { sections.onTap(i) }, text = { Text(btnLabel(t)) }) }
             }
             TextButton(onClick = { day = today; tab = 0 }) { Text(btnLabel("Сегодня")) }
         }
-        SectionPager(listOf(0, 1), tab, { tab = it }) { page ->
+        SectionPager(sections) { page ->
             if (page == 0) DayView(
                 day, today, byDay, forecast, weather == null, weatherError,
                 onDay = { day = it }, onAdd = { pickFor = it }, onOpen = { openEditor(nav, outfit = it.id, view = true) }, onUnplan = { o, d -> unplan(o, d) },

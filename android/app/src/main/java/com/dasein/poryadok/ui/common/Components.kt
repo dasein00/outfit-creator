@@ -303,14 +303,23 @@ fun EmojiPicker(selected: String, onSelect: (String) -> Unit) {
 }
 
 @Composable
-fun <T> Segments(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit, modifier: Modifier = Modifier) {
-    SingleChoiceSegmentedButtonRow(modifier.fillMaxWidth()) {
+fun <T> Segments(
+    options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit, modifier: Modifier = Modifier,
+    pager: androidx.compose.foundation.pager.PagerState? = null,
+) {
+    val track = MaterialTheme.colorScheme.secondaryContainer
+    SingleChoiceSegmentedButtonRow(modifier.fillMaxWidth().tabTrack(
+        options.indexOfFirst { it.first == selected }, options.size, track, segment = true, pager = pager,
+    )) {
         options.forEachIndexed { i, (value, label) ->
             val holder = androidx.compose.runtime.remember { LabelHolder() }
             SegmentedButton(
                 selected = value == selected,
                 onClick = { onSelect(value) },
                 shape = SegmentedButtonDefaults.itemShape(i, options.size),
+                colors = SegmentedButtonDefaults.colors(
+                    activeContainerColor = Color.Transparent, inactiveContainerColor = Color.Transparent,
+                ),
                 modifier = if (LocalIconEditable.current) Modifier.labelLongPress(holder) else Modifier,
                 label = { androidx.compose.runtime.CompositionLocalProvider(LocalLabelHolder provides holder) { Text(btnLabel(label), maxLines = 1, fontSize = 13.sp) } },
             )

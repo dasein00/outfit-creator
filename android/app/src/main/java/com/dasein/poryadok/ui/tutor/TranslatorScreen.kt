@@ -1,6 +1,8 @@
 package com.dasein.poryadok.ui.tutor
 
+import com.dasein.poryadok.ui.common.TabMark
 import com.dasein.poryadok.ui.common.SectionPager
+import com.dasein.poryadok.ui.common.rememberSectionPages
 import android.content.ClipData
 import com.dasein.poryadok.ui.common.btnLabel
 import android.content.ClipboardManager
@@ -80,11 +82,14 @@ fun TranslatorScreen(nav: NavHostController, initialTab: Int) {
     val sp = rememberSpeaker()
     Screen("Переводчик", onBack = { nav.popBackStack() }) { pad ->
         Column(Modifier.padding(pad)) {
-            TabRow(selectedTabIndex = tab, containerColor = MaterialTheme.colorScheme.background) {
-                Tab(tab == 0, onClick = { tab = 0 }, text = { Text(btnLabel("Перевод")) })
-                Tab(tab == 1, onClick = { tab = 1 }, text = { Text(btnLabel("Идиомы и фразы")) })
+            val sections = rememberSectionPages(listOf(0, 1), tab, { tab = it })
+            TabRow(selectedTabIndex = sections.index,
+                indicator = { TabMark(it, sections.pager) },
+                containerColor = MaterialTheme.colorScheme.background) {
+                Tab(sections.visible == 0, onClick = { sections.onTap(0) }, text = { Text(btnLabel("Перевод")) })
+                Tab(sections.visible == 1, onClick = { sections.onTap(1) }, text = { Text(btnLabel("Идиомы и фразы")) })
             }
-            SectionPager(listOf(0, 1), tab, { tab = it }) { page -> if (page == 0) TranslateTab(sp) else PhrasesTab(sp) }
+            SectionPager(sections) { page -> if (page == 0) TranslateTab(sp) else PhrasesTab(sp) }
         }
     }
 }

@@ -22,7 +22,10 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.grid.LazyGridItemScope
+import androidx.compose.foundation.lazy.staggeredgrid.LazyStaggeredGridItemScope
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.TabPosition
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -47,6 +50,7 @@ internal object Motion {
     const val Page = 340
     const val Shared = 380
     const val Step = 38
+    val placement = spring<androidx.compose.ui.unit.IntOffset>(dampingRatio = .96f, stiffness = 320f)
     val settle = CubicBezierEasing(.2f, 0f, .12f, 1f)
     fun <T> ease(ms: Int) = tween<T>(ms, easing = settle)
     fun <T> release() = spring<T>(dampingRatio = .88f, stiffness = 380f)
@@ -101,6 +105,39 @@ internal fun Modifier.selection(on: Boolean): Modifier {
     return graphicsLayer { scaleX = scale.value; scaleY = scale.value }
 }
 
+/** Одно короткое подтверждение выбора. Уже отмеченные при прокрутке не вспыхивают. */
+@Composable
+internal fun Modifier.favoritePulse(active: Boolean): Modifier {
+    if (!LocalMotion.current) return this
+    val tint = MaterialTheme.colorScheme.primary
+    val pulse = remember { Animatable(1f) }
+    var previous by remember { mutableStateOf(active) }
+    LaunchedEffect(active) {
+        if (previous != active) {
+            previous = active
+            pulse.snapTo(0f)
+            pulse.animateTo(1f, tween(if (active) Motion.Shared else Motion.Control, easing = LinearEasing))
+        }
+    }
+    return drawBehind {
+        val t = pulse.value
+        if (active && t < 1f) {
+            val radius = size.minDimension * .4f + 10.dp.toPx() * Motion.settle.transform(t)
+            repeat(8) { i ->
+                val angle = i * Math.PI / 4
+                val point = center + Offset(kotlin.math.cos(angle).toFloat(), kotlin.math.sin(angle).toFloat()) * radius
+                drawCircle(tint, 1.6.dp.toPx() * (1f - t), point, alpha = 1f - t)
+            }
+        }
+    }.graphicsLayer {
+        val t = pulse.value
+        val amount = if (t < .3f) Motion.settle.transform(t / .3f)
+            else 1f - Motion.settle.transform((t - .3f) / .7f)
+        scaleX = 1f + amount * if (active) .22f else -.12f
+        scaleY = scaleX
+    }
+}
+
 @Composable
 internal fun Modifier.chevron(open: Boolean): Modifier {
     val angle = animateFloatAsState(if (open) 180f else 0f, Motion.ease(if (LocalMotion.current) Motion.Control else 0), label = "chevron")
@@ -112,8 +149,8 @@ internal fun Reveal(open: Boolean, content: @Composable () -> Unit) {
     val enabled = LocalMotion.current
     AnimatedVisibility(
         visible = open,
-        enter = if (enabled) expandVertically(Motion.ease(Motion.Card), expandFrom = Alignment.Top) + fadeIn(Motion.ease(Motion.Control)) else EnterTransition.None,
-        exit = if (enabled) shrinkVertically(Motion.ease(Motion.Control), shrinkTowards = Alignment.Top) + fadeOut(tween(Motion.Quick)) else ExitTransition.None,
+        enter = if (enabled) expandVertically(Motion.release(), expandFrom = Alignment.Top) + fadeIn(Motion.ease(Motion.Control)) else EnterTransition.None,
+        exit = if (enabled) shrinkVertically(Motion.ease(Motion.Card), shrinkTowards = Alignment.Top) + fadeOut(tween(Motion.Quick)) else ExitTransition.None,
     ) { content() }
 }
 
@@ -137,19 +174,98 @@ internal fun Modifier.fadeUp(order: Int = 0): Modifier {
     }
 }
 
+// Две пружины сохраняют скорость при смене цели. Передний край летит быстрее,
+// задний плавно догоняет его без отскока.
 @Composable
-internal fun Modifier.tabTrack(selected: Int, count: Int, color: Color, underline: Boolean = false): Modifier {
-    if (count < 1 || selected !in 0 until count) return this
-    val position = animateFloatAsState(selected.toFloat(), Motion.ease(if (LocalMotion.current) Motion.Card else 0), label = "tab")
+private fun Modifier.movingMark(
+    target: Float, color: Color, count: Int = 0, underline: Boolean = false,
+    segment: Boolean = false,
+): Modifier {
+    val animated = LocalMotion.current
+    @Composable fun edge(stiffness: Float): State<Float> = if (animated)
+        animateFloatAsState(target, spring(dampingRatio = 1f, stiffness = stiffness, visibilityThreshold = .001f), label = "tab edge")
+    else rememberUpdatedState(target)
+
+    val lead = edge(640f)
+    val tail = edge(245f)
     return drawBehind {
-        val cell = size.width / count
-        val x = cell * (.5f + position.value.coerceIn(0f, (count - 1).toFloat()))
-        val width = minOf(cell, if (underline) 36.dp.toPx() else 52.dp.toPx())
-        val height = if (underline) 3.dp.toPx() else 28.dp.toPx()
-        val y = if (underline) size.height - height else 2.dp.toPx()
-        drawRoundRect(color, Offset((if (layoutDirection == LayoutDirection.Ltr) x else size.width - x) - width / 2, y),
-            Size(width, height), CornerRadius(height / 2))
+        val unit = size.width / count
+        val width = when {
+            segment -> unit
+            underline -> minOf(unit, 36.dp.toPx())
+            else -> minOf(unit, 52.dp.toPx())
+        }.coerceIn(0f, size.width)
+        val height = when {
+            segment -> (size.height - 8.dp.toPx()).coerceAtLeast(0f)
+            underline -> 3.dp.toPx()
+            else -> 28.dp.toPx()
+        }
+        val y = when {
+            segment -> (size.height - height) / 2
+            underline -> size.height - height
+            else -> 2.dp.toPx()
+        }
+        val span = markSpan(lead.value * unit, tail.value * unit, width, size.width)
+        val left = if (layoutDirection == LayoutDirection.Ltr) span.x else size.width - span.y
+        drawRoundRect(color, Offset(left, y), Size(span.y - span.x, height), CornerRadius(height / 2))
     }
+}
+
+internal fun markSpan(lead: Float, tail: Float, width: Float, available: Float): Offset {
+    val half = width / 2
+    // Ограничиваем растяжение при дальнем переходе и при изменении ширины ряда.
+    val trailing = tail.coerceIn(lead - width, lead + width)
+    val start = (minOf(lead, trailing) - half).coerceIn(0f, available - width)
+    val end = (maxOf(lead, trailing) + half).coerceIn(width, available)
+    return Offset(start, end)
+}
+
+// Читаем дробную позицию в drawBehind. Для индикатора и страницы это один кадр,
+// в том числе при развороте жеста и при переходе через несколько вкладок.
+internal fun indicatorSpan(left: Float, right: Float, nextLeft: Float, nextRight: Float, fraction: Float): Offset {
+    val t = fraction.coerceIn(0f, 1f)
+    return Offset(left + (nextLeft - left) * t, right + (nextRight - right) * t)
+}
+
+private fun Modifier.pagerTrack(
+    pager: PagerState, count: Int, color: Color, segment: Boolean = false,
+    positions: List<TabPosition>? = null,
+): Modifier = drawBehind {
+    if (count == 0) return@drawBehind
+    val position = (pager.currentPage + pager.currentPageOffsetFraction).coerceIn(0f, count - 1f)
+    val from = position.toInt()
+    val to = minOf(from + 1, count - 1)
+    val span = if (positions != null) {
+        val a = positions[from]
+        val b = positions[to]
+        indicatorSpan(a.left.toPx(), a.right.toPx(), b.left.toPx(), b.right.toPx(), position - from)
+    } else {
+        val unit = size.width / count
+        val center = (position + .5f) * unit
+        val half = if (segment) unit / 2 else minOf(unit / 2, 18.dp.toPx())
+        Offset(center - half, center + half)
+    }
+    val h = if (segment) (size.height - 8.dp.toPx()).coerceAtLeast(0f) else 3.dp.toPx()
+    val y = if (segment) (size.height - h) / 2 else size.height - h
+    val x = if (layoutDirection == LayoutDirection.Ltr) span.x else size.width - span.y
+    drawRoundRect(color, Offset(x, y), Size(span.y - span.x, h), CornerRadius(h / 2))
+}
+
+@Composable
+internal fun Modifier.tabTrack(
+    selected: Int, count: Int, color: Color, underline: Boolean = false, segment: Boolean = false,
+    pager: PagerState? = null,
+): Modifier = when {
+    pager != null -> pagerTrack(pager, count, color, segment)
+    selected !in 0 until count -> this
+    else -> movingMark(selected + .5f, color, count, underline, segment)
+}
+
+@Composable
+internal fun TabMark(positions: List<TabPosition>, pager: PagerState) {
+    Spacer(Modifier.fillMaxSize().pagerTrack(
+        pager, positions.size, MaterialTheme.colorScheme.primary, positions = positions,
+    ))
 }
 
 internal fun boundedProgress(progress: Float) = if (progress.isFinite()) progress.coerceIn(0f, 1f) else 0f
@@ -175,11 +291,15 @@ internal fun AnimatedNumber(value: String, content: @Composable (String) -> Unit
 
 @Composable
 internal fun LazyItemScope.listMotion(): Modifier =
-    if (!LocalMotion.current) Modifier else Modifier.animateItem(Motion.ease(Motion.Control), Motion.release(), tween(Motion.Quick))
+    if (!LocalMotion.current) Modifier else Modifier.animateItem(Motion.ease(Motion.Card), Motion.placement, Motion.ease(Motion.Control))
 
 @Composable
 internal fun LazyGridItemScope.gridMotion(): Modifier =
-    if (!LocalMotion.current) Modifier else Modifier.animateItem(Motion.ease(Motion.Control), Motion.release(), tween(Motion.Quick))
+    if (!LocalMotion.current) Modifier else Modifier.animateItem(Motion.ease(Motion.Card), Motion.placement, Motion.ease(Motion.Control))
+
+@Composable
+internal fun LazyStaggeredGridItemScope.gridMotion(): Modifier =
+    if (!LocalMotion.current) Modifier else Modifier.animateItem(Motion.ease(Motion.Card), Motion.placement, Motion.ease(Motion.Control))
 
 @Composable
 internal fun MotionMessage(message: String?, content: @Composable (String) -> Unit) {

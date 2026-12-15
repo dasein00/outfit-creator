@@ -29,15 +29,16 @@ import com.dasein.poryadok.ui.theme.LocalExtra
  * Счётчик показывается маленьким значком у иконки, чтобы не удлинять подпись.
  */
 @Composable
-fun SectionTabs(labels: List<String>, glyphs: List<String>, selected: Int, counts: List<Int> = emptyList(), onSelect: (Int) -> Unit) {
+internal fun SectionTabs(labels: List<String>, glyphs: List<String>, pages: SectionPages, counts: List<Int> = emptyList()) {
+    val selected = pages.index
     val scheme = MaterialTheme.colorScheme
     val extra = LocalExtra.current
     Column {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp).tabTrack(selected, labels.size, scheme.primary, underline = true)) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp).tabTrack(selected, labels.size, scheme.primary, underline = true, pager = pages.pager)) {
             labels.forEachIndexed { i, label ->
                 val on = i == selected
                 Column(
-                    Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).clickable { onSelect(i) }.padding(top = 10.dp),
+                    Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).clickable { pages.onTap(pages.values[i]) }.padding(top = 10.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Box(Modifier.selection(on)) {
@@ -51,7 +52,7 @@ fun SectionTabs(labels: List<String>, glyphs: List<String>, selected: Int, count
                     }
                     Text(
                         label, fontSize = 12.sp, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip,
-                        color = motionColor(if (on) scheme.primary else extra.dim),
+                        color = if (on) scheme.primary else extra.dim,
                         fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
                         modifier = Modifier.padding(top = 4.dp, bottom = 6.dp),
                     )

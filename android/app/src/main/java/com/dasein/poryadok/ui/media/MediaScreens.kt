@@ -4,6 +4,7 @@ package com.dasein.poryadok.ui.media
 
 import com.dasein.poryadok.ui.common.MotionMessage
 import com.dasein.poryadok.ui.common.gridMotion
+import com.dasein.poryadok.ui.common.favoritePulse
 import com.dasein.poryadok.ui.common.listMotion
 import com.dasein.poryadok.ui.common.LoadingRows
 import com.dasein.poryadok.ui.common.fadeUp
@@ -754,7 +755,9 @@ fun MediaCardScreen(nav: NavHostController, id: Long, kind0: Int) {
         if (id == 0L) "Новая карточка" else MediaKind.names[m.kind],
         onBack = { nav.popBackStack() },
         actions = {
-            IconAction(if (m.favorite) "habit/28" else "ui:heart", "Любимое") { m = m.copy(favorite = !m.favorite) }
+            Box(if (loaded) Modifier.favoritePulse(m.favorite) else Modifier) {
+                IconAction(if (m.favorite) "habit/28" else "ui:heart", "Любимое") { m = m.copy(favorite = !m.favorite) }
+            }
             if (editing) IconAction("ui:check", "Сохранить") { if (m.id == 0L) save() else { save(back = false); editing = false } }
             else IconAction("ui:notebook", "Редактировать карточку") { editing = true }
         },

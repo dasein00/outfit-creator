@@ -163,13 +163,15 @@ fun SearchField(value: String, onChange: (String) -> Unit, placeholder: String, 
             color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.padding(top = 4.dp).clickable { help = !help },
         )
-        if (help) Text(
-            "• несколько слов — найдутся записи со всеми словами, окончания не важны\n" +
-                "• \"чёрная дыра\" в кавычках — точное выражение\n" +
-                "• -кофе — исключить записи с этим словом\n" +
-                "• кошки|собаки или «кошки или собаки» — любое из слов",
-            fontSize = 12.sp, lineHeight = 17.sp, color = LocalExtra.current.dim, modifier = Modifier.padding(top = 4.dp),
-        )
+        Reveal(help) {
+            Text(
+                "• несколько слов — найдутся записи со всеми словами, окончания не важны\n" +
+                    "• \"чёрная дыра\" в кавычках — точное выражение\n" +
+                    "• -кофе — исключить записи с этим словом\n" +
+                    "• кошки|собаки или «кошки или собаки» — любое из слов",
+                fontSize = 12.sp, lineHeight = 17.sp, color = LocalExtra.current.dim, modifier = Modifier.padding(top = 4.dp),
+            )
+        }
     }
 }
 

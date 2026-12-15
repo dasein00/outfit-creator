@@ -6,6 +6,7 @@ import com.dasein.poryadok.ui.common.listMotion
 import androidx.compose.material.icons.filled.Add
 import com.dasein.poryadok.ui.common.cardViewport
 import com.dasein.poryadok.ui.common.SectionPager
+import com.dasein.poryadok.ui.common.rememberSectionPages
 import androidx.compose.foundation.layout.Arrangement
 import com.dasein.poryadok.ui.common.btnLabel
 import com.dasein.poryadok.ui.common.HowTo
@@ -133,16 +134,16 @@ fun RecipesScreen(nav: NavHostController, initialTab: Int, initialMode: Int, emb
                 "Кулинарная книга: ${book.recipes.size} рецептов, меню и планирование питания", fontSize = 13.sp, color = LocalExtra.current.dim,
                 modifier = Modifier.padding(horizontal = 16.dp),
             )
-            // Все пять вкладок видны сразу — без прокрутки вбок.
+            val sections = rememberSectionPages(RECIPE_TABS.indices.toList(), tab, { tab = it })
             SectionTabs(
-                RECIPE_TABS, RECIPE_TAB_GLYPHS, tab,
+                RECIPE_TABS, RECIPE_TAB_GLYPHS, sections,
                 listOf(0, 0, book.recipes.count { it.favorite }, book.recipes.count { it.custom }, RecipeDrafts.list.value.size, book.archived.size),
-            ) { tab = it }
+            )
             if (!book.loaded) {
                 FullCenter { CircularProgressIndicator() }
                 return@Column
             }
-            SectionPager(RECIPE_TABS.indices.toList(), tab, { tab = it }) { page ->
+            SectionPager(sections) { page ->
                 when (page) {
                     0 -> Catalog(nav, book)
                     1 -> MenuPlanner(nav, book, initialMode)

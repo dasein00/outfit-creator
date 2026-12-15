@@ -42,7 +42,7 @@ fun rememberLikes(): List<Likes.Like> {
 fun LikeButton(like: Likes.Like, liked: Boolean, size: Int = 34, onToggle: (() -> Unit)? = null) {
     val ctx = LocalContext.current
     Box(
-        Modifier.size(size.dp).clip(CircleShape)
+        Modifier.size(size.dp).favoritePulse(liked).clip(CircleShape)
             .background(motionColor(if (liked) LikeGreen else LikeGreen.copy(alpha = 0f)))
             .border(1.5.dp, if (liked) LikeGreen else LocalExtra.current.dim, CircleShape)
             .clickable { if (onToggle != null) onToggle() else Likes.toggle(ctx, like) },

@@ -2,9 +2,11 @@
 
 package com.dasein.poryadok.ui.calendar
 
+import com.dasein.poryadok.ui.common.TabMark
 import com.dasein.poryadok.ui.common.listMotion
 import com.dasein.poryadok.ui.common.cardViewport
 import com.dasein.poryadok.ui.common.SectionPager
+import com.dasein.poryadok.ui.common.rememberSectionPages
 import androidx.activity.compose.BackHandler
 import com.dasein.poryadok.ui.common.btnLabel
 import com.dasein.poryadok.ui.common.HowTo
@@ -134,16 +136,19 @@ fun CalendarScreen(nav: NavHostController, initialTab: Int, onBack: (() -> Unit)
         },
     ) { pad ->
         Column(Modifier.padding(pad)) {
+            val sections = rememberSectionPages(listOf(0, 2, 3, 4, 1), tab, { tab = it })
             androidx.compose.material3.ScrollableTabRow(
-                selectedTabIndex = when (tab) { 2 -> 1; 3 -> 2; 4 -> 3; 1 -> 4; else -> 0 }, containerColor = MaterialTheme.colorScheme.background, edgePadding = 8.dp,
+                selectedTabIndex = sections.index,
+                indicator = { TabMark(it, sections.pager) },
+                containerColor = MaterialTheme.colorScheme.background, edgePadding = 8.dp,
             ) {
-                Tab(tab == 0, onClick = { tab = 0 }, text = { Text(btnLabel("Месяц"), fontSize = 13.sp, maxLines = 1) })
-                Tab(tab == 2, onClick = { tab = 2 }, text = { Text(btnLabel("Праздники"), fontSize = 13.sp, maxLines = 1) })
-                Tab(tab == 3, onClick = { tab = 3 }, text = { Text(btnLabel("История"), fontSize = 13.sp, maxLines = 1) })
-                Tab(tab == 4, onClick = { tab = 4 }, text = { Text(btnLabel("Культура"), fontSize = 13.sp, maxLines = 1) })
-                Tab(tab == 1, onClick = { tab = 1 }, text = { Text(btnLabel("Напоминалки"), fontSize = 13.sp, maxLines = 1, softWrap = false) })
+                Tab(sections.visible == 0, onClick = { sections.onTap(0) }, text = { Text(btnLabel("Месяц"), fontSize = 13.sp, maxLines = 1) })
+                Tab(sections.visible == 2, onClick = { sections.onTap(2) }, text = { Text(btnLabel("Праздники"), fontSize = 13.sp, maxLines = 1) })
+                Tab(sections.visible == 3, onClick = { sections.onTap(3) }, text = { Text(btnLabel("История"), fontSize = 13.sp, maxLines = 1) })
+                Tab(sections.visible == 4, onClick = { sections.onTap(4) }, text = { Text(btnLabel("Культура"), fontSize = 13.sp, maxLines = 1) })
+                Tab(sections.visible == 1, onClick = { sections.onTap(1) }, text = { Text(btnLabel("Напоминалки"), fontSize = 13.sp, maxLines = 1, softWrap = false) })
             }
-            SectionPager(listOf(0, 2, 3, 4, 1), tab, { tab = it }) { page ->
+            SectionPager(sections) { page ->
                 when (page) {
                     0 -> MonthView(nav, selected, onSelect = { selected = it }, onReminder = { editReminder = it }, onNewDay = { newDay = it })
                     2 -> HolidaysTab(nav, selected, onSelect = { selected = it })

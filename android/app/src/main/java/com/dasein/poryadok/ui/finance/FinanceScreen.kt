@@ -2,6 +2,7 @@
 
 package com.dasein.poryadok.ui.finance
 
+import com.dasein.poryadok.ui.common.TabMark
 import com.dasein.poryadok.ui.common.listMotion
 import androidx.compose.foundation.layout.height
 import com.dasein.poryadok.ui.common.evenCell
@@ -10,6 +11,7 @@ import kotlinx.coroutines.launch
 import android.widget.Toast
 import com.dasein.poryadok.ui.common.cardViewport
 import com.dasein.poryadok.ui.common.SectionPager
+import com.dasein.poryadok.ui.common.rememberSectionPages
 import com.dasein.poryadok.ui.common.FitText
 import com.dasein.poryadok.ui.common.btnLabel
 import androidx.compose.foundation.clickable
@@ -162,12 +164,15 @@ fun FinanceScreen(nav: NavHostController, settings: Settings, initialTab: Int, o
         },
     ) { pad ->
         Column(Modifier.padding(pad)) {
-            ScrollableTabRow(selectedTabIndex = tab, edgePadding = 12.dp, containerColor = MaterialTheme.colorScheme.background) {
+            val sections = rememberSectionPages(FIN_TABS.indices.toList(), tab, { tab = it })
+            ScrollableTabRow(selectedTabIndex = sections.index,
+                indicator = { TabMark(it, sections.pager) },
+                edgePadding = 12.dp, containerColor = MaterialTheme.colorScheme.background) {
                 FIN_TABS.forEachIndexed { i, t ->
-                    Tab(tab == i, onClick = { tab = i }, text = { Text(t) })
+                    Tab(sections.visible == i, onClick = { sections.onTap(i) }, text = { Text(t) })
                 }
             }
-            SectionPager(FIN_TABS.indices.toList(), tab, { tab = it }) { page ->
+            SectionPager(sections) { page ->
                 // Месяц — для операций и бюджетов; у обзора, расходов, доходов и календаря свой выбор периода.
                 if (page == 0 || page == 6) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = { ymText = ym.minusMonths(1).toString() }) { Icon(Icons.Default.ChevronLeft, "Раньше") }

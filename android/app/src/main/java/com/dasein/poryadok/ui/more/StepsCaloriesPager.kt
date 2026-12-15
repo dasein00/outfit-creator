@@ -32,6 +32,7 @@ import com.dasein.poryadok.logic.StepHours
 import com.dasein.poryadok.system.Steps
 import com.dasein.poryadok.ui.common.Screen
 import com.dasein.poryadok.ui.common.SectionPager
+import com.dasein.poryadok.ui.common.rememberSectionPages
 import androidx.compose.runtime.mutableIntStateOf
 import com.dasein.poryadok.ui.common.Segments
 import com.dasein.poryadok.ui.health.MetabolismScreen
@@ -82,13 +83,14 @@ fun StepsCaloriesPager(nav: NavHostController, settings: Settings, start: Int) {
     }
     Screen(options[tab].second, modifier = Modifier.activityBounds(bounds), onBack = { nav.popBackStack() }) { pad ->
         Column(Modifier.fillMaxSize().padding(pad)) {
-            Segments(options, tab, { tab = it }, Modifier.padding(horizontal = 16.dp))
+            val sections = rememberSectionPages(listOf(0, 1), tab, { tab = it })
+            Segments(options, sections.visible, sections.onTap, Modifier.padding(horizontal = 16.dp), sections.pager)
             val data = snapshot
             if (data == null || today !in data.movement) {
                 LoadingRows(Modifier.fillMaxSize())
                 return@Column
             }
-            SectionPager(listOf(0, 1), tab, { tab = it }, preload = 1) { page ->
+            SectionPager(sections, preload = 1) { page ->
                 if (page == 0) {
                     StepsScreen(settings, today, day, data.movement.getValue(day), changeDay, data.logs, data.profile?.stepsGoal ?: 8000)
                 } else {

@@ -51,6 +51,7 @@ import com.dasein.poryadok.logic.Macros
 import com.dasein.poryadok.logic.MealType
 import com.dasein.poryadok.logic.Nutrition
 import com.dasein.poryadok.logic.NutritionPlan
+import com.dasein.poryadok.ui.common.favoritePulse
 import com.dasein.poryadok.ui.common.AppIcon
 import com.dasein.poryadok.ui.common.Gap
 import com.dasein.poryadok.ui.common.Ic
@@ -196,7 +197,7 @@ fun RecipeCard(r: Recipe, m: Macros, onClick: () -> Unit, onFavorite: () -> Unit
             }
             // Рядом с сердечком — архив: не понравилось блюдо, убрать одним нажатием (в «Архиве» — вернуть).
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Box(Modifier.clip(RoundedCornerShape(12.dp)).clickable(onClick = onFavorite).padding(6.dp)) {
+                Box(Modifier.favoritePulse(r.favorite).clip(RoundedCornerShape(12.dp)).clickable(onClick = onFavorite).padding(6.dp)) {
                     AppIcon(Ic.heart, 22.dp, badge = false, dimmed = !r.favorite)
                 }
                 if (onArchive != null) Box(Modifier.clip(RoundedCornerShape(12.dp)).clickable(onClick = onArchive).padding(6.dp)) {

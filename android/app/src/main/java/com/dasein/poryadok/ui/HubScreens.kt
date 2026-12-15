@@ -8,6 +8,7 @@ import com.dasein.poryadok.ui.common.AnimatedNumber
 import androidx.compose.foundation.layout.height
 import com.dasein.poryadok.ui.common.cardViewport
 import com.dasein.poryadok.ui.common.SectionPager
+import com.dasein.poryadok.ui.common.rememberSectionPages
 import com.dasein.poryadok.ui.common.FitText
 import com.dasein.poryadok.ui.common.btnLabel
 import androidx.compose.foundation.background
@@ -69,8 +70,9 @@ import com.dasein.poryadok.ui.theme.Palette
 @Composable
 private fun TabbedHost(options: List<Pair<Int, String>>, tab: Int, onTab: (Int) -> Unit, content: @Composable (Int) -> Unit) {
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        Segments(options, tab, onTab, Modifier.statusBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp))
-        SectionPager(options.map { it.first }, tab, onTab, Modifier.weight(1f).consumeWindowInsets(WindowInsets.statusBars)) { page -> content(page) }
+        val sections = rememberSectionPages(options.map { it.first }, tab, onTab)
+        Segments(options, sections.visible, sections.onTap, Modifier.statusBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp), sections.pager)
+        SectionPager(sections, Modifier.weight(1f).consumeWindowInsets(WindowInsets.statusBars)) { page -> content(page) }
     }
 }
 

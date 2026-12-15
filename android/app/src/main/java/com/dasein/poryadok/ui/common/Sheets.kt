@@ -51,7 +51,7 @@ fun AppSheet(
         containerColor = containerColor,
         contentWindowInsets = contentWindowInsets,
     ) {
-        Column(Modifier.fillMaxWidth().nestedScroll(SheetFlingGuard), content = content)
+        Column(Modifier.fillMaxWidth().fadeUp(1).nestedScroll(SheetFlingGuard), content = content)
     }
 }
 

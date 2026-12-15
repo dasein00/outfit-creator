@@ -2,6 +2,8 @@
 
 package com.dasein.poryadok.ui.notes
 
+import com.dasein.poryadok.ui.common.Reveal
+import com.dasein.poryadok.ui.common.gridMotion
 import com.dasein.poryadok.ui.common.cardViewport
 import androidx.activity.compose.BackHandler
 import com.dasein.poryadok.ui.common.btnLabel
@@ -137,10 +139,12 @@ fun NotesScreen(nav: NavHostController) {
         },
     ) { pad ->
         Column(Modifier.padding(pad).fillMaxSize()) {
-            if (searching) OutlinedTextField(
-                value = query, onValueChange = { query = it }, placeholder = { Text(btnLabel("Искать в заметках…")) },
-                singleLine = true, modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp), shape = RoundedCornerShape(14.dp),
-            )
+            Reveal(searching) {
+                OutlinedTextField(
+                    value = query, onValueChange = { query = it }, placeholder = { Text(btnLabel("Искать в заметках…")) },
+                    singleLine = true, modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp), shape = RoundedCornerShape(14.dp),
+                )
+            }
             if (shown.isEmpty()) Empty(Ic.notebook, if (query.isBlank()) "Заметок нет" else "Ничего не нашлось", "Мысли, списки покупок, идеи — всё сюда.")
             else LazyVerticalStaggeredGrid(
                 columns = StaggeredGridCells.Fixed(2),
@@ -152,22 +156,22 @@ fun NotesScreen(nav: NavHostController) {
                 if (pinned.isNotEmpty()) item(span = StaggeredGridItemSpan.FullLine) {
                     Text(btnLabel("ЗАКРЕПЛЁННЫЕ"), fontSize = 11.sp, color = extra.dim, modifier = Modifier.padding(4.dp))
                 }
-                items(pinned, key = { it.id }) { n -> NoteCard(n) { nav.navigate(Routes.note(n.id)) } }
+                items(pinned, key = { it.id }) { n -> NoteCard(n, gridMotion()) { nav.navigate(Routes.note(n.id)) } }
                 if (pinned.isNotEmpty()) item(span = StaggeredGridItemSpan.FullLine) {
                     Text(btnLabel("ОСТАЛЬНЫЕ"), fontSize = 11.sp, color = extra.dim, modifier = Modifier.padding(4.dp))
                 }
-                items(shown.filter { !it.pinned }, key = { it.id }) { n -> NoteCard(n) { nav.navigate(Routes.note(n.id)) } }
+                items(shown.filter { !it.pinned }, key = { it.id }) { n -> NoteCard(n, gridMotion()) { nav.navigate(Routes.note(n.id)) } }
             }
         }
     }
 }
 
 @Composable
-private fun NoteCard(n: Note, onClick: () -> Unit) {
+private fun NoteCard(n: Note, modifier: Modifier, onClick: () -> Unit) {
     val extra = LocalExtra.current
     Surface(
         onClick = onClick, shape = RoundedCornerShape(16.dp), color = noteColor(n.color),
-        modifier = Modifier.border(1.dp, extra.line, RoundedCornerShape(16.dp)),
+        modifier = modifier.border(1.dp, extra.line, RoundedCornerShape(16.dp)),
     ) {
         Column(Modifier.padding(12.dp)) {
             if (n.title.isNotBlank()) Text(n.title, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)

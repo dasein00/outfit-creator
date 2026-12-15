@@ -2,10 +2,12 @@
 
 package com.dasein.poryadok.ui.training
 
+import com.dasein.poryadok.ui.common.TabMark
 import com.dasein.poryadok.ui.common.listMotion
 import com.dasein.poryadok.ui.common.evenCell
 import com.dasein.poryadok.ui.common.evenRow
 import com.dasein.poryadok.ui.common.SectionPager
+import com.dasein.poryadok.ui.common.rememberSectionPages
 import android.content.Context
 import com.dasein.poryadok.ui.common.btnLabel
 import com.dasein.poryadok.ui.common.HowTo
@@ -217,9 +219,12 @@ fun TrainingScreen(nav: NavHostController, initialTab: Int = 0) {
         },
     ) { pad ->
         Column(Modifier.padding(pad).fillMaxSize()) {
-            androidx.compose.material3.ScrollableTabRow(selectedTabIndex = tab, edgePadding = 12.dp, containerColor = MaterialTheme.colorScheme.background) {
+            val sections = rememberSectionPages((0..4).toList(), tab, { tab = it })
+            androidx.compose.material3.ScrollableTabRow(selectedTabIndex = sections.index,
+                indicator = { TabMark(it, sections.pager) },
+                edgePadding = 12.dp, containerColor = MaterialTheme.colorScheme.background) {
                 listOf("Программы", "Упражнения", "История", "Прогресс", "Журнал").forEachIndexed { i, label ->
-                    androidx.compose.material3.Tab(tab == i, onClick = { tab = i }, text = { Text(label) })
+                    androidx.compose.material3.Tab(sections.visible == i, onClick = { sections.onTap(i) }, text = { Text(label) })
                 }
             }
             active?.let { s ->
@@ -228,7 +233,7 @@ fun TrainingScreen(nav: NavHostController, initialTab: Int = 0) {
                     Text(btnLabel("Нажмите, чтобы продолжить"), fontSize = 12.sp, color = extra.dim)
                 }
             }
-            SectionPager((0..4).toList(), tab, { tab = it }) { page ->
+            SectionPager(sections) { page ->
                 when (page) {
                     0 -> LazyColumn(contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 96.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         item {

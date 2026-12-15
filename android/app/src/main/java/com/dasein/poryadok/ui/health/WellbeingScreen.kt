@@ -2,9 +2,11 @@
 
 package com.dasein.poryadok.ui.health
 
+import com.dasein.poryadok.ui.common.TabMark
 import com.dasein.poryadok.ui.common.evenCell
 import com.dasein.poryadok.ui.common.evenRow
 import com.dasein.poryadok.ui.common.SectionPager
+import com.dasein.poryadok.ui.common.rememberSectionPages
 import com.dasein.poryadok.ui.common.HowTo
 import com.dasein.poryadok.ui.common.btnLabel
 import com.dasein.poryadok.ui.common.Hint
@@ -99,10 +101,13 @@ fun WellbeingScreen(nav: NavHostController, initialTab: Int) {
     var tab by rememberSaveable(initialTab) { mutableStateOf(initialTab.coerceIn(1, 2)) }
     Screen(title = "Самочувствие", onBack = { nav.popBackStack() }) { pad ->
         Column(Modifier.padding(pad)) {
-            TabRow(selectedTabIndex = tab - 1, containerColor = MaterialTheme.colorScheme.background) {
-                listOf("Сон", "Вода").forEachIndexed { i, t -> Tab(tab == i + 1, onClick = { tab = i + 1 }, text = { Text(t) }) }
+            val sections = rememberSectionPages(listOf(1, 2), tab, { tab = it })
+            TabRow(selectedTabIndex = sections.index,
+                indicator = { TabMark(it, sections.pager) },
+                containerColor = MaterialTheme.colorScheme.background) {
+                listOf("Сон", "Вода").forEachIndexed { i, t -> Tab(sections.visible == i + 1, onClick = { sections.onTap(i + 1) }, text = { Text(t) }) }
             }
-            SectionPager(listOf(1, 2), tab, { tab = it },
+            SectionPager(sections,
                 pageModifier = { Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp) },
             ) { page ->
                 when (page) {
