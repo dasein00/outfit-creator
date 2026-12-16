@@ -163,7 +163,9 @@ fun Button(
 ) {
     val source = interactionSource ?: remember { MutableInteractionSource() }
     val (holder, m) = rememberHolderModifier(if (enabled) modifier.pressFeedback(source) else modifier, enabled)
-    androidx.compose.material3.Button(onClick = onClick, modifier = m, enabled = enabled, shape = shape, colors = colors, elevation = elevation, border = border, contentPadding = contentPadding, interactionSource = source) {
+    val finish = m.eclipseFinish(shape, solid = true, enabled = enabled, base = colors.containerColor)
+    val paint = if (isEclipse) colors.copy(containerColor = Color.Transparent) else colors
+    androidx.compose.material3.Button(onClick = onClick, modifier = finish, enabled = enabled, shape = shape, colors = paint, elevation = elevation, border = border, contentPadding = contentPadding, interactionSource = source) {
         ButtonContent(holder, this, content)
     }
 }
@@ -189,7 +191,12 @@ fun OutlinedButton(
     val inner: @Composable RowScope.() -> Unit = {
         ButtonContent(holder, this, content)
     }
-    if (border === DefaultOutline) androidx.compose.material3.OutlinedButton(
+    if (isEclipse) {
+        androidx.compose.material3.OutlinedButton(onClick = onClick, modifier = m.eclipseFinish(shape, enabled = enabled, base = colors.containerColor),
+            enabled = enabled, shape = shape, colors = colors.copy(containerColor = Color.Transparent), elevation = elevation,
+            border = if (border === DefaultOutline) null else border, contentPadding = contentPadding,
+            interactionSource = source, content = inner)
+    } else if (border === DefaultOutline) androidx.compose.material3.OutlinedButton(
         onClick = onClick, modifier = m, enabled = enabled, shape = shape, colors = colors, elevation = elevation,
         contentPadding = contentPadding, interactionSource = source, content = inner,
     ) else androidx.compose.material3.OutlinedButton(onClick = onClick, modifier = m, enabled = enabled, shape = shape, colors = colors, elevation = elevation, border = border, contentPadding = contentPadding, interactionSource = source, content = inner)
@@ -210,7 +217,7 @@ fun TextButton(
 ) {
     val source = interactionSource ?: remember { MutableInteractionSource() }
     val (holder, m) = rememberHolderModifier(if (enabled) modifier.pressFeedback(source) else modifier, enabled)
-    androidx.compose.material3.TextButton(onClick = onClick, modifier = m, enabled = enabled, shape = shape, colors = colors, elevation = elevation, border = border, contentPadding = contentPadding, interactionSource = source) {
+    androidx.compose.material3.TextButton(onClick = onClick, modifier = m.eclipseFinish(shape, enabled = enabled, subtle = true), enabled = enabled, shape = shape, colors = colors, elevation = elevation, border = border, contentPadding = contentPadding, interactionSource = source) {
         ButtonContent(holder, this, content)
     }
 }

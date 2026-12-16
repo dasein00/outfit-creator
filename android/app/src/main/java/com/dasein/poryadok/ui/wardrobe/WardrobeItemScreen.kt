@@ -43,9 +43,9 @@ import androidx.compose.material.icons.filled.Straighten
 import androidx.compose.material.icons.filled.Unarchive
 import androidx.compose.material.icons.filled.WbSunny
 import com.dasein.poryadok.ui.common.AlertDialog
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import com.dasein.poryadok.ui.common.Checkbox
+import com.dasein.poryadok.ui.common.Icon
+import com.dasein.poryadok.ui.common.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue

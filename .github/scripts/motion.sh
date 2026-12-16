@@ -38,10 +38,12 @@ tap_match() {
   sleep 2
 }
 adb shell am start -W -n "$pkg/.MainActivity" --es route appearance
-tap_match 'content-desc="Дневной стиль'
+tap_match 'content-desc="Сменить стиль'
+wait_for 'text="(Ночной|Дневной) стиль"'
+if grep -q 'text="Ночной стиль"' motion-ui.txt; then tap_match 'content-desc="Сменить стиль'; fi
 wait_for 'text="Дневной стиль"'
 adb exec-out screencap -p > shots/eclipse_day.png
-tap_match 'content-desc="Ночной стиль'
+tap_match 'content-desc="Сменить стиль'
 wait_for 'text="Ночной стиль"'
 adb exec-out screencap -p > shots/eclipse_night.png
 tap_match 'text="Сохранить изменения"'

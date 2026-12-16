@@ -106,7 +106,7 @@ private fun androidx.compose.foundation.layout.RowScope.VideoAction(
         Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).clickable(onClick = onClick).padding(vertical = 6.dp, horizontal = 2.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        androidx.compose.material3.Icon(icon, null, tint = color, modifier = Modifier.size(22.dp))
+        com.dasein.poryadok.ui.common.Icon(icon, null, tint = color, modifier = Modifier.size(22.dp))
         Text(btnLabel(label), fontSize = 11.sp, lineHeight = 13.sp, color = color, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(top = 2.dp))
     }
 }

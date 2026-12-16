@@ -35,7 +35,7 @@ import androidx.compose.foundation.verticalScroll
 import com.dasein.poryadok.ui.common.Button
 import androidx.compose.material3.MaterialTheme
 import com.dasein.poryadok.ui.common.OutlinedTextField
-import androidx.compose.material3.Slider
+import com.dasein.poryadok.ui.common.Slider
 import com.dasein.poryadok.ui.common.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect

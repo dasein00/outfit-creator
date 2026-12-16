@@ -405,7 +405,7 @@ private fun androidx.compose.foundation.layout.BoxScope.PlayerControls(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(mmss(pos), color = Color.White, fontSize = 12.sp)
-                androidx.compose.material3.Slider(
+                com.dasein.poryadok.ui.common.Slider(
                     value = dragging ?: if (dur > 0) pos.toFloat() / dur else 0f,
                     onValueChange = { dragging = it; lastTouch = System.currentTimeMillis() },
                     onValueChangeFinished = { dragging?.let { f -> view?.seekTo((f * dur).toInt()); pos = (f * dur).toInt() }; dragging = null },
@@ -457,6 +457,10 @@ private fun applySpeed(v: VideoView, speed: Float) {
 private fun PlayerIcon(n: Int, size: androidx.compose.ui.unit.Dp) {
     val ctx = LocalContext.current
     val key = "player/%02d".format(n)
+    if (isEclipse) {
+        EclipseSymbol(key, Modifier.size(size), androidx.compose.ui.graphics.Color(0xFFFFF8EE))
+        return
+    }
     val img by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, key) { value = withContext(Dispatchers.IO) { Glyphs.load(ctx, key) } }
     img?.let { Image(it, null, Modifier.size(size)) } ?: Box(Modifier.size(size))
 }

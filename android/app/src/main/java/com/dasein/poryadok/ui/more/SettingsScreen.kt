@@ -28,7 +28,7 @@ import androidx.compose.foundation.verticalScroll
 import com.dasein.poryadok.ui.common.OutlinedButton
 import com.dasein.poryadok.ui.common.Button
 import com.dasein.poryadok.ui.common.HGap
-import androidx.compose.material3.Switch
+import com.dasein.poryadok.ui.common.Switch
 import com.dasein.poryadok.ui.common.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -123,7 +123,7 @@ fun SettingsScreen(nav: NavHostController, s: Settings) {
                         fontSize = 12.sp, color = extra.dim, lineHeight = 16.sp,
                     )
                 }
-                androidx.compose.material3.Switch(checked = hintsOn, onCheckedChange = { com.dasein.poryadok.ui.common.UiState.setHintsOn(ctx, it) })
+                com.dasein.poryadok.ui.common.Switch(checked = hintsOn, onCheckedChange = { com.dasein.poryadok.ui.common.UiState.setHintsOn(ctx, it) })
             }
             if (hintsOn) Row(Modifier.padding(top = 6.dp)) {
                 OutlinedButton(onClick = { com.dasein.poryadok.ui.common.UiState.setAllInfo(ctx, false); android.widget.Toast.makeText(ctx, "Подсказки свёрнуты", android.widget.Toast.LENGTH_SHORT).show() }, Modifier.weight(1f)) { Text(btnLabel("Свернуть все")) }

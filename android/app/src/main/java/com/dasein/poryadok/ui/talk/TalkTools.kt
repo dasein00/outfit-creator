@@ -22,8 +22,8 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Share
 import com.dasein.poryadok.ui.common.Button
 import androidx.compose.material3.FilledIconButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import com.dasein.poryadok.ui.common.Icon
+import com.dasein.poryadok.ui.common.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import com.dasein.poryadok.ui.common.OutlinedButton

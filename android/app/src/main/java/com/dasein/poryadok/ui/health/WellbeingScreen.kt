@@ -18,7 +18,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.material3.Switch
+import com.dasein.poryadok.ui.common.Switch
 import android.widget.Toast
 import android.provider.Settings
 import android.content.Intent
@@ -43,8 +43,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import com.dasein.poryadok.ui.common.AlertDialog
 import com.dasein.poryadok.ui.common.Button
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import com.dasein.poryadok.ui.common.Icon
+import com.dasein.poryadok.ui.common.IconButton
 import androidx.compose.material3.MaterialTheme
 import com.dasein.poryadok.ui.common.OutlinedButton
 import androidx.compose.material3.Tab

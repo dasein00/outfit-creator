@@ -246,6 +246,12 @@ internal fun GlyphRaw(key: String, editKey: String?, size: Dp = 24.dp, modifier0
     val ver = com.dasein.poryadok.system.IconSets.version.intValue
     val ctx0 = LocalContext.current
     val edited = remember(key, ver) { com.dasein.poryadok.system.IconSets.isEdited(ctx0, key) }
+    if (isEclipse && !edited && !key.startsWith("dish/") && !key.startsWith("/") && EclipseSymbols.path(key) != null) {
+        val m = modifier.size(if (badge == true) size * 1.45f else size).alpha(if (dimmed) .5f else 1f)
+        val ink = androidx.compose.material3.LocalContentColor.current
+        EclipseSymbol(key, if (badge == true) m.padding(size * .225f) else m, ink)
+        return
+    }
     if (key.startsWith("ui:") && !edited) {
         val res = Ic.byName(key.removePrefix("ui:"))
         AppIconRaw(res, size, modifier, badge = badge ?: false, dimmed = dimmed)

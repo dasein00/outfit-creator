@@ -124,7 +124,7 @@ fun RecipesScreen(nav: NavHostController, initialTab: Int, initialMode: Int, emb
                 elevation = com.dasein.poryadok.ui.common.fabElevation(), containerColor = com.dasein.poryadok.ui.common.fabColor(),
                 contentColor = androidx.compose.material3.MaterialTheme.colorScheme.onPrimary,
                 onClick = { nav.navigate(Routes.recipeEdit(0)) },
-                icon = { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Default.Add, null) },
+                icon = { com.dasein.poryadok.ui.common.Icon(androidx.compose.material.icons.Icons.Default.Add, null) },
                 text = { Text(btnLabel("Рецепт")) },
             )
         },

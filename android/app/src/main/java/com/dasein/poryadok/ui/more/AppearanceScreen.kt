@@ -28,9 +28,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import com.dasein.poryadok.ui.common.AlertDialog
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Slider
-import androidx.compose.material3.Switch
+import com.dasein.poryadok.ui.common.RadioButton
+import com.dasein.poryadok.ui.common.Slider
+import com.dasein.poryadok.ui.common.Switch
 import com.dasein.poryadok.ui.common.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.foundation.layout.requiredSize
@@ -152,8 +152,8 @@ fun AppearanceScreen(nav: NavHostController, settings: Settings, sec: String? = 
     Screen(
         LOOK_SECTIONS.firstOrNull { it.key == sec }?.title ?: "Оформление", onBack = { leave() },
         actions = {
-            androidx.compose.material3.IconButton(onClick = { undo() }, enabled = past.isNotEmpty()) { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.AutoMirrored.Filled.Undo, "Отменить действие") }
-            androidx.compose.material3.IconButton(onClick = { redo() }, enabled = future.isNotEmpty()) { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.AutoMirrored.Filled.Redo, "Вернуть отменённое") }
+            com.dasein.poryadok.ui.common.IconButton(onClick = { undo() }, enabled = past.isNotEmpty()) { com.dasein.poryadok.ui.common.Icon(androidx.compose.material.icons.Icons.AutoMirrored.Filled.Undo, "Отменить действие") }
+            com.dasein.poryadok.ui.common.IconButton(onClick = { redo() }, enabled = future.isNotEmpty()) { com.dasein.poryadok.ui.common.Icon(androidx.compose.material.icons.Icons.AutoMirrored.Filled.Redo, "Вернуть отменённое") }
         },
     ) { pad ->
         Column(Modifier.padding(pad).fillMaxSize()) {
@@ -961,8 +961,8 @@ private fun AppearanceHub(nav: NavHostController, settings: Settings) {
     fun hubTile(title: String, desc: String, modifier: Modifier, onClick: () -> Unit, mark: @Composable () -> Unit) {
         Tile(modifier.heightIn(min = 118.dp), onClick = onClick, padding = 12.dp, caps = false) {
             Box(Modifier.height(30.dp), contentAlignment = Alignment.CenterStart) { mark() }
-            Text(btnLabel(title), fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 6.dp), maxLines = 2)
-            Text(desc, fontSize = 11.sp, color = extra.dim, lineHeight = 14.sp, maxLines = 3)
+            Text(btnLabel(title), fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 6.dp), maxLines = 4)
+            Text(desc, fontSize = 12.sp, color = extra.dim, lineHeight = 16.sp)
         }
     }
     @Composable
@@ -970,7 +970,7 @@ private fun AppearanceHub(nav: NavHostController, settings: Settings) {
         when (key) {
             "presets" -> Text("${com.dasein.poryadok.ui.theme.LookPresets.list.value.size}", fontWeight = FontWeight.Bold, fontSize = 22.sp, color = cs.primary)
             "colors" -> Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                Box(Modifier.size(22.dp).clip(CircleShape).background(cs.primary))
+                Box(Modifier.size(22.dp).clip(CircleShape).background(if (look.eclipse != EclipseMode.Off) cs.secondary else cs.primary))
                 Box(Modifier.size(22.dp).clip(CircleShape).background(cs.onBackground))
                 Box(Modifier.size(22.dp).clip(CircleShape).background(cs.background).border(1.dp, extra.line, CircleShape))
             }
@@ -987,10 +987,12 @@ private fun AppearanceHub(nav: NavHostController, settings: Settings) {
         }
     }
     SectionTitle("Разделы")
-    LOOK_SECTIONS.chunked(2).forEach { row ->
+    val columns = if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp <
+        330 * androidx.compose.ui.platform.LocalDensity.current.fontScale) 1 else 2
+    LOOK_SECTIONS.chunked(columns).forEach { row ->
         Row(Modifier.padding(bottom = 10.dp).evenRow(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             row.forEach { s -> hubTile(s.title, s.desc, Modifier.weight(1f).evenCell(), { nav.navigate("look/${s.key}") }) { mark(s.key) } }
-            if (row.size == 1) Box(Modifier.weight(1f))
+            if (row.size < columns) Box(Modifier.weight(1f))
         }
     }
     SectionTitle("Праздничные темы")

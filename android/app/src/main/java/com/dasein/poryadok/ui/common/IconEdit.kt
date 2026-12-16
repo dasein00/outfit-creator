@@ -281,13 +281,13 @@ fun IconEditorDialog(key: String, onDismiss: () -> Unit) {
                     OutlinedButton(onClick = { step(e.copy(angle = norm(e.angle + 90))) }, modifier = Modifier.weight(1f)) { Text(btnLabel("↻ 90°")) }
                 }
                 Text("Поворот: ${e.angle.toInt()}°", fontSize = 13.sp, modifier = Modifier.padding(top = 10.dp))
-                androidx.compose.material3.Slider(e.angle, { drag(e.copy(angle = it)) }, valueRange = -180f..180f, onValueChangeFinished = ::dragEnd)
+                com.dasein.poryadok.ui.common.Slider(e.angle, { drag(e.copy(angle = it)) }, valueRange = -180f..180f, onValueChangeFinished = ::dragEnd)
                 Text("Наклон по горизонтали: ${(e.skewX * 100).toInt()}", fontSize = 13.sp)
-                androidx.compose.material3.Slider(e.skewX, { drag(e.copy(skewX = it)) }, valueRange = -0.6f..0.6f, onValueChangeFinished = ::dragEnd)
+                com.dasein.poryadok.ui.common.Slider(e.skewX, { drag(e.copy(skewX = it)) }, valueRange = -0.6f..0.6f, onValueChangeFinished = ::dragEnd)
                 Text("Наклон по вертикали: ${(e.skewY * 100).toInt()}", fontSize = 13.sp)
-                androidx.compose.material3.Slider(e.skewY, { drag(e.copy(skewY = it)) }, valueRange = -0.6f..0.6f, onValueChangeFinished = ::dragEnd)
+                com.dasein.poryadok.ui.common.Slider(e.skewY, { drag(e.copy(skewY = it)) }, valueRange = -0.6f..0.6f, onValueChangeFinished = ::dragEnd)
                 Text("Размер: ${(e.scale * 100).toInt()}%", fontSize = 13.sp)
-                androidx.compose.material3.Slider(e.scale, { drag(e.copy(scale = it)) }, valueRange = 0.5f..1.5f, onValueChangeFinished = ::dragEnd)
+                com.dasein.poryadok.ui.common.Slider(e.scale, { drag(e.copy(scale = it)) }, valueRange = 0.5f..1.5f, onValueChangeFinished = ::dragEnd)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     OutlinedButton(onClick = { e = history.removeAt(history.lastIndex) }, enabled = history.isNotEmpty(), modifier = Modifier.weight(1f)) { Text(btnLabel("Шаг назад")) }
                     OutlinedButton(onClick = { step(IconSets.Edit()) }, enabled = !e.isIdentity, modifier = Modifier.weight(1f)) { Text(btnLabel("Как в оригинале")) }

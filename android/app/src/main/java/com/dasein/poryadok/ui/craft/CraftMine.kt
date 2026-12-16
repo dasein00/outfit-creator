@@ -34,7 +34,7 @@ import com.dasein.poryadok.ui.common.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import com.dasein.poryadok.ui.common.OutlinedButton
-import androidx.compose.material3.Slider
+import com.dasein.poryadok.ui.common.Slider
 import com.dasein.poryadok.ui.common.Text
 import com.dasein.poryadok.ui.common.TextButton
 import androidx.compose.runtime.Composable

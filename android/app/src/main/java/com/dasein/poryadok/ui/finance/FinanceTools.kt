@@ -20,7 +20,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import com.dasein.poryadok.ui.common.AlertDialog
-import androidx.compose.material3.Checkbox
+import com.dasein.poryadok.ui.common.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import com.dasein.poryadok.ui.common.Text
@@ -425,7 +425,7 @@ private fun SberFollowUp(nav: NavHostController) {
                     fontSize = 11.sp, color = extra.dim,
                 )
             }
-            androidx.compose.material3.Switch(auto, { auto = it; com.dasein.poryadok.system.SmsAi.setAuto(ctx, it) }, enabled = Ai.enabled(ctx))
+            com.dasein.poryadok.ui.common.Switch(auto, { auto = it; com.dasein.poryadok.system.SmsAi.setAuto(ctx, it) }, enabled = Ai.enabled(ctx))
         }
     }
 }
@@ -476,7 +476,7 @@ private fun AutoCheckTile() {
                 Text(btnLabel("Проверять дубли и категории самой"), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                 Text("Когда есть интернет, новые операции из SMS и пушей (с текстом сообщения) отправляются бесплатной модели ИИ.", fontSize = 12.sp, color = extra.dim)
             }
-            androidx.compose.material3.Switch(auto, { auto = it; check.setAuto(ctx, it) })
+            com.dasein.poryadok.ui.common.Switch(auto, { auto = it; check.setAuto(ctx, it) })
         }
         OutlinedButton(
             enabled = !busy, modifier = Modifier.fillMaxWidth().padding(top = 8.dp),

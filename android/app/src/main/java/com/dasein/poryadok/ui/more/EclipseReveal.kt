@@ -21,6 +21,7 @@ import kotlin.math.max
 /** One transient copy of the previous theme, only for the explicit switch gesture. */
 internal class EclipseReveal(private val view: View, private val window: Window?) {
     var center = Offset.Zero
+    var switchSize = androidx.compose.ui.geometry.Size.Zero
     private var generation = 0
     private var animation: ValueAnimator? = null
 
@@ -30,7 +31,7 @@ internal class EclipseReveal(private val view: View, private val window: Window?
         animation = null
     }
 
-    fun change(motion: Boolean, apply: () -> Unit) {
+    fun change(motion: Boolean, movingLens: Boolean, apply: () -> Unit) {
         cancel()
         val width = view.width
         val height = view.height
@@ -53,6 +54,16 @@ internal class EclipseReveal(private val view: View, private val window: Window?
                 if (status == PixelCopy.SUCCESS && view.width == width && view.height == height) {
                     val cover = object : BitmapDrawable(view.resources, bitmap) {
                         val hole = Path()
+                        fun open(radius: Float) {
+                            hole.rewind()
+                            if (movingLens) {
+                                val w = switchSize.width / 2
+                                val h = switchSize.height / 2
+                                hole.addRoundRect(x - w, y - h, x + w, y + h, h, h, Path.Direction.CW)
+                            }
+                            if (radius > 0) hole.addCircle(x, y, radius, Path.Direction.CW)
+                            invalidateSelf()
+                        }
                         override fun draw(canvas: Canvas) {
                             val save = canvas.save()
                             canvas.clipOutPath(hole)
@@ -61,15 +72,15 @@ internal class EclipseReveal(private val view: View, private val window: Window?
                         }
                     }
                     cover.setBounds(0, 0, width, height)
+                    cover.open(0f)
                     view.overlay.add(cover)
                     val radius = hypot(max(x, width - x), max(y, height - y))
                     animation = ValueAnimator.ofFloat(0f, radius).apply {
+                        startDelay = if (movingLens) 630L else 0L
                         duration = 680L
                         interpolator = PathInterpolator(.2f, .7f, .2f, 1f)
                         addUpdateListener {
-                            cover.hole.rewind()
-                            cover.hole.addCircle(x, y, it.animatedValue as Float, Path.Direction.CW)
-                            cover.invalidateSelf()
+                            cover.open(it.animatedValue as Float)
                         }
                         addListener(object : AnimatorListenerAdapter() {
                             override fun onAnimationEnd(animator: Animator) {

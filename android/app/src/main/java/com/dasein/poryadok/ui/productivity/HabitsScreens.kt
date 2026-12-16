@@ -40,11 +40,11 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.LocalFireDepartment
-import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import com.dasein.poryadok.ui.common.FloatingActionButton
+import com.dasein.poryadok.ui.common.Icon
+import com.dasein.poryadok.ui.common.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
+import com.dasein.poryadok.ui.common.Switch
 import com.dasein.poryadok.ui.common.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -252,7 +252,7 @@ fun TodayHabitsStrip(nav: NavHostController, onAll: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(btnLabel("Привычки на сегодня"), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
         Text("  $done/${todays.size}", fontSize = 13.sp, color = if (done == todays.size) extra.ok else extra.dim, modifier = Modifier.weight(1f))
-        androidx.compose.material3.TextButton(onClick = onAll) { Text(btnLabel("Все"), fontSize = 13.sp) }
+        com.dasein.poryadok.ui.common.TextButton(onClick = onAll) { Text(btnLabel("Все"), fontSize = 13.sp) }
     }
     androidx.compose.foundation.lazy.LazyRow(
         contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),

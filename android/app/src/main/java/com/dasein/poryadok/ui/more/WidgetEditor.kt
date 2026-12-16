@@ -26,11 +26,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import com.dasein.poryadok.ui.common.AlertDialog
-import androidx.compose.material3.Checkbox
+import com.dasein.poryadok.ui.common.Checkbox
 import com.dasein.poryadok.ui.common.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import com.dasein.poryadok.ui.common.Icon
+import com.dasein.poryadok.ui.common.IconButton
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Redo
 import androidx.compose.material.icons.automirrored.filled.Undo
@@ -39,8 +39,8 @@ import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import com.dasein.poryadok.ui.common.OutlinedButton
-import androidx.compose.material3.Slider
-import androidx.compose.material3.Switch
+import com.dasein.poryadok.ui.common.Slider
+import com.dasein.poryadok.ui.common.Switch
 import com.dasein.poryadok.ui.common.Text
 import com.dasein.poryadok.ui.common.TextButton
 import androidx.compose.runtime.Composable

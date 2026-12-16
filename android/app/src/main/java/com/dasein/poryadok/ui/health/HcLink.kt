@@ -9,7 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material3.Icon
+import com.dasein.poryadok.ui.common.Icon
 import com.dasein.poryadok.ui.common.InfoBox
 import com.dasein.poryadok.ui.common.UiState
 import com.dasein.poryadok.ui.common.rememberUiFlag

@@ -41,12 +41,12 @@ import androidx.compose.material.icons.filled.ChevronRight
 import com.dasein.poryadok.ui.common.AlertDialog
 import com.dasein.poryadok.ui.common.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import com.dasein.poryadok.ui.common.FloatingActionButton
+import com.dasein.poryadok.ui.common.Icon
+import com.dasein.poryadok.ui.common.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ScrollableTabRow
-import androidx.compose.material3.Switch
+import com.dasein.poryadok.ui.common.Switch
 import androidx.compose.material3.Tab
 import com.dasein.poryadok.ui.common.Text
 import com.dasein.poryadok.ui.common.TextButton

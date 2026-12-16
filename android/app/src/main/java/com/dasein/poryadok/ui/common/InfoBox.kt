@@ -13,7 +13,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material3.Icon
+import com.dasein.poryadok.ui.common.Icon
 import androidx.compose.material3.MaterialTheme
 import com.dasein.poryadok.ui.common.Text
 import androidx.compose.runtime.Composable
@@ -104,13 +104,13 @@ fun HideablePlate(key: String, title: String, modifier: Modifier = Modifier, con
             verticalAlignment = Alignment.CenterVertically,
         ) {
             androidx.compose.material3.Text("Скрыто: $title", Modifier.weight(1f), fontSize = 12.sp, color = extra.dim, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-            androidx.compose.material3.TextButton(onClick = { UiState.setPlateHidden(ctx, key, false) }) { androidx.compose.material3.Text("Показать", fontSize = 12.sp) }
+            com.dasein.poryadok.ui.common.TextButton(onClick = { UiState.setPlateHidden(ctx, key, false) }) { androidx.compose.material3.Text("Показать", fontSize = 12.sp) }
         }
         return
     }
     if (!editor) { androidx.compose.foundation.layout.Box(modifier) { content() }; return }
     Column(modifier.fillMaxWidth()) {
-        androidx.compose.material3.TextButton(
+        com.dasein.poryadok.ui.common.TextButton(
             onClick = { UiState.setPlateHidden(ctx, key, true) },
             modifier = Modifier.align(Alignment.End).heightIn(min = 32.dp),
             contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 0.dp),

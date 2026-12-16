@@ -28,15 +28,15 @@ import androidx.compose.foundation.verticalScroll
 import com.dasein.poryadok.ui.common.Button
 import androidx.compose.material3.MaterialTheme
 import com.dasein.poryadok.ui.common.OutlinedButton
-import androidx.compose.material3.Switch
+import com.dasein.poryadok.ui.common.Switch
 import com.dasein.poryadok.ui.common.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.Icon
+import com.dasein.poryadok.ui.common.IconButton
+import com.dasein.poryadok.ui.common.Icon
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -305,7 +305,7 @@ fun SberScreen(nav: NavHostController, settings: AppSettings) {
                             fontSize = 12.sp, color = extra.dim, lineHeight = 16.sp,
                         )
                     }
-                    androidx.compose.material3.Switch(auto, { auto = it; com.dasein.poryadok.system.SmsAi.setAuto(ctx, it) }, enabled = aiOk)
+                    com.dasein.poryadok.ui.common.Switch(auto, { auto = it; com.dasein.poryadok.system.SmsAi.setAuto(ctx, it) }, enabled = aiOk)
                 }
             }
             UnparsedSms(settings)
@@ -417,7 +417,7 @@ private fun UnparsedSms(settings: AppSettings) {
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { picked = if (on) picked - it0.key else picked + it0.key }.padding(vertical = 6.dp),
                 verticalAlignment = Alignment.Top,
             ) {
-                androidx.compose.material3.Checkbox(on, { picked = if (on) picked - it0.key else picked + it0.key })
+                com.dasein.poryadok.ui.common.Checkbox(on, { picked = if (on) picked - it0.key else picked + it0.key })
                 Column(Modifier.weight(1f)) {
                     Text(ago(it0.at), fontSize = 11.sp, color = extra.dim)
                     Text(it0.text, fontSize = 13.sp, maxLines = 4)
@@ -444,7 +444,7 @@ private fun UnparsedSms(settings: AppSettings) {
             val op = x.kind == "expense" || x.kind == "income"
             val on = x.item.key in keep
             Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.Top) {
-                androidx.compose.material3.Checkbox(on && op, { if (op) keep = if (on) keep - x.item.key else keep + x.item.key }, enabled = op)
+                com.dasein.poryadok.ui.common.Checkbox(on && op, { if (op) keep = if (on) keep - x.item.key else keep + x.item.key }, enabled = op)
                 Column(Modifier.weight(1f)) {
                     Text(
                         if (!op) "Не операция — будет скрыто"

@@ -659,9 +659,9 @@ fun VideoEditor(path: String, dir: String, addMode: Boolean, onCancel: () -> Uni
                         )
                     },
                     confirmButton = {
-                        androidx.compose.material3.TextButton(onClick = { text.toLongOrNull()?.takeIf { it > 0 }?.let { setNudge(it) }; nudgeCustom = false }) { Text("Готово") }
+                        com.dasein.poryadok.ui.common.TextButton(onClick = { text.toLongOrNull()?.takeIf { it > 0 }?.let { setNudge(it) }; nudgeCustom = false }) { Text("Готово") }
                     },
-                    dismissButton = { androidx.compose.material3.TextButton(onClick = { nudgeCustom = false }) { Text("Отмена") } },
+                    dismissButton = { com.dasein.poryadok.ui.common.TextButton(onClick = { nudgeCustom = false }) { Text("Отмена") } },
                 )
             }
         }
@@ -764,6 +764,10 @@ private fun ClipTile(c: Clip, thumbs: List<Pair<Long, ImageBitmap>>, pxPerMs: Fl
 private fun EditorIcon(n: Int, size: Dp) {
     val ctx = LocalContext.current
     val key = "player/%02d".format(n)
+    if (isEclipse) {
+        EclipseSymbol(key, Modifier.size(size), androidx.compose.ui.graphics.Color(0xFFFFF8EE))
+        return
+    }
     val img by produceState<ImageBitmap?>(null, key) { value = withContext(Dispatchers.IO) { Glyphs.load(ctx, key) } }
     img?.let { androidx.compose.foundation.Image(it, null, Modifier.size(size)) } ?: Box(Modifier.size(size))
 }

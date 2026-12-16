@@ -52,8 +52,8 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import com.dasein.poryadok.ui.common.Icon
+import com.dasein.poryadok.ui.common.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
@@ -209,7 +209,7 @@ fun SectionTitle(
                     .heightIn(min = 36.dp).padding(horizontal = Space.s, vertical = Space.s),
             )
         }
-        if (open != null) androidx.compose.material3.Icon(
+        if (open != null) com.dasein.poryadok.ui.common.Icon(
             androidx.compose.material.icons.Icons.Default.ExpandMore,
             if (open) "Свернуть" else "Развернуть", tint = LocalExtra.current.dim, modifier = Modifier.padding(start = 4.dp).chevron(open),
         )
@@ -308,7 +308,7 @@ fun <T> Segments(
     pager: androidx.compose.foundation.pager.PagerState? = null,
 ) {
     val track = MaterialTheme.colorScheme.secondaryContainer
-    SingleChoiceSegmentedButtonRow(modifier.fillMaxWidth().tabTrack(
+    SingleChoiceSegmentedButtonRow(modifier.fillMaxWidth().eclipseFinish(subtle = true).tabTrack(
         options.indexOfFirst { it.first == selected }, options.size, track, segment = true, pager = pager,
     )) {
         options.forEachIndexed { i, (value, label) ->
@@ -344,10 +344,10 @@ fun Pill(text: String, selected: Boolean, glyph: String? = null, onClick: () -> 
     val shownText = text
     Surface(
         onClick = onClick, interactionSource = source,
-        modifier = (if (LocalIconEditable.current) Modifier.labelLongPress(holder) else Modifier).pressFeedback(source).heightIn(min = 36.dp),
+        modifier = (if (LocalIconEditable.current) Modifier.labelLongPress(holder) else Modifier).pressFeedback(source).heightIn(min = 36.dp).eclipseFinish(solid = selected),
         shape = RoundedCornerShape(50),
-        color = motionColor(if (selected) scheme.onSurface else scheme.onSurface.copy(alpha = 0f)),
-        border = if (selected) null else BorderStroke(1.dp, scheme.outline),
+        color = if (isEclipse) Color.Transparent else motionColor(if (selected) scheme.onSurface else scheme.onSurface.copy(alpha = 0f)),
+        border = if (isEclipse || selected) null else BorderStroke(1.dp, scheme.outline),
     ) {
         Row(
             Modifier.padding(start = if (glyph != null) 10.dp else 14.dp, end = 14.dp, top = if (glyph != null) 6.dp else 8.dp, bottom = if (glyph != null) 6.dp else 8.dp),

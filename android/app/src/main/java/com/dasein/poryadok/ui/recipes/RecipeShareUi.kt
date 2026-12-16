@@ -15,9 +15,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import com.dasein.poryadok.ui.common.AlertDialog
-import androidx.compose.material3.Checkbox
+import com.dasein.poryadok.ui.common.Checkbox
 import com.dasein.poryadok.ui.common.OutlinedButton
-import androidx.compose.material3.Switch
+import com.dasein.poryadok.ui.common.Switch
 import com.dasein.poryadok.ui.common.Text
 import com.dasein.poryadok.ui.common.TextButton
 import androidx.compose.runtime.Composable

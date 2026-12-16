@@ -42,9 +42,9 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.TrackChanges
 import com.dasein.poryadok.ui.common.AlertDialog
-import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import com.dasein.poryadok.ui.common.FloatingActionButton
+import com.dasein.poryadok.ui.common.Icon
+import com.dasein.poryadok.ui.common.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import com.dasein.poryadok.ui.common.Text
@@ -241,7 +241,7 @@ fun TasksScreen(nav: NavHostController, onBack: (() -> Unit)? = null, showGoals:
                                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                     Box(Modifier.weight(1f)) { SectionTitle("$title  ${group.size}") }
                                     // Как в Todoist: всё просроченное — на сегодня одной кнопкой.
-                                    if (title == "Просрочено") androidx.compose.material3.TextButton(onClick = {
+                                    if (title == "Просрочено") com.dasein.poryadok.ui.common.TextButton(onClick = {
                                         io { group.forEach { dao.upsertTask(it.copy(dueDay = today)) } }
                                     }) { Text(btnLabel("Перенести на сегодня"), fontSize = 13.sp) }
                                 }
@@ -480,7 +480,7 @@ internal fun GoalsStrip(nav: NavHostController) {
     val today = Dates.today()
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(btnLabel("Цели"), fontWeight = FontWeight.SemiBold, fontSize = 14.sp, modifier = Modifier.weight(1f))
-        androidx.compose.material3.TextButton(onClick = { nav.navigate(Routes.GOALS) }) { Text(btnLabel("Все цели"), fontSize = 13.sp) }
+        com.dasein.poryadok.ui.common.TextButton(onClick = { nav.navigate(Routes.GOALS) }) { Text(btnLabel("Все цели"), fontSize = 13.sp) }
     }
     LazyRow(contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 6.dp)) {
         items(active, key = { "g" + it.id }) { g ->

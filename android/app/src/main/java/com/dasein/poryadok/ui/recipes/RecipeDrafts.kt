@@ -241,7 +241,7 @@ fun RecipeDraftsTab(nav: androidx.navigation.NavHostController) {
                         else com.dasein.poryadok.ui.common.Text(status, fontSize = 12.sp, color = statusColor, maxLines = 2)
                         com.dasein.poryadok.ui.common.Text(java.text.SimpleDateFormat("d MMM, HH:mm", java.util.Locale("ru")).format(java.util.Date(d.updatedAt)), fontSize = 11.sp, color = extra.dim)
                     }
-                    androidx.compose.material3.IconButton(onClick = { deleting = d }) { com.dasein.poryadok.ui.common.Glyph("ui:trash", 22.dp, badge = false) }
+                    com.dasein.poryadok.ui.common.IconButton(onClick = { deleting = d }) { com.dasein.poryadok.ui.common.Glyph("ui:trash", 22.dp, badge = false) }
                 }
             }
         }

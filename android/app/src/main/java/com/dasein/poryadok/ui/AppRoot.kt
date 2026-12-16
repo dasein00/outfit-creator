@@ -619,7 +619,7 @@ private fun EditorModeStrip() {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text("✎ Режим редактора: удерживайте текст 1 секунду", Modifier.weight(1f), fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
-        androidx.compose.material3.TextButton(onClick = { com.dasein.poryadok.data.UiTexts.setEditorMode(false) }) { Text("Выключить", fontSize = 12.sp) }
+        com.dasein.poryadok.ui.common.TextButton(onClick = { com.dasein.poryadok.data.UiTexts.setEditorMode(false) }) { Text("Выключить", fontSize = 12.sp) }
     }
 }
 

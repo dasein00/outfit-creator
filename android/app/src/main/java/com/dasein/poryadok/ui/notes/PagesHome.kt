@@ -27,7 +27,7 @@ import androidx.compose.material.icons.filled.Star
 import com.dasein.poryadok.ui.common.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.Icon
+import com.dasein.poryadok.ui.common.Icon
 import androidx.compose.material3.MaterialTheme
 import com.dasein.poryadok.ui.common.OutlinedTextField
 import com.dasein.poryadok.ui.common.Text
@@ -153,7 +153,7 @@ fun PagesHome(nav: NavHostController, embedded: Boolean = false) {
         onBack = if (embedded) null else ({ nav.popBackStack(); Unit }),
         actions = {
             Box {
-                androidx.compose.material3.IconButton(onClick = { menu = true }) { Icon(androidx.compose.material.icons.Icons.Default.MoreVert, "Ещё") }
+                com.dasein.poryadok.ui.common.IconButton(onClick = { menu = true }) { Icon(androidx.compose.material.icons.Icons.Default.MoreVert, "Ещё") }
                 DropdownMenu(menu, { menu = false }) {
                     DropdownMenuItem({ Text(btnLabel("Новая папка")) }, { menu = false; createFolder(folder) })
                     DropdownMenuItem({ Text(btnLabel("Импорт .md / .txt")) }, { menu = false; importMd.launch(arrayOf("text/*", "application/octet-stream")) })

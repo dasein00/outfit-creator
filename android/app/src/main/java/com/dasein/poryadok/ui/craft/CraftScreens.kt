@@ -39,14 +39,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import com.dasein.poryadok.ui.common.AlertDialog
 import com.dasein.poryadok.ui.common.Button
-import androidx.compose.material3.Checkbox
+import com.dasein.poryadok.ui.common.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.Icon
+import com.dasein.poryadok.ui.common.FloatingActionButton
+import com.dasein.poryadok.ui.common.Icon
 import androidx.compose.material3.MaterialTheme
 import com.dasein.poryadok.ui.common.OutlinedButton
-import androidx.compose.material3.Slider
-import androidx.compose.material3.Switch
+import com.dasein.poryadok.ui.common.Slider
+import com.dasein.poryadok.ui.common.Switch
 import com.dasein.poryadok.ui.common.Text
 import com.dasein.poryadok.ui.common.TextButton
 import androidx.compose.runtime.Composable
@@ -674,7 +674,7 @@ fun CraftEditorScreen(nav: NavHostController, id: Long) {
                         CraftStore.PRINT_REAL to "Холст в натуральную величину",
                     ).forEach { (k, t) ->
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { mode = k }) {
-                            androidx.compose.material3.RadioButton(mode == k, { mode = k }); Text(t, fontSize = 14.sp)
+                            com.dasein.poryadok.ui.common.RadioButton(mode == k, { mode = k }); Text(t, fontSize = 14.sp)
                         }
                     }
                     if (mode == CraftStore.PRINT_FIT) pattern?.let { pat ->

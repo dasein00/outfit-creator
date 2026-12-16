@@ -57,6 +57,12 @@ fun OutlinedTextField(
     colors: TextFieldColors = OutlinedTextFieldDefaults.colors(),
 ) {
     val source = interactionSource ?: remember { MutableInteractionSource() }
+    val field = if (com.dasein.poryadok.ui.theme.LocalExtra.current.dark) androidx.compose.ui.graphics.Color(0xFF101011) else androidx.compose.ui.graphics.Color(0xFFF2EFEB)
+    val paint = if (!isEclipse) colors else colors.copy(
+        focusedContainerColor = field, unfocusedContainerColor = field, focusedIndicatorColor = MaterialTheme.colorScheme.secondary,
+        unfocusedIndicatorColor = MaterialTheme.colorScheme.outlineVariant,
+    )
+    val corners = if (isEclipse) androidx.compose.foundation.shape.RoundedCornerShape(12.dp) else shape
     val base = MaterialTheme.colorScheme.onSurface
     val textColor = textStyle.color.takeOrElse { if (enabled) base else base.copy(alpha = .38f) }
     BasicTextField(
@@ -91,9 +97,9 @@ fun OutlinedTextField(
                 prefix = prefix,
                 suffix = suffix,
                 supportingText = if (supportingText == null) null else ({ androidx.compose.foundation.layout.Box(Modifier.fadeUp()) { supportingText() } }),
-                colors = colors,
+                colors = paint,
                 contentPadding = OutlinedTextFieldDefaults.contentPadding(top = 4.dp, bottom = 4.dp),
-                container = { OutlinedTextFieldDefaults.Container(enabled = enabled, isError = isError, interactionSource = source, colors = colors, shape = shape) },
+                container = { OutlinedTextFieldDefaults.Container(enabled = enabled, isError = isError, interactionSource = source, colors = paint, shape = corners) },
             )
         },
     )

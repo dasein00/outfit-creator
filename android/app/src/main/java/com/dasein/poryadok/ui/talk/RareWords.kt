@@ -17,7 +17,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import com.dasein.poryadok.ui.common.OutlinedTextField
-import androidx.compose.material3.Switch
+import com.dasein.poryadok.ui.common.Switch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -192,7 +192,7 @@ private fun DayArrows(back: Int, onBack: (Int) -> Unit) {
     val accent = MaterialTheme.colorScheme.primary
     Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         androidx.compose.material3.OutlinedIconButton(onClick = { onBack(back + 1) }) {
-            androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.AutoMirrored.Filled.ArrowBack, "Предыдущее слово")
+            com.dasein.poryadok.ui.common.Icon(androidx.compose.material.icons.Icons.AutoMirrored.Filled.ArrowBack, "Предыдущее слово")
         }
         Text(
             when (back) { 0 -> "Сегодня"; 1 -> "Вчера"; else -> "$back дн. назад" },
@@ -201,7 +201,7 @@ private fun DayArrows(back: Int, onBack: (Int) -> Unit) {
         androidx.compose.material3.FilledIconButton(
             onClick = { onBack(back - 1) }, enabled = back > 0,
             colors = androidx.compose.material3.IconButtonDefaults.filledIconButtonColors(containerColor = accent),
-        ) { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.AutoMirrored.Filled.ArrowForward, "Следующее слово") }
+        ) { com.dasein.poryadok.ui.common.Icon(androidx.compose.material.icons.Icons.AutoMirrored.Filled.ArrowForward, "Следующее слово") }
     }
 }
 
