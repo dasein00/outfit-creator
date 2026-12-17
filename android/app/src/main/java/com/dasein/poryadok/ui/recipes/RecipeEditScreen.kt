@@ -73,7 +73,7 @@ import com.dasein.poryadok.logic.RECIPE_CATEGORIES
 import com.dasein.poryadok.logic.SHOP_CATEGORIES
 import com.dasein.poryadok.logic.UNITS
 import com.dasein.poryadok.ui.Routes
-import com.dasein.poryadok.ui.common.ConfirmDialog
+import com.dasein.poryadok.ui.common.SaveChangesDialog
 import com.dasein.poryadok.ui.common.Gap
 import com.dasein.poryadok.ui.common.GlyphPickerDialog
 import com.dasein.poryadok.ui.common.HGap
@@ -239,9 +239,11 @@ fun RecipeEditScreen(nav: NavHostController, id: Long, draft: String? = null) {
             }
         }
     }
-    if (confirmExit) ConfirmDialog("Выйти без сохранения?", "Изменения в рецепте будут потеряны.", confirm = "Выйти", onDismiss = { confirmExit = false }) {
-        nav.popBackStack()
-    }
+    if (confirmExit) SaveChangesDialog(
+        onSave = { confirmExit = false; save() },
+        onDiscard = { confirmExit = false; nav.popBackStack() },
+        onCancel = { confirmExit = false },
+    )
 }
 
 /** Степпер этапов: кружки с номерами, соединённые линией; пройденные — с галочкой, текущий — крупнее и подписан жирным. */

@@ -18,10 +18,10 @@ import androidx.compose.ui.geometry.Offset
 import kotlin.math.hypot
 import kotlin.math.max
 
-// Only a tap needs time for the lens to travel to the eclipse. A drag already moved it.
-internal enum class EclipseTrigger(val delayMs: Long, val durationMs: Long) {
-    ModeButton(0L, 680L), Tap(630L, 680L), Drag(0L, 480L),
-}
+// За короткий свайп и обычное нажатие оставляем исходное время до затмения.
+// После остановки пальца засчитываем часть ожидания, не ускоряя сам переход.
+internal fun eclipseDelayMs(movingLens: Boolean, heldMs: Long): Long =
+    if (!movingLens) 0L else 630L - (heldMs - 100L).coerceIn(0L, 180L)
 
 /** One transient copy of the previous theme, only for the explicit switch gesture. */
 internal class EclipseReveal(private val view: View, private val window: Window?) {
@@ -36,7 +36,7 @@ internal class EclipseReveal(private val view: View, private val window: Window?
         animation = null
     }
 
-    fun change(motion: Boolean, trigger: EclipseTrigger, apply: () -> Unit) {
+    fun change(motion: Boolean, movingLens: Boolean, heldMs: Long, apply: () -> Unit) {
         cancel()
         val width = view.width
         val height = view.height
@@ -54,24 +54,14 @@ internal class EclipseReveal(private val view: View, private val window: Window?
         try {
             val bitmap = Bitmap.createBitmap((width * scale).toInt().coerceAtLeast(1),
                 (height * scale).toInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888)
-            val handler = Handler(Looper.getMainLooper())
-            // If the GPU is busy, skip the overlay instead of holding the previous theme.
-            val fallback = Runnable {
-                if (ticket == generation && view.isAttachedToWindow) {
-                    generation++
-                    apply()
-                }
-            }
             PixelCopy.request(window, rect, bitmap, { status ->
-                handler.removeCallbacks(fallback)
                 if (ticket != generation || !view.isAttachedToWindow) return@request
-                generation++ // A synchronous callback must also invalidate the timeout.
                 if (status == PixelCopy.SUCCESS && view.width == width && view.height == height) {
                     val cover = object : BitmapDrawable(view.resources, bitmap) {
                         val hole = Path()
                         fun open(radius: Float) {
                             hole.rewind()
-                            if (trigger != EclipseTrigger.ModeButton) {
+                            if (movingLens) {
                                 val w = switchSize.width / 2
                                 val h = switchSize.height / 2
                                 hole.addRoundRect(x - w, y - h, x + w, y + h, h, h, Path.Direction.CW)
@@ -91,8 +81,8 @@ internal class EclipseReveal(private val view: View, private val window: Window?
                     view.overlay.add(cover)
                     val radius = hypot(max(x, width - x), max(y, height - y))
                     animation = ValueAnimator.ofFloat(0f, radius).apply {
-                        startDelay = trigger.delayMs
-                        duration = trigger.durationMs
+                        startDelay = eclipseDelayMs(movingLens, heldMs)
+                        duration = 680L
                         interpolator = PathInterpolator(.2f, .7f, .2f, 1f)
                         addUpdateListener {
                             cover.open(it.animatedValue as Float)
@@ -107,8 +97,7 @@ internal class EclipseReveal(private val view: View, private val window: Window?
                     }
                 }
                 apply()
-            }, handler)
-            if (trigger == EclipseTrigger.Drag) handler.postDelayed(fallback, 32L)
+            }, Handler(Looper.getMainLooper()))
         } catch (_: IllegalArgumentException) {
             apply()
         } catch (_: OutOfMemoryError) {

@@ -327,7 +327,7 @@ fun <T> Segments(
             SegmentedButton(
                 selected = value == selected,
                 onClick = { onSelect(value) },
-                shape = SegmentedButtonDefaults.itemShape(i, options.size),
+                shape = if (eclipse) CircleShape else SegmentedButtonDefaults.itemShape(i, options.size),
                 colors = colors,
                 modifier = if (LocalIconEditable.current) Modifier.labelLongPress(holder) else Modifier,
                 label = {

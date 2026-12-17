@@ -468,7 +468,7 @@ private fun PreviewRow(r: WRow, p: WColors, k0: Float) {
     Column(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (hasIcon) {
-                if (icon!!.startsWith("wx:")) icon.split(':').let { WeatherIcon(it.getOrNull(1)?.toIntOrNull() ?: 2, it.getOrNull(2) != "0", (22 * k).dp) }
+                if (icon!!.startsWith("wx:")) icon.split(':').let { WeatherIcon(it.getOrNull(1)?.toIntOrNull() ?: 2, it.getOrNull(2) != "0", (22 * k).dp, p.darkBackground) }
                 else Glyph(icon, (22 * k).dp, badge = false)
                 HGap(6.dp)
             }

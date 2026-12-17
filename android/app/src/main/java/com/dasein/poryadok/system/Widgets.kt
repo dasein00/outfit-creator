@@ -97,7 +97,8 @@ class TodayWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         Graph.init(context)
         val model = WidgetModels.load(context)
-        val icons = model.rows.mapNotNull { it.icon }.distinct().associateWith { WidgetModels.icon(context, it) }
+        val colors = model.cfg.colors()
+        val icons = model.rows.mapNotNull { it.icon }.distinct().associateWith { WidgetModels.icon(context, it, colors) }
         provideContent { Content(model, icons) }
     }
 

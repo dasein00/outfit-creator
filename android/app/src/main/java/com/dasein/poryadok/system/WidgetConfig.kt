@@ -12,6 +12,8 @@ import com.dasein.poryadok.logic.HabitSchedule
 import com.dasein.poryadok.logic.Nutrition
 import com.dasein.poryadok.logic.WeatherLogic
 import com.dasein.poryadok.ui.Routes
+import com.dasein.poryadok.ui.theme.EclipseMode
+import com.dasein.poryadok.ui.theme.Look
 import com.dasein.poryadok.ui.health.input
 import com.dasein.poryadok.ui.health.sleepMinutes
 import kotlinx.coroutines.flow.first
@@ -146,6 +148,8 @@ data class WColors(
     val bg: Int, val text: Int, val dim: Int, val track: Int,
     val accent: Int = 0xFFC79246.toInt(), val good: Int = 0xFF8CC46E.toInt(), val bad: Int = 0xFFD27A63.toInt(),
 ) {
+    val darkBackground get() = Look.isDark(androidx.compose.ui.graphics.Color(bg))
+
     fun tone(t: Int): Int = when (t) {
         WidgetModels.TONE_GOOD -> good
         WidgetModels.TONE_BAD -> bad
@@ -241,10 +245,19 @@ object WidgetModels {
     private fun fmt1(v: Double) = "%.1f".format(v).replace('.', ',')
     private fun thousands(n: Int) = n.toString().reversed().chunked(3).joinToString(" ").reversed()
 
-    fun icon(ctx: Context, key: String): Bitmap? =
-        if (key.startsWith("wx:")) key.split(':').let { WeatherIcons.render(it.getOrNull(1)?.toIntOrNull() ?: 2, it.getOrNull(2) != "0", 96) }
-            .let { raw -> accentOf(ctx)?.let { acc -> com.dasein.poryadok.ui.common.IconTint.apply(raw, com.dasein.poryadok.ui.common.IconTint.tone(acc, light = false)) } ?: raw }
-        else IconSets.widgetBitmap(ctx, key, accentOf(ctx))
+    fun icon(ctx: Context, key: String, colors: WColors): Bitmap? {
+        if (!key.startsWith("wx:")) return IconSets.widgetBitmap(ctx, key, accentOf(ctx))
+        val fields = key.split(':')
+        val code = fields.getOrNull(1)?.toIntOrNull() ?: 2
+        val isDay = fields.getOrNull(2) != "0"
+        if (Look.load(ctx).eclipse != EclipseMode.Off) {
+            return EclipseWeather.render(code, isDay, 96, colors.darkBackground)
+        }
+        val raw = WeatherIcons.render(code, isDay, 96)
+        return accentOf(ctx)?.let { acc ->
+            com.dasein.poryadok.ui.common.IconTint.apply(raw, com.dasein.poryadok.ui.common.IconTint.tone(acc, light = false))
+        } ?: raw
+    }
 
     suspend fun load(ctx: Context, cfg: WidgetConfig = WidgetPrefs.load(ctx)): WidgetModel {
         val dao = Graph.dao

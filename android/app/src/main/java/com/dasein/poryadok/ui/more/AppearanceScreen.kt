@@ -27,6 +27,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import com.dasein.poryadok.ui.common.AlertDialog
+import com.dasein.poryadok.ui.common.SaveChangesDialog
 import androidx.compose.material3.MaterialTheme
 import com.dasein.poryadok.ui.common.RadioButton
 import com.dasein.poryadok.ui.common.Slider
@@ -483,20 +484,11 @@ fun AppearanceScreen(nav: NavHostController, settings: Settings, sec: String? = 
         }
     }
 
-    if (askLeave) {
-        AlertDialog(
-            onDismissRequest = { askLeave = false },
-            title = { Text("Сохранить изменения?") },
-            text = { Text("Оформление изменено. Если не сохранить, всё вернётся как было.") },
-            confirmButton = { TextButton(onClick = { baseline = null; askLeave = false; nav.popBackStack() }) { Text(btnLabel("Сохранить")) } },
-            dismissButton = {
-                Row {
-                    TextButton(onClick = { askLeave = false }) { Text(btnLabel("Отмена")) }
-                    TextButton(onClick = { baseline?.let { restore(it) }; baseline = null; askLeave = false; nav.popBackStack() }) { Text(btnLabel("Нет")) }
-                }
-            },
-        )
-    }
+    if (askLeave) SaveChangesDialog(
+        onSave = { baseline = null; askLeave = false; nav.popBackStack() },
+        onDiscard = { baseline?.let { restore(it) }; baseline = null; askLeave = false; nav.popBackStack() },
+        onCancel = { askLeave = false },
+    )
 
     pick?.let { p ->
         val start = when (p) {

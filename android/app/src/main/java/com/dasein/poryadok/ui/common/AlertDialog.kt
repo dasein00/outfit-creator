@@ -4,7 +4,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.window.DialogWindowProvider
 import com.dasein.poryadok.R
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.AlertDialogDefaults
 import androidx.compose.material3.contentColorFor
 import androidx.compose.runtime.Composable
@@ -55,5 +55,21 @@ fun AlertDialog(
         textContentColor = textContentColor,
         tonalElevation = tonalElevation,
         properties = properties,
+    )
+}
+
+/** Во всех редакторах «Нет» закрывает без сохранения, «Отмена» оставляет редактор открытым. */
+@Composable
+internal fun SaveChangesDialog(onSave: () -> Unit, onDiscard: () -> Unit, onCancel: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onCancel,
+        title = { Text("Сохранить изменения?") },
+        confirmButton = {
+            ButtonsRow(Modifier.fillMaxWidth()) {
+                TextButton(onClick = onCancel) { Text(btnLabel("Отмена")) }
+                TextButton(onClick = onDiscard) { Text(btnLabel("Нет")) }
+                TextButton(onClick = onSave) { Text(btnLabel("Да")) }
+            }
+        },
     )
 }
