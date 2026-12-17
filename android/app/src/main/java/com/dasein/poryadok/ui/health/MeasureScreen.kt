@@ -33,6 +33,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -47,6 +48,7 @@ import com.dasein.poryadok.ui.common.Button
 import com.dasein.poryadok.ui.common.DatePickDialog
 import com.dasein.poryadok.ui.common.Empty
 import com.dasein.poryadok.ui.common.FieldButton
+import com.dasein.poryadok.ui.common.FitText
 import com.dasein.poryadok.ui.common.FoldTile
 import com.dasein.poryadok.ui.common.Gap
 import com.dasein.poryadok.ui.common.Hint
@@ -63,6 +65,7 @@ import com.dasein.poryadok.ui.common.Tile
 import com.dasein.poryadok.ui.common.btnLabel
 import com.dasein.poryadok.ui.common.chartNumber
 import com.dasein.poryadok.ui.common.io
+import com.dasein.poryadok.ui.common.isEclipse
 import com.dasein.poryadok.ui.common.num
 import com.dasein.poryadok.ui.common.observe
 import com.dasein.poryadok.ui.common.plain
@@ -257,10 +260,31 @@ private fun GirthsDialog(m0: Measurement, all: List<Measurement>, onDismiss: () 
     if (pick) DatePickDialog(day, onDismiss = { pick = false }, onPick = { it?.let { d -> day = d } }, allowClear = false)
 }
 
-/** Обхват у фигуры: рамка с названием на верхней линии и значением внутри («--», если не измеряли). */
+/** Карточка замера открывает редактор при нажатии на любую часть, включая подпись. */
 @Composable
-private fun GirthCard(label: String, value: Double?, onClick: () -> Unit) {
-    FieldButton(label, value?.let(::cm) ?: "--", Modifier.fillMaxWidth(), onClick = onClick)
+internal fun GirthCard(label: String, value: Double?, onClick: () -> Unit) {
+    if (!isEclipse) {
+        FieldButton(label, value?.let(::cm) ?: "--", Modifier.fillMaxWidth(), onClick = onClick)
+        return
+    }
+    val dim = LocalExtra.current.dim
+    val scheme = MaterialTheme.colorScheme
+    val typography = MaterialTheme.typography
+    // Одинаковая высота обоих столбцов, даже если длинная подпись уменьшилась.
+    val contentHeight = with(LocalDensity.current) { maxOf(36.dp, 36.sp.toDp()) }
+    Tile(onClick = onClick, color = scheme.background, padding = 6.dp, caps = false) {
+        Column(Modifier.fillMaxWidth().heightIn(min = contentHeight), horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center) {
+            FitText(btnLabel(label), style = typography.labelMedium.copy(lineHeight = 15.sp, letterSpacing = .2.sp),
+                fontSize = 11.5.sp, fontWeight = FontWeight.Medium, color = dim)
+            Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                FitText(value?.let(::cm) ?: "—", Modifier.weight(1f, fill = false).alignByBaseline(),
+                    style = typography.titleMedium.copy(lineHeight = 21.sp, fontFeatureSettings = "tnum"),
+                    fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = if (value == null) dim else scheme.onSurface)
+                if (value != null) Text("см", Modifier.alignByBaseline(), color = dim, fontSize = 11.sp, lineHeight = 14.sp)
+            }
+        }
+    }
 }
 
 /** Координаты ленты в долях фотографии. Левая сторона человека на снимке справа. */

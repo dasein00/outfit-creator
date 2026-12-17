@@ -83,8 +83,8 @@ internal fun EclipsePanel(mode: EclipseMode, onSelect: (EclipseMode) -> Unit) {
     val pearl = metalTexture(R.drawable.eclipse_pearl)
     val graphite = metalTexture(R.drawable.eclipse_graphite)
     val current = if (dark) EclipseMode.Night else EclipseMode.Day
-    fun choose(next: EclipseMode) {
-        if (next != mode) reveal.change(motion, next != EclipseMode.Off && next != current) { onSelect(next) }
+    fun choose(next: EclipseMode, trigger: EclipseTrigger = EclipseTrigger.ModeButton) {
+        if (next != mode) reveal.change(motion, trigger) { onSelect(next) }
     }
 
     Box(Modifier.padding(top = 6.dp).fillMaxWidth().clip(shape).background(scheme.background)
@@ -130,7 +130,7 @@ internal fun EclipsePanel(mode: EclipseMode, onSelect: (EclipseMode) -> Unit) {
 @Composable
 private fun DayNightSwitch(
     dark: Boolean, motion: Boolean, reveal: EclipseReveal,
-    choose: (EclipseMode) -> Unit,
+    choose: (EclipseMode, EclipseTrigger) -> Unit,
 ) {
     val target = if (dark) 0f else END
     val time = remember { Animatable(target) }
@@ -165,7 +165,7 @@ private fun DayNightSwitch(
             stateDescription = if (dark) "Ночной стиль" else "Дневной стиль"
         }
         .toggleable(value = dark, role = Role.Switch, interactionSource = interaction, indication = null) {
-            choose(if (it) EclipseMode.Night else EclipseMode.Day)
+            choose(if (it) EclipseMode.Night else EclipseMode.Day, EclipseTrigger.Tap)
         }
         .draggable(gesture, Orientation.Horizontal, onDragStopped = { velocity ->
             drag?.let { x ->
@@ -173,7 +173,7 @@ private fun DayNightSwitch(
                 time.snapTo(timeForDrag(x))
                 drag = null
                 release = if (night) 0f else END
-                choose(if (night) EclipseMode.Night else EclipseMode.Day)
+                choose(if (night) EclipseMode.Night else EclipseMode.Day, EclipseTrigger.Drag)
             }
         })) {
         drawEclipseSwitch(drag?.let(::timeForDrag) ?: time.value)
