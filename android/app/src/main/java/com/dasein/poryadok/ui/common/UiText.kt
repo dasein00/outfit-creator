@@ -110,13 +110,13 @@ fun Text(
     // Одно слово в узком месте раньше рвалось посреди («Описани-е»). Короткую надпись из одного слова
     // не переносим: если места мало, она сокращается многоточием. Абзацы и подписи из нескольких слов
     // переносятся как обычно — по словам.
-    val oneWord = maxLines == Int.MAX_VALUE && softWrap && shown.length in 2..24 && shown.none { it.isWhitespace() } && shown.any { it.isLetter() }
+    val singleLine = LocalFieldCaption.current || maxLines == Int.MAX_VALUE && softWrap && shown.length in 2..24 && shown.none { it.isWhitespace() } && shown.any { it.isLetter() }
     androidx.compose.material3.Text(
         text = shown, modifier = if (UiTexts.editorMode.value) modifier.textEditPress(text) else modifier, color = readableColor(color), fontSize = fontSize, fontStyle = fontStyle,
         fontWeight = fontWeight, fontFamily = fontFamily, letterSpacing = letterSpacing, textDecoration = decoration,
         textAlign = textAlign, lineHeight = lineHeight,
-        overflow = if (oneWord && overflow == TextOverflow.Clip) TextOverflow.Ellipsis else overflow,
-        softWrap = if (oneWord) false else softWrap, maxLines = if (oneWord) 1 else maxLines,
+        overflow = if (singleLine && overflow == TextOverflow.Clip) TextOverflow.Ellipsis else overflow,
+        softWrap = if (singleLine) false else softWrap, maxLines = if (singleLine) 1 else maxLines,
         minLines = minLines, onTextLayout = onTextLayout, style = style,
     )
 }

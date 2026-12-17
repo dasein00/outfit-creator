@@ -1,7 +1,6 @@
 package com.dasein.poryadok.ui
 
 import com.dasein.poryadok.ui.common.LocalMotion
-import com.dasein.poryadok.ui.common.Motion
 import com.dasein.poryadok.ui.common.pageEnter
 import com.dasein.poryadok.ui.common.pageExit
 import com.dasein.poryadok.ui.common.PageLayout
@@ -34,9 +33,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.layout.layout
-import kotlin.math.roundToInt
+import com.dasein.poryadok.ui.common.BottomBarScroll
+import com.dasein.poryadok.ui.common.slidingBottomBar
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
@@ -272,33 +270,13 @@ fun AppRoot(settings: Settings, deepLink: MutableState<String?>) {
     }
     // Нижняя панель прячется при прокрутке вниз и возвращается при прокрутке вверх (как в YouTube).
     // Полоса над кнопками Android остаётся — содержимое не заходит под системные кнопки.
-    var barHidden by remember { mutableStateOf(false) }
-    LaunchedEffect(current) { barHidden = false }
-    val barScroll = remember {
-        object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
-            var acc = 0f
-            override fun onPostScroll(
-                consumed: androidx.compose.ui.geometry.Offset, available: androidx.compose.ui.geometry.Offset,
-                source: androidx.compose.ui.input.nestedscroll.NestedScrollSource,
-            ): androidx.compose.ui.geometry.Offset {
-                val d = consumed.y
-                // Дошли до верха и тянем дальше — панель возвращается.
-                if (available.y > 0f) { barHidden = false; acc = 0f; return androidx.compose.ui.geometry.Offset.Zero }
-                if (d == 0f) return androidx.compose.ui.geometry.Offset.Zero
-                acc = if ((acc < 0f) == (d < 0f)) acc + d else d
-                if (acc < -24f) barHidden = true
-                if (acc > 24f) barHidden = false
-                return androidx.compose.ui.geometry.Offset.Zero
-            }
-        }
-    }
+    val barScroll = remember(current) { BottomBarScroll() }
     val motion = LocalMotion.current
     fun direction(from: NavBackStackEntry, to: NavBackStackEntry): Int {
         val a = barTabs.indexOfFirst { it.base == from.destination.route?.substringBefore('?') }
         val b = barTabs.indexOfFirst { it.base == to.destination.route?.substringBefore('?') }
         return if (a < 0 || b < 0) 0 else b.compareTo(a)
     }
-    val barShift by androidx.compose.animation.core.animateFloatAsState(if (barHidden && showBar) 1f else 0f, Motion.ease(if (motion) Motion.Control else 0), label = "bar")
     Column(Modifier.fillMaxSize().onSizeChanged { rootH = it.height }.editorModeHold()) {
         // Полоса режима редактора — сверху, подальше от системных кнопок Android внизу.
         if (com.dasein.poryadok.data.UiTexts.editorMode.value) EditorModeStrip()
@@ -552,12 +530,7 @@ fun AppRoot(settings: Settings, deepLink: MutableState<String?>) {
                     Modifier.fillMaxWidth().let { if (holiday) it.background(velvet) else it.background(MaterialTheme.colorScheme.background) },
                 ) {
                 Row(
-                    // При прокрутке вниз ряд вкладок уезжает вниз и сжимается до нуля; при прокрутке вверх — возвращается.
-                    Modifier.fillMaxWidth().clipToBounds().layout { m, c ->
-                        val pl = m.measure(c)
-                        val h = (pl.height * (1f - barShift)).roundToInt()
-                        layout(pl.width, h) { pl.place(0, 0) }
-                    }.padding(horizontal = 4.dp).height(54.dp).tabTrack(
+                    Modifier.fillMaxWidth().slidingBottomBar(barScroll).padding(horizontal = 4.dp).height(54.dp).tabTrack(
                         barTabs.indexOfFirst { it.base == current }, barTabs.size,
                         if (holiday) Color.White.copy(alpha = .14f) else MaterialTheme.colorScheme.primaryContainer,
                     ),

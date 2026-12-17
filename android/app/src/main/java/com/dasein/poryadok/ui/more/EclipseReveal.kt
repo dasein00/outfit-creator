@@ -18,11 +18,6 @@ import androidx.compose.ui.geometry.Offset
 import kotlin.math.hypot
 import kotlin.math.max
 
-// За короткий свайп и обычное нажатие оставляем исходное время до затмения.
-// После остановки пальца засчитываем часть ожидания, не ускоряя сам переход.
-internal fun eclipseDelayMs(movingLens: Boolean, heldMs: Long): Long =
-    if (!movingLens) 0L else 630L - (heldMs - 100L).coerceIn(0L, 180L)
-
 /** One transient copy of the previous theme, only for the explicit switch gesture. */
 internal class EclipseReveal(private val view: View, private val window: Window?) {
     var center = Offset.Zero
@@ -36,7 +31,7 @@ internal class EclipseReveal(private val view: View, private val window: Window?
         animation = null
     }
 
-    fun change(motion: Boolean, movingLens: Boolean, heldMs: Long, apply: () -> Unit) {
+    fun change(motion: Boolean, movingLens: Boolean, apply: () -> Unit) {
         cancel()
         val width = view.width
         val height = view.height
@@ -81,7 +76,7 @@ internal class EclipseReveal(private val view: View, private val window: Window?
                     view.overlay.add(cover)
                     val radius = hypot(max(x, width - x), max(y, height - y))
                     animation = ValueAnimator.ofFloat(0f, radius).apply {
-                        startDelay = eclipseDelayMs(movingLens, heldMs)
+                        startDelay = if (movingLens) 630L else 0L
                         duration = 680L
                         interpolator = PathInterpolator(.2f, .7f, .2f, 1f)
                         addUpdateListener {

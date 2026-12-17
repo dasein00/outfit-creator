@@ -4,7 +4,6 @@ import android.animation.ValueAnimator
 import android.app.Activity
 import android.content.ContextWrapper
 import android.graphics.BitmapFactory
-import android.os.SystemClock
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -84,8 +83,8 @@ internal fun EclipsePanel(mode: EclipseMode, onSelect: (EclipseMode) -> Unit) {
     val pearl = metalTexture(R.drawable.eclipse_pearl)
     val graphite = metalTexture(R.drawable.eclipse_graphite)
     val current = if (dark) EclipseMode.Night else EclipseMode.Day
-    fun choose(next: EclipseMode, heldMs: Long = 0L) {
-        if (next != mode) reveal.change(motion, next != EclipseMode.Off && next != current, heldMs) { onSelect(next) }
+    fun choose(next: EclipseMode) {
+        if (next != mode) reveal.change(motion, next != EclipseMode.Off && next != current) { onSelect(next) }
     }
 
     Box(Modifier.padding(top = 6.dp).fillMaxWidth().clip(shape).background(scheme.background)
@@ -131,7 +130,7 @@ internal fun EclipsePanel(mode: EclipseMode, onSelect: (EclipseMode) -> Unit) {
 @Composable
 private fun DayNightSwitch(
     dark: Boolean, motion: Boolean, reveal: EclipseReveal,
-    choose: (EclipseMode, Long) -> Unit,
+    choose: (EclipseMode) -> Unit,
 ) {
     val target = if (dark) 0f else END
     val time = remember { Animatable(target) }
@@ -150,16 +149,8 @@ private fun DayNightSwitch(
         }
         release = null
     }
-    var anchor by remember { mutableFloatStateOf(0f) }
-    var stillSince by remember { mutableLongStateOf(0L) }
     val gesture = rememberDraggableState { delta ->
-        val x = ((drag ?: lensPosition(time.value)) + delta / (width * .239f)).coerceIn(-1f, 1f)
-        // Игнорируем мелкое дрожание пальца на месте, но не смену стороны.
-        if (drag == null || abs(x - anchor) >= .06f || (x >= 0f) != (anchor >= 0f)) {
-            anchor = x
-            stillSince = SystemClock.uptimeMillis()
-        }
-        drag = x
+        drag = ((drag ?: lensPosition(time.value)) + delta / (width * .239f)).coerceIn(-1f, 1f)
     }
     Canvas(Modifier.widthIn(max = 180.dp).fillMaxWidth().aspectRatio(2.34f)
         .onGloballyPositioned {
@@ -174,16 +165,15 @@ private fun DayNightSwitch(
             stateDescription = if (dark) "Ночной стиль" else "Дневной стиль"
         }
         .toggleable(value = dark, role = Role.Switch, interactionSource = interaction, indication = null) {
-            choose(if (it) EclipseMode.Night else EclipseMode.Day, 0L)
+            choose(if (it) EclipseMode.Night else EclipseMode.Day)
         }
         .draggable(gesture, Orientation.Horizontal, onDragStopped = { velocity ->
             drag?.let { x ->
                 val night = x + velocity * .2f / width >= 0f
-                val heldMs = if (night == (x >= 0f)) SystemClock.uptimeMillis() - stillSince else 0L
                 time.snapTo(timeForDrag(x))
                 drag = null
                 release = if (night) 0f else END
-                choose(if (night) EclipseMode.Night else EclipseMode.Day, heldMs)
+                choose(if (night) EclipseMode.Night else EclipseMode.Day)
             }
         })) {
         drawEclipseSwitch(drag?.let(::timeForDrag) ?: time.value)

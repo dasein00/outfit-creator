@@ -513,7 +513,7 @@ fun FieldButton(label: String, value: String, modifier: Modifier = Modifier, gly
 
 @Composable
 private fun FieldButtonBody(label: String, value: String, modifier: Modifier, glyph: String?, onClick: () -> Unit) {
-    // Та же рамка с подписью на верхней линии, что и у полей ввода; нажатие ловит прозрачный слой сверху.
+    // Используем общее поле, нажатие ловит прозрачный слой сверху.
     Box(modifier) {
         OutlinedTextField(
             value = value.ifEmpty { " " }, onValueChange = {}, readOnly = true, singleLine = true,

@@ -1,7 +1,6 @@
 package com.dasein.poryadok.ui.common
 
-import android.app.ActivityManager
-import android.content.Context
+import android.animation.ValueAnimator
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
@@ -61,8 +60,11 @@ internal val LocalMotion = compositionLocalOf { false }
 @Composable
 internal fun MotionProvider(content: @Composable () -> Unit) {
     val context = LocalContext.current
-    fun available() = !TabAnim.saving(context) &&
-        (context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager)?.isLowRamDevice != true
+    // Заряд и энергосбережение ограничивают фоновые эффекты через TabAnim.saving.
+    // Для прямых действий пользователя учитываем настройку приложения и анимации Android.
+    fun available() = ValueAnimator.areAnimatorsEnabled() &&
+        android.provider.Settings.Global.getFloat(context.contentResolver,
+            android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f
     var allowed by remember(context) { mutableStateOf(available()) }
     LifecycleResumeEffect(context) {
         allowed = available()

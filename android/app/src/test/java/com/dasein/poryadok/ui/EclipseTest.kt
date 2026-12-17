@@ -3,22 +3,12 @@ package com.dasein.poryadok.ui
 import androidx.compose.ui.graphics.Color
 import com.dasein.poryadok.ui.theme.*
 import com.dasein.poryadok.ui.more.END
-import com.dasein.poryadok.ui.more.eclipseDelayMs
 import com.dasein.poryadok.ui.more.lensPosition
 import com.dasein.poryadok.ui.more.timeForDrag
 import org.junit.Assert.*
 import org.junit.Test
 
 class EclipseTest {
-    @Test fun onlyHoldingTheLensShortensTheWait() {
-        assertEquals(0L, eclipseDelayMs(false, 0L))
-        assertEquals(630L, eclipseDelayMs(true, 0L))
-        assertEquals(630L, eclipseDelayMs(true, 95L))
-        assertEquals(530L, eclipseDelayMs(true, 200L))
-        assertEquals(450L, eclipseDelayMs(true, 280L))
-        assertEquals(450L, eclipseDelayMs(true, 3000L))
-    }
-
     @Test fun lensFollowsFingerWithoutAJoltAtRelease() {
         for (i in -100..100) {
             val x = i / 100f

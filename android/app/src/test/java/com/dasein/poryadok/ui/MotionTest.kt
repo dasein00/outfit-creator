@@ -9,6 +9,26 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class MotionTest {
+    @Test fun bottomBarReversesOnlyOnVerticalScrollAndReturnsAtTheTop() {
+        val bar = BottomBarScroll()
+        fun scroll(x: Float, y: Float, remaining: Float = 0f) {
+            assertEquals(Offset.Zero, bar.onPostScroll(Offset(x, y), Offset(0f, remaining), NestedScrollSource.UserInput))
+        }
+        scroll(400f, 0f)
+        scroll(0f, -14f)
+        assertEquals(false, bar.hidden)
+        scroll(0f, -15f)
+        assertEquals(true, bar.hidden)
+        scroll(-400f, 0f)
+        scroll(0f, 3f)
+        assertEquals(true, bar.hidden)
+        scroll(0f, 24f)
+        assertEquals(false, bar.hidden)
+        scroll(0f, -50f)
+        scroll(0f, 0f, 6f)
+        assertEquals(false, bar.hidden)
+    }
+
     @Test fun reducedMotionDoesNotMovePages() {
         for (back in listOf(true, false)) for (direction in -1..1) {
             assertEquals(EnterTransition.None, pageEnter(false, back, direction))
