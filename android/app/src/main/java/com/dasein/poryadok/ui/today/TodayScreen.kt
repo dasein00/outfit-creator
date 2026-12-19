@@ -446,6 +446,7 @@ private fun HomeButtons(nav: NavHostController, onAdd: () -> Unit) {
     // Коридор кнопок — по нему в новогодний режим пролетают сани Санты (слой поверх, нажатия проходят сквозь).
     androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().then(com.dasein.poryadok.ui.common.SantaCorridor.lane())) {
     Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+        com.dasein.poryadok.ui.SidebarButton()
         IconButton(onClick = { nav.navigate(Routes.TASKS) }) { Icon(Icons.Default.Add, "Новая задача", tint = MaterialTheme.colorScheme.primary) }
         IconButton(onClick = { com.dasein.poryadok.data.UiTexts.setEditorMode(!editor) }) {
             Icon(Icons.Default.Edit, "Режим редактора", tint = if (editor) MaterialTheme.colorScheme.primary else extra.dim)

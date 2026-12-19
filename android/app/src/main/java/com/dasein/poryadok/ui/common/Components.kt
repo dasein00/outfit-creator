@@ -109,7 +109,7 @@ fun Screen(
                 navigationIcon = {
                     if (onBack != null) IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Назад")
-                    }
+                    } else com.dasein.poryadok.ui.SidebarButton()
                 },
                 actions = actions,
                 // Цвет шапки не меняется при прокрутке: экран остаётся одним спокойным полотном.

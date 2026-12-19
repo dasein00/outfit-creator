@@ -277,6 +277,10 @@ fun AppRoot(settings: Settings, deepLink: MutableState<String?>) {
         val b = barTabs.indexOfFirst { it.base == to.destination.route?.substringBefore('?') }
         return if (a < 0 || b < 0) 0 else b.compareTo(a)
     }
+    SidebarHost(current, navigate = { route ->
+        // Сохраняем предыдущий экран в стеке, включая несохранённые формы.
+        if (route != current) nav.navigate(route) { launchSingleTop = '?' !in route }
+    }) {
     Column(Modifier.fillMaxSize().onSizeChanged { rootH = it.height }.editorModeHold()) {
         // Полоса режима редактора — сверху, подальше от системных кнопок Android внизу.
         if (com.dasein.poryadok.data.UiTexts.editorMode.value) EditorModeStrip()
@@ -550,6 +554,7 @@ fun AppRoot(settings: Settings, deepLink: MutableState<String?>) {
         com.dasein.poryadok.ui.common.IconEditHost()
         com.dasein.poryadok.ui.common.LabelEditHost()
         com.dasein.poryadok.ui.more.TextEditHost()
+    }
     }
 }
 

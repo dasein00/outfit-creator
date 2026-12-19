@@ -71,13 +71,7 @@ internal fun EclipsePanel(mode: EclipseMode, onSelect: (EclipseMode) -> Unit) {
     val dark = LocalExtra.current.dark
     val scheme = eclipseScheme(dark)
     val motion = LocalMotion.current && ValueAnimator.areAnimatorsEnabled()
-    val view = LocalView.current
-    val context = LocalContext.current
-    val window = remember(context) {
-        generateSequence(context) { (it as? ContextWrapper)?.baseContext }.filterIsInstance<Activity>().firstOrNull()?.window
-    }
-    val reveal = remember(view, window) { EclipseReveal(view, window) }
-    DisposableEffect(reveal) { onDispose { reveal.cancel() } }
+    val reveal = rememberEclipseReveal()
     val shape = RoundedCornerShape(22.dp)
     // Keep both textures ready so the reveal never waits on the next decode.
     val pearl = metalTexture(R.drawable.eclipse_pearl)
@@ -123,6 +117,31 @@ internal fun EclipsePanel(mode: EclipseMode, onSelect: (EclipseMode) -> Unit) {
                 Spacer(Modifier.height(12.dp))
                 DayNightSwitch(dark, motion, reveal, ::choose)
             }
+        }
+    }
+}
+
+@Composable
+private fun rememberEclipseReveal(): EclipseReveal {
+    val view = LocalView.current
+    val context = LocalContext.current
+    val window = remember(context) {
+        generateSequence(context) { (it as? ContextWrapper)?.baseContext }.filterIsInstance<Activity>().firstOrNull()?.window
+    }
+    val reveal = remember(view, window) { EclipseReveal(view, window) }
+    DisposableEffect(reveal) { onDispose { reveal.cancel() } }
+    return reveal
+}
+
+@Composable
+internal fun SidebarDayNightSwitch(onChange: (Boolean) -> Unit) {
+    val dark = LocalExtra.current.dark
+    val motion = LocalMotion.current && ValueAnimator.areAnimatorsEnabled()
+    val reveal = rememberEclipseReveal()
+    Box(Modifier.width(108.dp).heightIn(min = 48.dp), contentAlignment = Alignment.Center) {
+        DayNightSwitch(dark, motion, reveal) { choice ->
+            val night = choice == EclipseMode.Night
+            if (night != dark) reveal.change(motion, true) { onChange(night) }
         }
     }
 }
