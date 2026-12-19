@@ -3,6 +3,10 @@
 package com.dasein.poryadok.ui.health
 
 import com.dasein.poryadok.ui.common.chartDot
+import com.dasein.poryadok.ui.common.chartBubble
+import com.dasein.poryadok.ui.common.chartGestures
+import com.dasein.poryadok.ui.common.rememberChartZoom
+import com.dasein.poryadok.ui.common.trendArea
 import android.content.Context
 import com.dasein.poryadok.ui.common.btnLabel
 import android.content.Intent
@@ -12,9 +16,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -39,7 +40,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -55,8 +55,6 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -207,7 +205,7 @@ fun ZoomChart(p: Pressure.Person, rs: List<Pressure.Reading>) {
     val extra = LocalExtra.current
     var range by rememberSaveable { mutableIntStateOf(30) }
     var daily by rememberSaveable { mutableStateOf(true) }
-    val now = System.currentTimeMillis()
+    val now = remember(rs, range, daily) { System.currentTimeMillis() }
     val pts = remember(rs, range, daily) { PressureInsight.points(rs, now - range * DAY, now, daily) }
     val t = Pressure.target(p)
     Tile(padding = 10.dp) {
@@ -225,66 +223,33 @@ fun ZoomChart(p: Pressure.Person, rs: List<Pressure.Reading>) {
         }
         val t0 = minOf(pts.first().time, now - range * DAY); val t1 = now
         val full = (t1 - t0).coerceAtLeast(DAY)
-        var viewStart by remember(pts) { mutableLongStateOf(t0) }
-        var viewSpan by remember(pts) { mutableLongStateOf(full) }
-        var selected by remember(pts) { mutableStateOf<PressureInsight.Point?>(null) }
+        val z = rememberChartZoom(pts)
+        val meter = androidx.compose.ui.text.rememberTextMeasurer()
+        val ink = MaterialTheme.colorScheme.onSurface
+        val surface = MaterialTheme.colorScheme.surface
+        val viewSpan = (full.toDouble() / z.scale).toLong()
+        val viewStart = t0 + (viewSpan.toDouble() * z.shift / z.width).toLong().coerceIn(0L, full - viewSpan)
+        val selected = pts.getOrNull(z.selected)
         val minSpan = if (daily) 3 * DAY else DAY / 2
         val lo = (minOf(pts.minOf { it.dia }, t.diaLow.toFloat()) - 8).coerceAtLeast(30f)
         val hi = maxOf(pts.maxOf { it.sys }, t.sysHigh.toFloat(), 140f) + 8
         val visible = pts.filter { it.time in viewStart..(viewStart + viewSpan) }
         val meanSys = visible.map { it.sys }.average().takeIf { !it.isNaN() }?.toFloat()
         val meanDia = visible.map { it.dia }.average().takeIf { !it.isNaN() }?.toFloat()
-        val lineCol = extra.line; val dimCol = extra.dim.toArgb(); val onCol = MaterialTheme.colorScheme.onSurface.toArgb()
+        val lineCol = extra.line; val dimCol = extra.dim.toArgb()
         val df = DateTimeFormatter.ofPattern(if (viewSpan > 120 * DAY) "MMM" else "d MMM", RU)
-        Box(Modifier.fillMaxWidth().height(230.dp).padding(top = 8.dp)) {
-            Canvas(
-                Modifier.fillMaxWidth().height(230.dp)
-                    .pointerInput(pts) {
-                        // Два пальца — масштаб и сдвиг; один палец сдвигает только приближенный график по горизонтали,
-                        // иначе жест достаётся прокрутке экрана.
-                        awaitEachGesture {
-                            awaitFirstDown(requireUnconsumed = false)
-                            do {
-                                val ev = awaitPointerEvent(PointerEventPass.Main)
-                                val pressed = ev.changes.filter { it.pressed }
-                                val w = size.width.toFloat().coerceAtLeast(1f)
-                                if (pressed.size >= 2) {
-                                    val a = pressed[0]; val b = pressed[1]
-                                    val prevD = abs(a.previousPosition.x - b.previousPosition.x).coerceAtLeast(20f)
-                                    val d = abs(a.position.x - b.position.x).coerceAtLeast(20f)
-                                    val cx = (a.position.x + b.position.x) / 2; val pcx = (a.previousPosition.x + b.previousPosition.x) / 2
-                                    val tAt = viewStart + (cx / w * viewSpan).toLong()
-                                    val ns = (viewSpan * prevD / d).toLong().coerceIn(minSpan, full)
-                                    var st = tAt - (cx / w * ns).toLong() - ((cx - pcx) / w * ns).toLong()
-                                    st = st.coerceIn(t0, t0 + full - ns)
-                                    viewSpan = ns; viewStart = st
-                                    pressed.forEach { if (it.positionChanged()) it.consume() }
-                                } else if (pressed.size == 1 && viewSpan < full) {
-                                    val c = pressed[0]
-                                    val dx = c.position.x - c.previousPosition.x; val dy = c.position.y - c.previousPosition.y
-                                    if (abs(dx) > abs(dy)) {
-                                        viewStart = (viewStart - (dx / w * viewSpan).toLong()).coerceIn(t0, t0 + full - viewSpan)
-                                        if (c.positionChanged()) c.consume()
-                                    }
-                                }
-                            } while (ev.changes.any { it.pressed })
-                        }
-                    }
-                    .pointerInput(pts) {
-                        detectTapGestures(
-                            onDoubleTap = { viewStart = t0; viewSpan = full; selected = null },
-                            onTap = { o ->
-                                val tm = viewStart + (o.x / size.width * viewSpan).toLong()
-                                selected = pts.minByOrNull { abs(it.time - tm) }?.takeIf { abs(it.time - tm) < viewSpan / 8 }
-                            },
-                        )
-                    },
-            ) {
-                val left = 34f; val bottom = 26f
-                val cw = size.width - left; val ch = size.height - bottom
+        val left = with(androidx.compose.ui.platform.LocalDensity.current) { 28.dp.toPx() }
+        Box(Modifier.fillMaxWidth().height(260.dp).padding(top = 8.dp)) {
+            Canvas(Modifier.fillMaxWidth().height(260.dp)
+                .chartGestures(z, pts, left, full.toFloat() / minSpan) { pos ->
+                    val time = t0 + ((pos.x - left + z.shift) / (z.width * z.scale) * full).toLong()
+                    pts.indices.minBy { abs(pts[it].time - time) }
+                }) {
+                val cw = size.width - left
+                val ch = size.height - 31.dp.toPx()
                 fun x(tm: Long) = left + cw * ((tm - viewStart).toFloat() / viewSpan)
-                fun y(v: Float) = ch * (1f - (v - lo) / (hi - lo))
-                val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 24f; color = dimCol }
+                fun y(v: Float) = ch - (ch - 48.dp.toPx()) * (v - lo) / (hi - lo)
+                val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 10.dp.toPx(); color = dimCol }
                 // Сетка и шкала значений.
                 var g = ((lo / 20).toInt() + 1) * 20
                 while (g < hi) {
@@ -309,7 +274,7 @@ fun ZoomChart(p: Pressure.Person, rs: List<Pressure.Reading>) {
                     }
                 }
                 // Даты по оси времени.
-                listOf(0f, .5f, 1f).forEach { k ->
+                if (selected == null) listOf(0f, .5f, 1f).forEach { k ->
                     val tm = viewStart + (viewSpan * k).toLong()
                     val s = Instant.ofEpochMilli(tm).atZone(Z).format(df)
                     paint.textAlign = when (k) { 0f -> Paint.Align.LEFT; 1f -> Paint.Align.RIGHT; else -> Paint.Align.CENTER }
@@ -317,13 +282,11 @@ fun ZoomChart(p: Pressure.Person, rs: List<Pressure.Reading>) {
                 }
                 selected?.let { q ->
                     val sx = x(q.time)
-                    drawLine(lineCol, Offset(sx, 0f), Offset(sx, ch), 2f)
                     val label = Instant.ofEpochMilli(q.time).atZone(Z).format(DateTimeFormatter.ofPattern(if (daily) "d MMM" else "d MMM HH:mm", RU)) +
                         " · ${q.sys.roundToInt()}/${q.dia.roundToInt()}" + (q.pulse?.let { " ♥${it.roundToInt()}" } ?: "")
-                    paint.textAlign = Paint.Align.CENTER; paint.color = onCol; paint.textSize = 28f
-                    val tx = sx.coerceIn(left + 150f, size.width - 150f)
-                    drawRect(Color.Black.copy(alpha = .06f), Offset(tx - 160f, 2f), Size(320f, 38f))
-                    drawIntoCanvas { it.nativeCanvas.drawText(label, tx, 30f, paint) }
+                    drawCircle(DIA_COL, 3.5.dp.toPx(), Offset(sx, y(q.dia)))
+                    chartBubble(meter, label, Offset(sx, y(q.sys)), ink, surface, z, ch, SYS_COL,
+                        Instant.ofEpochMilli(q.time).atZone(Z).format(DateTimeFormatter.ofPattern("d MMM", RU)))
                 }
             }
         }
@@ -335,7 +298,7 @@ fun ZoomChart(p: Pressure.Person, rs: List<Pressure.Reading>) {
         }
         Text(
             (meanSys?.let { "Среднее на экране: ${it.roundToInt()}/${meanDia?.roundToInt()} · " } ?: "") +
-                "двумя пальцами — приблизить, пальцем — сдвинуть, двойное касание — весь период",
+                "два пальца — масштаб и сдвиг, один — замер, двойное касание — весь период",
             fontSize = 11.sp, color = extra.dim, modifier = Modifier.padding(top = 2.dp),
         )
     }

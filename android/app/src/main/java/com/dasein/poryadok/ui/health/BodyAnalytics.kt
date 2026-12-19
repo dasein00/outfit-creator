@@ -1,6 +1,10 @@
 package com.dasein.poryadok.ui.health
 
 import com.dasein.poryadok.ui.common.chartDot
+import com.dasein.poryadok.ui.common.chartBubble
+import com.dasein.poryadok.ui.common.chartGestures
+import com.dasein.poryadok.ui.common.rememberChartZoom
+import com.dasein.poryadok.ui.common.trendArea
 import androidx.compose.foundation.Canvas
 import com.dasein.poryadok.ui.common.btnLabel
 import androidx.compose.foundation.layout.Column
@@ -108,11 +112,15 @@ private fun AreaChart(points: List<Pair<Long, Double>>, digits: Int, color: Colo
     val measurer = rememberTextMeasurer()
     val bg = LocalExtra.current.card
     val label = TextStyle(fontSize = 9.sp, color = dim)
-    Canvas(modifier.fillMaxWidth().height(130.dp)) {
-        val left = 34.dp.toPx()
+    val z = rememberChartZoom(points)
+    val ink = MaterialTheme.colorScheme.onSurface
+    val left = with(androidx.compose.ui.platform.LocalDensity.current) { 34.dp.toPx() }
+    Canvas(modifier.fillMaxWidth().height(180.dp).chartGestures(z, points, left, 1f, with(androidx.compose.ui.platform.LocalDensity.current) { 10.dp.toPx() }) { pos ->
+        Math.round((pos.x - left) / z.width * points.lastIndex).coerceIn(0, points.lastIndex)
+    }) {
         val right = 10.dp.toPx()
-        val top = 8.dp.toPx()
-        val bottom = 18.dp.toPx()
+        val top = 48.dp.toPx()
+        val bottom = 31.dp.toPx()
         val w = size.width - left - right
         val h = size.height - top - bottom
         val vs = points.map { it.second }
@@ -133,28 +141,7 @@ private fun AreaChart(points: List<Pair<Long, Double>>, digits: Int, color: Colo
             drawText(t, topLeft = Offset(left - t.size.width - 4.dp.toPx(), yy - t.size.height / 2))
         }
 
-        val line = Path()
-        points.forEachIndexed { i, (_, v) ->
-            val px = x(i)
-            val py = y(v)
-            if (i == 0) line.moveTo(px, py)
-            else {
-                val ox = x(i - 1)
-                val oy = y(points[i - 1].second)
-                val cx = (ox + px) / 2
-                line.cubicTo(cx, oy, cx, py, px, py)
-            }
-        }
-        if (points.size > 1) {
-            val fill = Path().apply {
-                addPath(line)
-                lineTo(x(points.lastIndex), top + h)
-                lineTo(x(0), top + h)
-                close()
-            }
-            drawPath(fill, Brush.verticalGradient(listOf(color.copy(alpha = .55f), color.copy(alpha = .18f), color.copy(alpha = 0f)), startY = top, endY = top + h))
-            drawPath(line, color, style = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round))
-        }
+        trendArea(points.mapIndexed { i, point -> Offset(x(i), y(point.second)) }, top + h, color)
         points.forEachIndexed { i, (_, v) ->
             if (com.dasein.poryadok.ui.theme.Holiday.active) chartDot(color, 4.dp.toPx(), Offset(x(i), y(v)), i) else {
                 drawCircle(bg, 4.dp.toPx(), Offset(x(i), y(v)))
@@ -162,13 +149,17 @@ private fun AreaChart(points: List<Pair<Long, Double>>, digits: Int, color: Colo
             }
         }
 
+        points.getOrNull(z.selected)?.let { (day, value) ->
+            chartBubble(measurer, Dates.short(day) + " · " + fmt(value, digits), Offset(x(z.selected), y(value)),
+                ink, bg, z, top + h, color)
+            return@Canvas
+        }
         // Даты: не больше пяти подписей, чтобы не налезали.
         val step = maxOf(1, (points.size + 4) / 5)
         points.forEachIndexed { i, (d, _) ->
             if (i % step != 0 && i != points.lastIndex) return@forEachIndexed
             if (i != points.lastIndex && points.lastIndex - i < step && i != 0) return@forEachIndexed
-            val date = Dates.day(d)
-            val t = measurer.measure("%02d/%02d".format(date.dayOfMonth, date.monthValue), label)
+            val t = measurer.measure(Dates.short(d), label)
             val tx = (x(i) - t.size.width / 2).coerceIn(left - 6.dp.toPx(), size.width - t.size.width.toFloat())
             drawText(t, topLeft = Offset(tx, top + h + 4.dp.toPx()))
         }

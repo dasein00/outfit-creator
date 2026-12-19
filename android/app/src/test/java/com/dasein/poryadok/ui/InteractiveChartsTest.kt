@@ -4,6 +4,11 @@ import com.dasein.poryadok.data.Settings
 import com.dasein.poryadok.logic.Movement
 import com.dasein.poryadok.logic.StepHours
 import com.dasein.poryadok.ui.common.hourIndex
+import com.dasein.poryadok.ui.common.ChartZoom
+import com.dasein.poryadok.ui.common.RingPart
+import com.dasein.poryadok.ui.common.nearestSample
+import com.dasein.poryadok.ui.common.sectorAt
+import androidx.compose.ui.graphics.Color
 import com.dasein.poryadok.ui.finance.FinancePoint
 import com.dasein.poryadok.ui.finance.plotRange
 import org.junit.Assert.*
@@ -11,6 +16,30 @@ import org.junit.Test
 import kotlin.math.*
 
 class InteractiveChartsTest {
+    @Test fun cursorContinuesBetweenMeasurementsAndResetClearsIt() {
+        val z = ChartZoom()
+        val samples = listOf(0, 9, 20)
+        for (x in 0..200) {
+            z.select(nearestSample(samples, x / 10f), x.toFloat())
+            assertEquals(x.toFloat(), z.cursorX, 0f)
+            assertEquals(when { x <= 45 -> 0; x <= 145 -> 9; else -> 20 }, z.selected)
+        }
+        z.reset()
+        assertTrue(z.cursorX.isNaN())
+        assertEquals(-1, z.selected)
+        assertEquals(-1, nearestSample(emptyList(), 1f))
+    }
+
+    @Test fun sectorsFollowValuesClockwiseAndSkipZeroes() {
+        val data = listOf(0.0, 2.0, 0.0, 1.0, 1.0).map { RingPart("", it, Color.Blue) }
+        assertEquals(1, sectorAt(data, 0f, -1f))
+        assertEquals(1, sectorAt(data, 1f, 0f))
+        assertEquals(3, sectorAt(data, -1f, 1f))
+        assertEquals(4, sectorAt(data, -1f, -1f))
+        assertEquals(-1, sectorAt(data, 0f, 0f))
+        assertEquals(-1, sectorAt(data.take(1), 0f, 1f))
+    }
+
     @Test fun clockStartsAtMidnightAndWrapsClockwise() {
         for (h in 0..23) {
             val a = h * PI / 12

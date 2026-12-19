@@ -10,6 +10,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.clickable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -30,9 +33,10 @@ import androidx.compose.ui.draw.clip
 import java.time.LocalDateTime
 import com.dasein.poryadok.logic.Dates
 import com.dasein.poryadok.logic.Energy
-import com.dasein.poryadok.ui.common.Bar
+import androidx.compose.foundation.layout.height
 import com.dasein.poryadok.ui.common.BarChart
-import com.dasein.poryadok.ui.common.Donut
+import com.dasein.poryadok.ui.common.BreakdownRing
+import com.dasein.poryadok.ui.common.RingPart
 import com.dasein.poryadok.ui.common.FitText
 import com.dasein.poryadok.ui.common.Gap
 import com.dasein.poryadok.ui.common.Glyphs
@@ -66,22 +70,22 @@ private fun partsFor(shown: Split): List<Triple<String, Int, Color>> {
 @Composable
 private fun EnergyRing(shown: Split) {
     val extra = LocalExtra.current
-    val parts = partsFor(shown)
+    val parts = partsFor(shown).map { (title, v, c) -> RingPart(title, v.toDouble(), c) }
+    val selected = remember(shown) { mutableIntStateOf(-1) }
     Tile {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Donut(parts.filter { it.second > 0 }.map { it.second.toFloat() to it.third }, size = 116.dp) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    AnimatedNumber("${shown.total}") { FitText(it, Modifier.size(width = 66.dp, height = 28.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold) }
-                    Text("ккал", fontSize = 12.sp, color = extra.dim)
+        BreakdownRing(parts, "Всего", selected.intValue, { selected.intValue = it }) { "${it.toInt()} ккал" }
+        parts.forEachIndexed { i, part ->
+            val active = selected.intValue == i
+            Column(Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp))
+                .background(if (active) part.color.copy(.12f) else Color.Transparent)
+                .clickable { selected.intValue = if (active) -1 else i }.padding(8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(8.dp).clip(CircleShape).background(part.color))
+                    Text(part.title, Modifier.weight(1f).padding(horizontal = 8.dp), fontSize = 13.sp)
+                    Text("${part.value.toInt()} ккал · ${(part.value * 100 / shown.total.coerceAtLeast(1)).toInt()}%", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 }
-            }
-            Column(Modifier.weight(1f).padding(start = 14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                parts.forEach { (title, v, c) ->
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(10.dp).clip(CircleShape).background(c))
-                        Text(title, Modifier.weight(1f).padding(start = 6.dp), fontSize = 12.sp, maxLines = 2)
-                        Text("$v", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                    }
+                Box(Modifier.fillMaxWidth().padding(top = 5.dp).height(3.dp).clip(CircleShape).background(extra.line)) {
+                    Box(Modifier.fillMaxWidth((part.value / shown.total.coerceAtLeast(1)).toFloat()).height(3.dp).background(part.color))
                 }
             }
         }
@@ -120,7 +124,6 @@ internal fun MetabolismScreen(
     val perDay = days.map { split(it) }
     val shown = perDay.reduce { a, b -> a + b }
 
-    val parts = partsFor(shown)
     val daily = split(selectedDay)
     val elapsed = if (selectedDay == today) fraction else 1.0
     val hourly = Movement.hourly(daily.rest, elapsed, activity.getValue(selectedDay))
@@ -144,22 +147,12 @@ internal fun MetabolismScreen(
         SectionTitle("За период")
         com.dasein.poryadok.ui.common.PeriodChooser(period)
         Gap(12.dp)
-        EnergyRing(shown)
         SectionTitle("Куда уходит энергия")
-        Tile {
-            parts.forEach { (title, v, c) ->
-                val share = if (shown.total > 0) v.toFloat() / shown.total else 0f
-                Row(Modifier.fillMaxWidth().padding(top = 6.dp)) {
-                    Text(title, Modifier.weight(1f), fontSize = 14.sp)
-                    Text("$v ккал · ${(share * 100).toInt()} %", fontSize = 13.sp, color = extra.dim)
-                }
-                Bar(share, c, Modifier.padding(top = 4.dp, bottom = 4.dp))
-            }
-            Text(
-                "За выбранный период (${days.size} дн.). Сегодняшний день неполный: базовый обмен учитывается по мере прошедшего времени, за сутки он составит ${restDay.toInt()} ккал.",
-                fontSize = 12.sp, color = extra.dim, modifier = Modifier.padding(top = 6.dp),
-            )
-        }
+        EnergyRing(shown)
+        Text(
+            "За выбранный период (${days.size} дн.). Сегодняшний день неполный: базовый обмен учитывается по мере прошедшего времени, за сутки он составит ${restDay.toInt()} ккал.",
+            fontSize = 12.sp, color = extra.dim, modifier = Modifier.padding(top = 6.dp),
+        )
         SectionTitle("Сожжено по дням")
         Tile {
             BarChart(

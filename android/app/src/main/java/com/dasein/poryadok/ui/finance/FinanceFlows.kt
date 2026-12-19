@@ -46,7 +46,8 @@ import com.dasein.poryadok.logic.Money
 import com.dasein.poryadok.ui.Routes
 import com.dasein.poryadok.ui.common.BarChart
 import com.dasein.poryadok.ui.common.DatePickDialog
-import com.dasein.poryadok.ui.common.Donut
+import com.dasein.poryadok.ui.common.BreakdownRing
+import com.dasein.poryadok.ui.common.RingPart
 import com.dasein.poryadok.ui.common.Gap
 import com.dasein.poryadok.ui.common.Glyph
 import com.dasein.poryadok.ui.common.Pill
@@ -170,7 +171,7 @@ private fun periodTitle(p: FinPeriod): String = when {
 private fun buckets(list: List<Txn>, p: FinPeriod): Pair<List<Float>, List<String>> {
     val byDay = list.groupBy { it.day }.mapValues { (_, l) -> l.sumOf { it.amount } }
     return when {
-        p.days <= 31 -> (p.from..p.to).map { (byDay[it] ?: 0.0).toFloat() } to (p.from..p.to).map { Dates.day(it).dayOfMonth.toString() }
+        p.days <= 31 -> (p.from..p.to).map { (byDay[it] ?: 0.0).toFloat() } to (p.from..p.to).map { Dates.short(it) }
         // Всё время и периоды длиннее двух лет — по годам.
         p.label == "all" && p.days > 730 || p.days > 800 -> {
             val years = (Dates.day(p.from).year..Dates.day(p.to).year).toList()
@@ -241,29 +242,26 @@ fun FlowTab(nav: NavHostController, all: List<Txn>, cats: List<Category>, accoun
             SectionTitle(if (period.days <= 31) "По дням" else if (period.days <= 120) "По неделям" else if (period.label == "all" && period.days > 730 || period.days > 800) "По годам" else "По месяцам")
             Tile(padding = 8.dp) {
                 val (values, labels) = buckets(list, period)
-                BarChart(values, labels, accent, height = 130.dp, highlight = values.indexOf(values.maxOrNull() ?: 0f), format = { Money.format(it.toDouble(), cur) })
+                BarChart(values, labels, com.dasein.poryadok.ui.common.plotColors().first(), height = 130.dp, format = { Money.format(it.toDouble(), cur) })
             }
         }
         if (byCat.isNotEmpty()) {
             SectionTitle("По категориям")
             Tile {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Donut(byCat.mapIndexed { i, (c, v, _) -> v.toFloat() to Palette.item(c?.color ?: i) }, size = 120.dp) {
-                        Text("${byCat.size}", fontWeight = FontWeight.SemiBold)
-                    }
-                    Column(Modifier.padding(start = 12.dp).weight(1f)) {
-                        byCat.take(5).forEachIndexed { i, (c, v, _) ->
-                            Text("${c?.name ?: "Без категории"} · ${"%.0f".format(v / total * 100)}%", fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, color = Palette.item(c?.color ?: i))
-                        }
-                    }
+                val parts = byCat.mapIndexed { i, (c, v, _) ->
+                    RingPart(c?.name ?: "Без категории", v, Palette.item(c?.color ?: i))
                 }
+                val selected = byCat.indexOfFirst { (it.first?.id ?: -1L) == catFilter }
+                BreakdownRing(parts, "Всего", selected, { index ->
+                    catFilter = if (index in byCat.indices) byCat[index].first?.id ?: -1L else null
+                }) { Money.format(it, cur) }
                 Gap(8.dp)
                 byCat.forEachIndexed { i, (c, v, n) ->
                     val id = c?.id ?: -1L
                     val sel = catFilter == id
                     Column(
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
-                            .background(if (sel) MaterialTheme.colorScheme.primary.copy(alpha = .12f) else androidx.compose.ui.graphics.Color.Transparent)
+                            .background(if (sel) parts[i].color.copy(alpha = .12f) else androidx.compose.ui.graphics.Color.Transparent)
                             .clickable { catFilter = if (sel) null else id }.padding(vertical = 6.dp, horizontal = 4.dp),
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -272,7 +270,7 @@ fun FlowTab(nav: NavHostController, all: List<Txn>, cats: List<Category>, accoun
                             Text(Money.format(v, cur), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                         }
                         Box(Modifier.fillMaxWidth().padding(top = 4.dp).height(6.dp).clip(RoundedCornerShape(3.dp)).background(extra.line)) {
-                            Box(Modifier.fillMaxWidth((v / byCat.first().second).toFloat().coerceIn(.02f, 1f)).height(6.dp).clip(RoundedCornerShape(3.dp)).background(Palette.item(c?.color ?: i)))
+                            Box(Modifier.fillMaxWidth((v / total.coerceAtLeast(.000001)).toFloat().coerceIn(0f, 1f)).height(6.dp).clip(RoundedCornerShape(3.dp)).background(Palette.item(c?.color ?: i)))
                         }
                         Text("$n опер. · ${"%.1f".format(v / total * 100).replace('.', ',')}% · ${Money.format(v / period.days, cur)} в день", fontSize = 11.sp, color = extra.dim)
                     }

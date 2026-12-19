@@ -112,6 +112,8 @@ import com.dasein.poryadok.ui.common.io
 import com.dasein.poryadok.ui.common.observe
 import com.dasein.poryadok.ui.common.rememberUiFlag
 import com.dasein.poryadok.ui.common.chartBubble
+import com.dasein.poryadok.ui.common.trendArea
+import com.dasein.poryadok.ui.common.plotColors
 import com.dasein.poryadok.ui.common.chartGestures
 import com.dasein.poryadok.ui.common.rememberChartZoom
 import com.dasein.poryadok.ui.theme.LocalExtra
@@ -394,34 +396,33 @@ private fun AdviceCard(r: BodyReading, p: Person) {
 
 /**
  * График с плавной линией, заливкой, точками и подписями значений. Касание точки показывает дату и значение;
- * если [zoomable] — два пальца меняют масштаб, один листает, двойное касание возвращает весь период.
+ * если [zoomable] — два пальца меняют масштаб и сдвиг, один выбирает значение, двойное касание возвращает весь период.
  */
 @Composable
 fun TrendChart(points: List<Pair<Long, Double>>, monthLabels: Boolean, modifier: Modifier, dayLabels: ((Long) -> String)? = null, zoomable: Boolean = false, unit: String = "") {
-    val color = MaterialTheme.colorScheme.primary
+    val color = plotColors().first()
     val extra = LocalExtra.current
     val measurer = rememberTextMeasurer()
     val labelStyle = TextStyle(fontSize = 10.sp, color = extra.dim)
     val valueStyle = TextStyle(fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurface)
-    val bubbleStyle = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+
     val onSurface = MaterialTheme.colorScheme.onSurface
     val surface = MaterialTheme.colorScheme.surface
-    val z = rememberChartZoom(points.size)
+    val z = rememberChartZoom(points)
     val density = androidx.compose.ui.platform.LocalDensity.current
     val axisPx = with(density) { 36.dp.toPx() }
     // Крайние точки отодвинуты от краёв, чтобы кружки и подписи значений и дат помещались целиком.
     val insetPx = with(density) { 18.dp.toPx() }
     val leftPx = axisPx + insetPx
     val maxScale = if (zoomable && points.size >= 4) (points.size / 3f).coerceAtLeast(1f) else 1f
-    val gestures = Modifier.chartGestures(z, points.size, leftPx, maxScale) { o ->
+    val gestures = Modifier.chartGestures(z, points.size, leftPx, maxScale, with(density) { 8.dp.toPx() } + insetPx) { o ->
         if (points.isEmpty()) -1
         else points.indices.minBy { i -> abs(z.x(leftPx, if (points.size == 1) .5f else i / (points.size - 1f)) - o.x) }
     }
     Canvas(modifier.then(gestures)) {
         val axis = axisPx; val inset = insetPx; val left = leftPx
-        val bottom = 22.dp.toPx(); val top = 26.dp.toPx(); val right = 8.dp.toPx() + inset
+        val bottom = 31.dp.toPx(); val top = 48.dp.toPx(); val right = 8.dp.toPx() + inset
         val w = size.width - left - right; val h = size.height - top - bottom
-        z.width = w
         fun x(i: Int) = z.x(left, if (points.size == 1) .5f else i / (points.size - 1f))
         val visible = points.indices.filter { x(it) in (left - inset)..(left + w + inset) }.ifEmpty { points.indices.toList() }
         val vals = visible.map { points[it].second }
@@ -440,23 +441,13 @@ fun TrendChart(points: List<Pair<Long, Double>>, monthLabels: Boolean, modifier:
         val maxI = visible.maxBy { points[it].second }; val minI = visible.minBy { points[it].second }
         val show = if (visible.size <= 12) visible.toSet() else setOf(visible.first(), visible.last(), maxI, minI)
         clipRect(axis, 0f, size.width, size.height) {
-            val line = Path()
-            points.forEachIndexed { i, p ->
-                val px = x(i); val py = y(p.second)
-                if (i == 0) line.moveTo(px, py) else {
-                    val qx = x(i - 1); val qy = y(points[i - 1].second)
-                    val cx = (qx + px) / 2
-                    line.cubicTo(cx, qy, cx, py, px, py)
-                }
-            }
-            val area = Path().apply { addPath(line); lineTo(x(points.lastIndex), top + h); lineTo(x(0), top + h); close() }
-            drawPath(area, Brush.verticalGradient(listOf(color.copy(alpha = .18f), color.copy(alpha = .02f)), startY = top, endY = top + h))
-            drawPath(line, color, style = Stroke(2.5.dp.toPx()))
+            trendArea(points.mapIndexed { i, p -> Offset(x(i), y(p.second)) }, top + h, color)
             visible.forEach { i ->
                 val c = Offset(x(i), y(points[i].second))
-                val r = if (i == z.selected) 6.dp.toPx() else 4.dp.toPx()
+                if (i == z.selected || visible.size > 18 && i != visible.last()) return@forEach
+                val r = 3.dp.toPx()
                 if (com.dasein.poryadok.ui.theme.Holiday.active) chartDot(color, r, c, i, i == z.selected) else {
-                    drawCircle(Color.White, r, c)
+                    drawCircle(surface, r, c)
                     drawCircle(color, r, c, style = Stroke(2.dp.toPx()))
                 }
             }
@@ -470,18 +461,23 @@ fun TrendChart(points: List<Pair<Long, Double>>, monthLabels: Boolean, modifier:
         }
         // Подписи дат: каждая видимая точка, если задан формат дня или их мало, иначе первая, середина и последняя видимые.
         val labelIdx = if (dayLabels != null || visible.size <= 6) visible else listOf(visible.first(), visible[visible.size / 2], visible.last()).distinct()
-        labelIdx.forEach { i ->
-            val d = Dates.day(points[i].first)
-            val s = dayLabels?.invoke(points[i].first) ?: if (monthLabels && z.scale < 3f) "%02d.%02d".format(d.monthValue, d.year % 100) else "%02d.%02d".format(d.dayOfMonth, d.monthValue)
-            val t = measurer.measure(s, labelStyle)
-            drawText(t, topLeft = Offset((x(i) - t.size.width / 2).coerceIn(axis, size.width - t.size.width), top + h + 6f))
+        var taken = axis
+        if (z.selected < 0) labelIdx.forEach { i ->
+            val day = points[i].first
+            val date = dayLabels?.invoke(day) ?: if (monthLabels && z.scale < 3f)
+                Dates.monthTitle(java.time.YearMonth.from(Dates.day(day))).take(3).lowercase() else Dates.short(day)
+            val t = measurer.measure(date, labelStyle)
+            val lx = (x(i) - t.size.width / 2).coerceIn(axis, maxOf(axis, size.width - t.size.width))
+            if (lx >= taken) {
+                drawText(t, topLeft = Offset(lx, top + h + 6.dp.toPx()))
+                taken = lx + t.size.width + 6.dp.toPx()
+            }
         }
         val sel = z.selected
         if (sel in points.indices) {
             val c = Offset(x(sel), y(points[sel].second))
-            drawLine(extra.dim, Offset(c.x, top), Offset(c.x, top + h), 1.5f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 6f)))
             val text = "${Dates.weekdayShort(points[sel].first)}, ${Dates.short(points[sel].first)} · " + "%.1f".format(points[sel].second).replace('.', ',') + if (unit.isNotBlank()) " $unit" else ""
-            chartBubble(measurer, text, c, onSurface, surface, bubbleStyle)
+            chartBubble(measurer, text, c, onSurface, surface, z, top + h, color, Dates.short(points[sel].first))
         }
     }
 }

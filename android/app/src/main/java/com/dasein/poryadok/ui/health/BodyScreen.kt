@@ -239,7 +239,7 @@ fun BodyTab(nav: NavHostController, profile: BodyProfile, weights: List<WeightEn
         val start = if (profile.startDay > 0) profile.startDay else weights.firstOrNull()?.day ?: Dates.today()
         val planPts = (0..12).map { Nutrition.plannedWeight(profile.startWeight, profile.changeKg, goal, it).toFloat() }
         val factPts = (0..12).map { w -> val from = start + w * 7L; weights.filter { it.day in from..(from + 6) }.lastOrNull()?.kg?.toFloat() }
-        LineChart(listOf(Series(planPts, extra.dim, dashed = true), Series(factPts, MaterialTheme.colorScheme.primary)), labels = (0..12 step 2).map { "н${it + 1}" })
+        LineChart(listOf(Series(planPts, extra.dim, dashed = true), Series(factPts, MaterialTheme.colorScheme.primary)), pointLabels = (0..12).map { "Неделя ${it + 1}" })
         Text(btnLabel("— — план   ● факт"), fontSize = 12.sp, color = extra.dim, modifier = Modifier.padding(top = 6.dp))
     }
 

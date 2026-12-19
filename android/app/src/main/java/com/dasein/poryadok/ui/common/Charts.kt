@@ -1,7 +1,7 @@
 package com.dasein.poryadok.ui.common
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -12,15 +12,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import com.dasein.poryadok.ui.common.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
@@ -28,10 +25,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.platform.LocalDensity
@@ -84,97 +79,8 @@ fun BarChart(
     bubble: ((Int) -> String)? = null,
     thin: Boolean = false,
 ) {
-    val extra = LocalExtra.current
-    val dim = extra.dim
-    val line = extra.line
-    val onSurface = MaterialTheme.colorScheme.onSurface
-    val surface = MaterialTheme.colorScheme.surface
-    val measurer = rememberTextMeasurer()
-    val labelStyle = TextStyle(fontSize = 10.sp, color = dim)
-    val bubbleStyle = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-    val z = rememberChartZoom(values.size)
-    // Ось ординат: «круглые» деления от нуля, слева подписи — видно порядок величин.
-    val ticks = axisTicks(max(values.maxOrNull() ?: 0f, target ?: 0f))
-    val maxV = ticks.last().coerceAtLeast(1f)
-    val tickLabels = ticks.map { axisNumber(it) }
-    val axisStyle = TextStyle(fontSize = 9.sp, color = dim)
-    val valueStyle = TextStyle(fontSize = 9.sp, color = onSurface, fontWeight = FontWeight.Medium)
-    val ax = (tickLabels.maxOfOrNull { measurer.measure(it, axisStyle).size.width } ?: 0) + with(LocalDensity.current) { 6.dp.toPx() }
-    val n = values.size.coerceAtLeast(1)
-    val labelH = with(LocalDensity.current) { 18.dp.toPx() }
-    // Сверху оставлено место под плашку со значением даже над самым высоким столбиком.
-    val topPad = with(LocalDensity.current) { 38.dp.toPx() }
-    Canvas(
-        modifier.fillMaxWidth().height(height + 18.dp + 38.dp)
-            .chartGestures(z, values, ax, (n / 4f).coerceAtLeast(1f)) { o ->
-                val slot = z.width * z.scale / n
-                ((o.x - ax + z.shift) / slot).toInt().takeIf { it in values.indices } ?: -1
-            },
-    ) {
-        val pw = size.width - ax
-        z.width = pw
-        val h = size.height - labelH - topPad
-        val slot = pw * z.scale / n
-        val bw = slot * .62f
-        val sel = z.selected
-        ticks.forEachIndexed { i, t ->
-            val y = topPad + h * (1 - t / maxV)
-            if (i > 0) drawLine(line.copy(alpha = .6f), Offset(ax, y), Offset(size.width, y), 1f)
-            val tl = measurer.measure(tickLabels[i], axisStyle)
-            drawText(tl, topLeft = Offset(ax - tl.size.width - 4f, (y - tl.size.height / 2).coerceAtLeast(0f)))
-        }
-        clipRect(ax, 0f, size.width, size.height) {
-            values.forEachIndexed { i, v ->
-                val x0 = ax + i * slot - z.shift
-                if (x0 + slot < ax || x0 > size.width) return@forEachIndexed
-                val bh = h * (v / maxV)
-                val active = if (sel >= 0) i == sel else (highlight == -1 || i == highlight)
-                if (thin) {
-                    // Тонкий скруглённый столбик с градиентом от светлого к насыщенному.
-                    val tw = bw.coerceAtMost(9.dp.toPx()).coerceAtLeast(2f)
-                    val th = bh.coerceAtLeast(tw)
-                    val al = if (active) 1f else .45f
-                    val top = topPad + h - th
-                    drawRoundRect(
-                        androidx.compose.ui.graphics.Brush.verticalGradient(
-                            listOf(androidx.compose.ui.graphics.lerp(color, Color.White, .35f).copy(alpha = al), color.copy(alpha = al)), startY = top, endY = topPad + h,
-                        ),
-                        Offset(x0 + (slot - tw) / 2, top), Size(tw, th), CornerRadius(tw / 2, tw / 2),
-                    )
-                } else drawRoundRect(
-                    if (active) color else color.copy(alpha = .45f), Offset(x0 + (slot - bw) / 2, topPad + h - bh), Size(bw, bh.coerceAtLeast(2f)),
-                    CornerRadius(6f, 6f),
-                )
-                // Значение над столбиком (если помещается в слот).
-                if (v > 0f && i != sel) {
-                    val vt = measurer.measure(barValueLabel(v, maxV, z.scale >= 1.8f), valueStyle)
-                    if (vt.size.width <= slot - 2f) drawText(vt, topLeft = Offset(x0 + (slot - vt.size.width) / 2, (topPad + h - bh.coerceAtLeast(2f) - vt.size.height - 2f).coerceAtLeast(0f)))
-                }
-            }
-            // Подписи под столбиками: все, если помещаются, иначе через одну-две.
-            val maxLabelW = labels.maxOfOrNull { measurer.measure(it, labelStyle).size.width } ?: 0
-            val every = if (slot <= 0f) 1 else kotlin.math.ceil((maxLabelW + 6f) / slot).toInt().coerceAtLeast(1)
-            labels.forEachIndexed { i, l ->
-                if (i % every != 0 && i != sel) return@forEachIndexed
-                val cx = ax + i * slot - z.shift + slot / 2
-                if (cx < ax - slot || cx > size.width + slot) return@forEachIndexed
-                val t = measurer.measure(l, if (i == sel) labelStyle.copy(color = onSurface, fontWeight = FontWeight.Bold) else labelStyle)
-                drawText(t, topLeft = Offset((cx - t.size.width / 2).coerceIn(ax, (size.width - t.size.width).coerceAtLeast(ax)), topPad + h + 4f))
-            }
-        }
-        if (target != null) {
-            val y = topPad + h * (1 - target / maxV)
-            drawLine(dim, Offset(ax, y), Offset(size.width, y), 2f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f)))
-        }
-        drawLine(line, Offset(ax, topPad + h), Offset(size.width, topPad + h), 2f)
-        drawLine(line, Offset(ax, topPad), Offset(ax, topPad + h), 2f)
-        if (sel in values.indices) {
-            val cx = ax + sel * slot - z.shift + slot / 2
-            val top = topPad + h - h * (values[sel] / maxV)
-            val label = labels.getOrNull(sel)?.let { "$it · " } ?: ""
-            chartBubble(measurer, bubble?.invoke(sel) ?: (label + format(values[sel])), Offset(cx, top), onSurface, surface, bubbleStyle)
-        }
-    }
+    ColumnPlot(values, emptyList(), labels, color, color, modifier, height, format, bubble,
+        highlight = highlight, target = target, thin = thin)
 }
 
 /**
@@ -195,88 +101,94 @@ fun DualBarChart(
     showA: Boolean = true,
     showB: Boolean = true,
 ) {
+    ColumnPlot(a, b, labels, colorA, colorB, modifier, height, format, bubble, showA, showB)
+}
+
+@Composable
+private fun ColumnPlot(
+    a: List<Float>, b: List<Float>, labels: List<String>, colorA: Color, colorB: Color,
+    modifier: Modifier, height: Dp, format: (Float) -> String, bubble: ((Int) -> String)?,
+    showA: Boolean = true, showB: Boolean = false, highlight: Int = -1,
+    target: Float? = null, thin: Boolean = false,
+) {
+    val n = maxOf(a.size, b.size)
+    if (n == 0 || !showA && !showB) return
     val extra = LocalExtra.current
-    val dim = extra.dim
-    val line = extra.line
-    val onSurface = MaterialTheme.colorScheme.onSurface
+    val ink = MaterialTheme.colorScheme.onSurface
     val surface = MaterialTheme.colorScheme.surface
-    val measurer = rememberTextMeasurer()
-    val labelStyle = TextStyle(fontSize = 10.sp, color = dim)
-    val bubbleStyle = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-    val n = maxOf(a.size, b.size).coerceAtLeast(1)
-    // Масштаб — только по видимым рядам: скрыли один — шкала подстраивается под другой.
-    val sums = (0 until n).map { maxOf(if (showA) a.getOrElse(it) { 0f } else 0f, if (showB) b.getOrElse(it) { 0f } else 0f) }
-    val z = rememberChartZoom(n)
-    val ticks = axisTicks(sums.maxOrNull() ?: 0f)
-    val maxV = ticks.last().coerceAtLeast(1f)
-    val tickLabels = ticks.map { axisNumber(it) }
-    val axisStyle = TextStyle(fontSize = 9.sp, color = dim)
-    val valueStyle = TextStyle(fontSize = 8.sp, color = onSurface, fontWeight = FontWeight.Medium)
-    val ax = (tickLabels.maxOfOrNull { measurer.measure(it, axisStyle).size.width } ?: 0) + with(LocalDensity.current) { 6.dp.toPx() }
-    val labelH = with(LocalDensity.current) { 18.dp.toPx() }
-    val topPad = with(LocalDensity.current) { 38.dp.toPx() }
-    Canvas(
-        modifier.fillMaxWidth().height(height + 18.dp + 38.dp)
-            .chartGestures(z, sums, ax, (n / 4f).coerceAtLeast(1f)) { o ->
-                val slot = z.width * z.scale / n
-                ((o.x - ax + z.shift) / slot).toInt().takeIf { it in 0 until n } ?: -1
-            },
-    ) {
-        val pw = size.width - ax
-        z.width = pw
-        val h = size.height - labelH - topPad
-        val slot = pw * z.scale / n
-        val bw = slot * .34f
-        val gap = slot * .04f
+    val meter = rememberTextMeasurer(cacheSize = 48)
+    val axis = TextStyle(fontSize = 10.sp, color = extra.dim)
+    val z = rememberChartZoom(labels to n)
+    val ticks = axisTicks(maxOf(if (showA) a.maxOrNull() ?: 0f else 0f,
+        if (showB) b.maxOrNull() ?: 0f else 0f, target ?: 0f))
+    val limit = ticks.last()
+    val scaleLabels = ticks.map { meter.measure(axisNumber(it), axis) }
+    val left = scaleLabels.maxOf { it.size.width } + with(LocalDensity.current) { 7.dp.toPx() }
+    val dateWidth = labels.maxOfOrNull { meter.measure(it, axis).size.width } ?: 0
+    val topInset = if (thin && bubble != null) 76.dp else if (showA && showB) 62.dp else 43.dp
+    Canvas(modifier.fillMaxWidth().height(height + topInset + 31.dp)
+        .chartGestures(z, n, left, (n / 4f).coerceAtLeast(1f)) { o ->
+            ((o.x - left + z.shift) * n / (z.width * z.scale)).toInt().coerceIn(0, n - 1)
+        }) {
+        val top = topInset.toPx()
+        val bottom = size.height - 31.dp.toPx()
+        val slot = z.width * z.scale / n
+        val both = showA && showB
+        val width = minOf(slot * (if (both) .34f else .62f), (if (thin) 9.dp else 28.dp).toPx())
         val sel = z.selected
+        val step = kotlin.math.ceil((dateWidth + 10.dp.toPx()) / slot).toInt().coerceAtLeast(1)
+        fun x(i: Int) = z.x(left, (i + .5f) / n)
+        fun y(value: Float) = bottom - (bottom - top) * value / limit
         ticks.forEachIndexed { i, t ->
-            val y = topPad + h * (1 - t / maxV)
-            if (i > 0) drawLine(line.copy(alpha = .6f), Offset(ax, y), Offset(size.width, y), 1f)
-            val tl = measurer.measure(tickLabels[i], axisStyle)
-            drawText(tl, topLeft = Offset(ax - tl.size.width - 4f, (y - tl.size.height / 2).coerceAtLeast(0f)))
+            val label = scaleLabels[i]
+            drawText(label, topLeft = Offset(left - 7.dp.toPx() - label.size.width, y(t) - label.size.height / 2))
+            drawLine(extra.dim.copy(.15f), Offset(left,y(t)), Offset(size.width,y(t)), .7.dp.toPx())
         }
-        clipRect(ax, 0f, size.width, size.height) {
-            (0 until n).forEach { i ->
-                val x0 = ax + i * slot - z.shift
-                if (x0 + slot < ax || x0 > size.width) return@forEach
-                val dimmed = sel >= 0 && i != sel
-                val cx = x0 + slot / 2
-                val ha = if (showA) h * (a.getOrElse(i) { 0f } / maxV) else 0f
-                val hb = if (showB) h * (b.getOrElse(i) { 0f } / maxV) else 0f
-                val both = showA && showB
-                // Один ряд — столбик по центру и шире.
-                val w1 = if (both) bw else slot * .5f
-                val xa = if (both) cx - gap - bw else cx - w1 / 2
-                val xb = if (both) cx + gap else cx - w1 / 2
-                if (ha > 0f) drawRoundRect(if (dimmed) colorA.copy(alpha = .35f) else colorA, Offset(xa, topPad + h - ha), Size(w1, ha.coerceAtLeast(2f)), CornerRadius(5f, 5f))
-                if (hb > 0f) drawRoundRect(if (dimmed) colorB.copy(alpha = .35f) else colorB, Offset(xb, topPad + h - hb), Size(w1, hb.coerceAtLeast(2f)), CornerRadius(5f, 5f))
-                // Значения над столбиками; в тесном слоте пропускаются (приблизьте график — появятся).
-                if (i != sel) {
-                    val room = if (both) bw + gap * 2 else slot - 2f
-                    listOf(Triple(a.getOrElse(i) { 0f }, ha, xa).takeIf { showA }, Triple(b.getOrElse(i) { 0f }, hb, xb).takeIf { showB }).forEach { e ->
-                        if (e == null || e.first <= 0f) return@forEach
-                        val vt = measurer.measure(barValueLabel(e.first, maxV, z.scale >= 1.8f), valueStyle)
-                        if (vt.size.width <= room) drawText(vt, topLeft = Offset(e.third + w1 / 2 - vt.size.width / 2, (topPad + h - e.second.coerceAtLeast(2f) - vt.size.height - 2f).coerceAtLeast(0f)))
+        fun bar(value: Float, color: Color, center: Float, alpha: Float) {
+            if (value <= 0f) return
+            val start = y(value)
+            drawRoundRect(Brush.verticalGradient(listOf(color.copy(alpha), color.copy(.22f * alpha)), start, bottom),
+                Offset(center - width / 2, start), Size(width, bottom - start), CornerRadius(width * .32f))
+            if (sel < 0 && slot > 22.dp.toPx()) {
+                val label = meter.measure(barValueLabel(value, limit, z.scale >= 1.8f), axis)
+                if (label.size.width <= (if (both) width else slot - 4.dp.toPx()))
+                    drawText(label, topLeft = Offset(center - label.size.width / 2, start - label.size.height - 3.dp.toPx()))
+            }
+        }
+        clipRect(left, 0f, size.width, size.height) {
+            var taken = left
+            for (i in 0 until n) {
+                val cx = x(i)
+                if (cx < left - slot || cx > size.width + slot) continue
+                val alpha = when {
+                    sel >= 0 -> if (sel == i) 1f else .29f
+                    highlight >= 0 && i != highlight -> .64f
+                    else -> 1f
+                }
+                val offset = if (both) width * .59f else 0f
+                if (showA) bar(a.getOrNull(i) ?: 0f, colorA, cx - offset, alpha)
+                if (showB) bar(b.getOrNull(i) ?: 0f, colorB, cx + offset, alpha)
+                if (i % step == 0 && i in labels.indices && cx in left..size.width &&
+                    (sel < 0 || kotlin.math.abs(cx - z.cursorX) > dateWidth + 26.dp.toPx())) {
+                    val label = meter.measure(labels[i], axis)
+                    val lx = (cx - label.size.width / 2).coerceIn(left, maxOf(left, size.width - label.size.width))
+                    if (lx >= taken) {
+                        drawText(label, topLeft = Offset(lx, bottom + 7.dp.toPx()))
+                        taken = lx + label.size.width + 5.dp.toPx()
                     }
                 }
             }
-            val maxLabelW = labels.maxOfOrNull { measurer.measure(it, labelStyle).size.width } ?: 0
-            val every = if (slot <= 0f) 1 else kotlin.math.ceil((maxLabelW + 6f) / slot).toInt().coerceAtLeast(1)
-            labels.forEachIndexed { i, l ->
-                if (i % every != 0 && i != sel) return@forEachIndexed
-                val cx = ax + i * slot - z.shift + slot / 2
-                if (cx < ax - slot || cx > size.width + slot) return@forEachIndexed
-                val t = measurer.measure(l, if (i == sel) labelStyle.copy(color = onSurface, fontWeight = FontWeight.Bold) else labelStyle)
-                drawText(t, topLeft = Offset((cx - t.size.width / 2).coerceIn(ax, (size.width - t.size.width).coerceAtLeast(ax)), topPad + h + 4f))
-            }
         }
-        drawLine(line, Offset(ax, topPad + h), Offset(size.width, topPad + h), 2f)
-        drawLine(line, Offset(ax, topPad), Offset(ax, topPad + h), 2f)
+        if (target != null) drawLine(extra.dim, Offset(left,y(target)), Offset(size.width,y(target)),
+            1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f)))
         if (sel in 0 until n) {
-            val cx = ax + sel * slot - z.shift + slot / 2
-            val top = topPad + h - h * (sums[sel] / maxV)
-            val label = labels.getOrNull(sel)?.let { "$it · " } ?: ""
-            chartBubble(measurer, bubble?.invoke(sel) ?: (label + listOfNotNull(format(a.getOrElse(sel) { 0f }).takeIf { showA }, format(b.getOrElse(sel) { 0f }).takeIf { showB }).joinToString(" / ")), Offset(cx, top), onSurface, surface, bubbleStyle)
+            val va = if (showA) a.getOrNull(sel) ?: 0f else 0f
+            val vb = if (showB) b.getOrNull(sel) ?: 0f else 0f
+            val date = labels.getOrNull(sel).orEmpty()
+            val info = bubble?.invoke(sel) ?: listOfNotNull(date, if (showA) format(va) else null,
+                if (showB) format(vb) else null).joinToString(" · ")
+            chartBubble(meter, info, Offset(x(sel), y(maxOf(va,vb))), ink, surface, z, bottom,
+                if (showA) colorA else colorB, date, colorB)
         }
     }
 }
@@ -342,27 +254,27 @@ fun LineChart(
     val onSurface = MaterialTheme.colorScheme.onSurface
     val surface = MaterialTheme.colorScheme.surface
     val measurer = rememberTextMeasurer()
-    val bubbleStyle = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
     val all = series.flatMap { s -> s.points.filterNotNull() }
     if (all.isEmpty()) return
     val n = series.maxOf { it.points.size }.coerceAtLeast(1)
-    val z = rememberChartZoom(n)
+    val z = rememberChartZoom(pointLabels to n)
+    val available = (0 until n).filter { i -> series.any { it.points.getOrNull(i) != null } }
     var lo = all.min()
     var hi = all.max()
     if (hi - lo < 1f) { hi += .5f; lo -= .5f }
     val pad = (hi - lo) * .12f
     lo -= pad; hi += pad
-    val topPad = with(LocalDensity.current) { 26.dp.toPx() }
+    val inset = if (series.size > 1) 68.dp else 50.dp
+    val topPad = with(LocalDensity.current) { inset.toPx() }
     Column(modifier.fillMaxWidth()) {
         Canvas(
-            Modifier.fillMaxWidth().height(height + 26.dp)
+            Modifier.fillMaxWidth().height(height + inset + 31.dp)
                 .chartGestures(z, n, 0f, (n / 4f).coerceAtLeast(1f)) { o ->
-                    if (n < 2) 0 else (((o.x + z.shift) / (z.width * z.scale)) * (n - 1)).let { Math.round(it) }.coerceIn(0, n - 1)
+                    nearestSample(available, ((o.x + z.shift) / (z.width * z.scale)) * (n - 1))
                 },
         ) {
-            z.width = size.width
             val w = size.width
-            val h = size.height - topPad
+            val h = size.height - topPad - 31.dp.toPx()
             fun x(i: Int) = if (n > 1) z.x(0f, i / (n - 1f)) else w / 2
             fun y(v: Float) = topPad + h * (1 - (v - lo) / (hi - lo))
             // Ось ординат: значение у каждой линии сетки — видно порядок величин.
@@ -378,13 +290,20 @@ fun LineChart(
             clipRect(0f, 0f, w, size.height) {
                 series.forEach { s ->
                     if (s.points.isEmpty()) return@forEach
+                    if (!s.dashed) {
+                        trendArea(s.points.mapIndexedNotNull { i, v -> v?.let { Offset(x(i), y(it)) } }, topPad + h, s.color)
+                        s.points.forEachIndexed { i, v ->
+                            if (v != null && (available.size <= 12 || i == available.last() || i == z.selected))
+                                chartDot(s.color, 2.5.dp.toPx(), Offset(x(i),y(v)), i, i == z.selected)
+                        }
+                        return@forEach
+                    }
                     val path = Path()
                     var started = false
                     s.points.forEachIndexed { i, v ->
                         if (v == null) return@forEachIndexed
                         val px = x(i); val py = y(v)
                         if (!started) { path.moveTo(px, py); started = true } else path.lineTo(px, py)
-                        if (!s.dashed) chartDot(s.color, if (i == z.selected) 9f else 5f, Offset(px, py), i, i == z.selected)
                     }
                     drawPath(
                         path, s.color,
@@ -398,20 +317,35 @@ fun LineChart(
             val sel = z.selected
             if (sel in 0 until n) {
                 val px = x(sel)
-                drawLine(dim, Offset(px, topPad), Offset(px, size.height), 2f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 6f)))
                 val vals = series.mapNotNull { s -> s.points.getOrNull(sel)?.let { v -> (if (s.name.isNotBlank()) "${s.name} " else "") + format(v) } }
                 val top = series.mapNotNull { it.points.getOrNull(sel) }.maxOrNull()?.let { y(it) } ?: topPad
                 if (vals.isNotEmpty()) {
-                    val head = pointLabels.getOrNull(sel)?.let { "$it · " } ?: ""
-                    chartBubble(measurer, head + vals.joinToString(" · "), Offset(px, top), onSurface, surface, bubbleStyle)
+                    val date = pointLabels.getOrNull(sel) ?: labels.takeIf { it.size == n }?.getOrNull(sel).orEmpty()
+                    val rows = listOf(date).filter { it.isNotBlank() } + vals
+                    chartBubble(measurer, bubble?.invoke(sel) ?: rows.joinToString(" · "), Offset(px, top),
+                        onSurface, surface, z, topPad + h, series.first { it.points.getOrNull(sel) != null }.color,
+                        date, series.last().color)
+                }
+            } else {
+                val entries = if (pointLabels.size == n) pointLabels else labels
+                var taken = 0f
+                entries.forEachIndexed { i, date ->
+                    val cx = if (entries.size == n) x(i) else z.x(0f, i / (entries.size - 1f).coerceAtLeast(1f))
+                    if (cx !in 0f..w) return@forEachIndexed
+                    val label = measurer.measure(date, TextStyle(color = dim, fontSize = 10.sp))
+                    val lx = (cx - label.size.width / 2).coerceIn(0f, maxOf(0f, w - label.size.width))
+                    if (lx >= taken) {
+                        drawText(label, topLeft = Offset(lx, topPad + h + 7.dp.toPx()))
+                        taken = lx + label.size.width + 12.dp.toPx()
+                    }
                 }
             }
         }
-        if (labels.isNotEmpty() && z.scale <= 1.01f) Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
-            labels.forEach { Text(it, Modifier.weight(1f), fontSize = 10.sp, color = dim, textAlign = TextAlign.Center, maxLines = 1) }
-        }
     }
 }
+
+internal fun nearestSample(indices: List<Int>, position: Float): Int =
+    indices.minByOrNull { kotlin.math.abs(it - position) } ?: -1
 
 @Composable
 fun Donut(slices: List<Pair<Float, Color>>, modifier: Modifier = Modifier, size: Dp = 150.dp, center: @Composable () -> Unit = {}) {
@@ -505,11 +439,6 @@ fun Radar(values: List<Float>, labels: List<String>, color: Color, modifier: Mod
     }
 }
 
-/**
- * Почасовой график (шаги за день): тонкие скруглённые столбики с градиентом, справа подписи оси и тонкие линии сетки,
- * снизу часы 0, 4, … 24. Нажатие на столбик показывает плашку с двумя строками ([title] и [subtitle]),
- * соединённую с вершиной столбика тонкой вертикальной линией; повторное нажатие скрывает её.
- */
 @Composable
 fun HourlyBarChart(
     values: List<Float>,
@@ -519,76 +448,6 @@ fun HourlyBarChart(
     title: (Int) -> String,
     subtitle: (Int) -> String,
 ) {
-    val extra = LocalExtra.current
-    val dim = extra.dim
-    val measurer = rememberTextMeasurer()
-    val axisStyle = TextStyle(fontSize = 10.sp, color = dim)
-    val boldStyle = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.White, textAlign = TextAlign.Center)
-    val smallStyle = TextStyle(fontSize = 12.sp, color = Color.White, textAlign = TextAlign.Center)
-    var sel by androidx.compose.runtime.remember(values) { androidx.compose.runtime.mutableIntStateOf(-1) }
-    val ticks = axisTicks(values.maxOrNull() ?: 0f)
-    val maxV = ticks.last().coerceAtLeast(1f)
-    val tickLabels = ticks.map { axisNumber(it) }
-    val n = values.size.coerceAtLeast(1)
-    val d = LocalDensity.current
-    val axW = (tickLabels.maxOfOrNull { measurer.measure(it, axisStyle).size.width } ?: 0) + with(d) { 8.dp.toPx() }
-    val labelH = with(d) { 18.dp.toPx() }
-    val topPad = with(d) { 52.dp.toPx() }
-    val light = androidx.compose.ui.graphics.lerp(color, Color.White, .35f)
-    Canvas(
-        modifier.fillMaxWidth().height(height + 18.dp + 52.dp)
-            .androidx_pointerTap(n, axW) { i -> sel = if (i == sel) -1 else i },
-    ) {
-        val pw = size.width - axW
-        val h = size.height - labelH - topPad
-        val slot = pw / n
-        val bw = (slot * .42f).coerceAtMost(with(d) { 9.dp.toPx() })
-        ticks.forEachIndexed { i, t ->
-            val y = topPad + h * (1 - t / maxV)
-            drawLine(dim.copy(alpha = .25f), Offset(0f, y), Offset(pw, y), 1f)
-            val tl = measurer.measure(tickLabels[i], axisStyle)
-            drawText(tl, topLeft = Offset(pw + 6f, y - tl.size.height / 2))
-        }
-        values.forEachIndexed { i, v ->
-            if (v <= 0f) return@forEachIndexed
-            val bh = (h * (v / maxV)).coerceAtLeast(bw)
-            val x = i * slot + (slot - bw) / 2
-            val top = topPad + h - bh
-            val a = if (sel < 0 || i == sel) 1f else .45f
-            drawRoundRect(
-                androidx.compose.ui.graphics.Brush.verticalGradient(listOf(light.copy(alpha = a), color.copy(alpha = a)), startY = top, endY = topPad + h),
-                Offset(x, top), Size(bw, bh), CornerRadius(bw / 2, bw / 2),
-            )
-        }
-        for (hr in 0..24 step 4) {
-            val t = measurer.measure(hr.toString(), axisStyle)
-            val cx = hr * slot
-            drawText(t, topLeft = Offset((cx - t.size.width / 2).coerceIn(0f, (pw - t.size.width).coerceAtLeast(0f)), topPad + h + 4f))
-        }
-        if (sel in values.indices) {
-            val cx = sel * slot + slot / 2
-            val barTop = topPad + h - (h * (values[sel] / maxV)).coerceAtLeast(bw)
-            val t1 = measurer.measure(title(sel), boldStyle)
-            val t2 = measurer.measure(subtitle(sel), smallStyle)
-            val padX = 10.dp.toPx()
-            val padY = 6.dp.toPx()
-            val w = maxOf(t1.size.width, t2.size.width) + padX * 2
-            val bh = t1.size.height + t2.size.height + padY * 2
-            val bx = (cx - w / 2).coerceIn(0f, (pw - w).coerceAtLeast(0f))
-            val by = 0f
-            drawLine(color, Offset(cx, by + bh), Offset(cx, barTop), 1.dp.toPx())
-            drawRoundRect(color, Offset(bx, by), Size(w, bh), CornerRadius(12.dp.toPx()))
-            drawText(t1, topLeft = Offset(bx + (w - t1.size.width) / 2, by + padY))
-            drawText(t2, topLeft = Offset(bx + (w - t2.size.width) / 2, by + padY + t1.size.height))
-        }
-    }
+    BarChart(values, values.indices.map { "%02d:00".format(it) }, color, modifier, height,
+        thin = true, bubble = { title(it) + " · " + subtitle(it) })
 }
-
-private fun Modifier.androidx_pointerTap(n: Int, axW: Float, onPick: (Int) -> Unit): Modifier =
-    pointerInput(n, axW) {
-        detectTapGestures { o ->
-            val slot = (size.width - axW) / n
-            val i = (o.x / slot).toInt()
-            onPick(if (o.x <= size.width - axW && i in 0 until n) i else -1)
-        }
-    }

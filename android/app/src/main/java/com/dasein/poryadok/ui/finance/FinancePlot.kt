@@ -4,13 +4,14 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.MaterialTheme
+import com.dasein.poryadok.ui.common.chartBubble
+import com.dasein.poryadok.ui.common.smoothPath
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.*
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.*
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.*
 import androidx.compose.ui.text.font.FontWeight
@@ -50,22 +51,6 @@ private fun moneyTick(value: Double, span: Double): String {
     }
     val text = String.format(Locale.US, "%." + digits + "f", value / divisor)
     return (if (digits > 0) text.trimEnd('0').trimEnd('.') else text).replace('.', ',') + suffix
-}
-
-/** Касательные в экстремумах горизонтальны, кривая не уходит за фактический минимум и максимум. */
-private fun smoothPath(points: List<Offset>): Path = Path().apply {
-    moveTo(points.first().x, points.first().y)
-    fun slope(i: Int): Float {
-        val left = points[i].y - points[maxOf(0, i - 1)].y
-        val right = points[minOf(points.lastIndex, i + 1)].y - points[i].y
-        return if (left * right <= 0f) 0f else 2f * left * right / (left + right)
-    }
-    for (i in 1..points.lastIndex) {
-        val a = points[i - 1]
-        val b = points[i]
-        val dx = (b.x - a.x) / 3
-        cubicTo(a.x + dx, a.y + slope(i - 1) / 3, b.x - dx, b.y - slope(i) / 3, b.x, b.y)
-    }
 }
 
 @Composable
@@ -116,12 +101,11 @@ internal fun FinancePlot(points: List<FinancePoint>, currency: String, composed:
                 Text("Операции", color = extra.dim, fontSize = 12.sp)
             }
         }
-        Canvas(Modifier.fillMaxWidth().height(if (composed) 216.dp else 184.dp)
-            .onSizeChanged { zoom.width = (it.width - left - right).coerceAtLeast(1f); zoom.clamp() }
-            .chartGestures(zoom, points, left, (n / 4f).coerceAtLeast(1f), ::pick)
-            .traceChart(n, index, summary, { zoom.selected = it },
-                enabled = zoom.scale == 1f) { pos, _ -> pick(pos) }) {
-            val top = pad * 2
+        Canvas(Modifier.fillMaxWidth().height(if (composed) 256.dp else 216.dp)
+            .chartGestures(zoom, points, left, (n / 4f).coerceAtLeast(1f), right, ::pick)
+            .traceChart(n, index, summary, { zoom.select(it) },
+                enabled = false) { pos, _ -> pick(pos) }) {
+            val top = pad * (if (composed) 7.5f else 5f)
             val bottom = size.height - pad * 3.8f
             val height = bottom - top
             val end = size.width - right
@@ -166,51 +150,29 @@ internal fun FinancePlot(points: List<FinancePoint>, currency: String, composed:
             }
             val visible = xs.indices.filter { xs[it] in (left - 1f)..(end + 1f) }
             if (visible.isEmpty()) return@Canvas
-            fun labelX(i: Int, active: Boolean) {
-                val text = meter.measure(points[i].label, if (active) axis.copy(color = ink, fontWeight = FontWeight.Bold) else axis)
+            fun labelX(i: Int) {
+                val text = meter.measure(points[i].label, axis)
                 val x = (xs[i] - text.size.width / 2).coerceIn(pad, max(pad, size.width - text.size.width - pad))
-                val y = bottom + pad * 1.7f - text.size.height / 2
-                if (active) drawRoundRect(surface, Offset(x-pad,y-pad/2),
-                    Size(text.size.width+pad*2, text.size.height+pad), CornerRadius(pad*2))
-                drawText(text, topLeft = Offset(x,y))
+                drawText(text, topLeft = Offset(x, bottom + pad))
             }
-            if (selected == null || index !in visible) {
-                labelX(visible.first(), false)
-                labelX(visible.last(), false)
-                if (visible.size > 4 && zoom.width > 185.dp.toPx()) labelX(visible[visible.size/2], false)
+            if (selected == null) {
+                labelX(visible.first())
+                labelX(visible.last())
+                if (visible.size > 4 && zoom.width > 185.dp.toPx()) labelX(visible[visible.size/2])
                 if (!composed) drawCircle(blue, 3.dp.toPx(), line[visible.last()])
             } else {
-                val x = xs[index]
-                drawLine(extra.dim.copy(.54f), Offset(x,top), Offset(x,bottom), 1.dp.toPx())
-                fun mark(point: Offset, color: Color) {
-                    drawCircle(color.copy(.24f), 8.dp.toPx(), point)
-                    drawCircle(color, 3.6.dp.toPx(), point)
+                val cursor = zoom.cursorX.takeIf { it.isFinite() } ?: xs[index]
+                val clearance = 65.dp.toPx()
+                if (cursor - xs[visible.first()] > clearance) labelX(visible.first())
+                if (xs[visible.last()] - cursor > clearance) labelX(visible.last())
+                if (composed && index in visible) {
+                    drawCircle(orange.copy(.24f), 8.dp.toPx(), line[index])
+                    drawCircle(orange, 3.6.dp.toPx(), line[index])
                 }
-                mark(Offset(x,ys[index]), blue)
-                if (composed) mark(line[index], orange)
-                labelX(index, true)
                 val info = listOfNotNull(selected.period, Money.format(selected.amount, currency),
                     if (composed) "Операций: " + selected.count else null)
-                val layouts = info.mapIndexed { i, s ->
-                    meter.measure(s, TextStyle(color = if (i == 0) extra.dim else ink,
-                        fontSize = if (i == 1) 14.sp else 12.sp, fontWeight = if (i == 1) FontWeight.Bold else FontWeight.Normal),
-                        constraints = Constraints(maxWidth = (size.width - 6 * pad).toInt().coerceAtLeast(1)))
-                }
-                val w = layouts.maxOf { it.size.width } + 4 * pad
-                val h = layouts.sumOf { it.size.height } + (info.size + 1) * pad
-                val bx = (if (x + 2 * pad + w < size.width) x + 2 * pad else x - 2 * pad - w)
-                    .coerceIn(1f, max(1f, size.width - w - 1))
-                val by = (if (x in bx..(bx+w) && ys[index] < bottom/2) bottom-h else pad).coerceAtLeast(0f)
-                val shape = CornerRadius(1.45f * pad)
-                drawRoundRect(Color.Black.copy(.1f), Offset(bx,by+pad*.35f), Size(w,h), shape)
-                drawRoundRect(surface, Offset(bx,by), Size(w,h), shape)
-                drawRoundRect(extra.line, Offset(bx,by), Size(w,h), shape, style = Stroke(1.dp.toPx()))
-                var y = by + pad
-                layouts.forEachIndexed { i, text ->
-                    if (i > 0) drawCircle(colors[i-1], 3.dp.toPx(), Offset(bx+pad*1.5f,y+text.size.height/2))
-                    drawText(text, topLeft = Offset(bx + if (i == 0) pad else pad*2.6f, y))
-                    y += text.size.height + pad
-                }
+                chartBubble(meter, info.joinToString(" · "), Offset(xs[index], ys[index]),
+                    ink, surface, zoom, bottom, blue, selected.label, orange)
             }
         }
     }

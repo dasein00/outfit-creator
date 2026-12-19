@@ -161,7 +161,7 @@ internal fun StepsScreen(
         val days = period.days
         BarChart(
             days.map { d -> (dayLogs.firstOrNull { it.day == d }?.steps ?: 0).toFloat() },
-            days.map { Dates.day(it).dayOfMonth.toString() },
+            days.map { Dates.short(it) },
             extra.danger, highlight = days.lastIndex, target = goal.toFloat(), thin = true,
             format = { v -> chartNumber(v) + " " + com.dasein.poryadok.logic.plural(v.toInt(), "шаг", "шага", "шагов") },
             bubble = { i -> Dates.full(days[i]) + "\n" + chartNumber((dayLogs.firstOrNull { it.day == days[i] }?.steps ?: 0).toFloat()) + " " + com.dasein.poryadok.logic.plural(dayLogs.firstOrNull { it.day == days[i] }?.steps ?: 0, "шаг", "шага", "шагов") },

@@ -1,6 +1,10 @@
 package com.dasein.poryadok.ui.health
 
 import com.dasein.poryadok.ui.common.chartDot
+import com.dasein.poryadok.ui.common.chartBubble
+import com.dasein.poryadok.ui.common.chartGestures
+import com.dasein.poryadok.ui.common.rememberChartZoom
+import com.dasein.poryadok.ui.common.trendArea
 import android.content.Intent
 import com.dasein.poryadok.ui.common.btnLabel
 import android.widget.Toast
@@ -415,12 +419,27 @@ private fun PulseChart(rs: List<Pressure.Reading>) {
     if (pts.size < 2) return
     val lo = minOf(pts.minOf { it.pulse!! }, 55) - 5; val hi = maxOf(pts.maxOf { it.pulse!! }, 105) + 5
     val t0 = pts.first().time; val t1 = pts.last().time.coerceAtLeast(t0 + 1)
-    Canvas(Modifier.fillMaxWidth().height(110.dp)) {
-        fun y(v: Int) = size.height * (1f - (v - lo).toFloat() / (hi - lo))
+    val z = rememberChartZoom(pts)
+    val meter = androidx.compose.ui.text.rememberTextMeasurer()
+    val ink = MaterialTheme.colorScheme.onSurface
+    val surface = MaterialTheme.colorScheme.surface
+    Canvas(Modifier.fillMaxWidth().height(180.dp).chartGestures(z, pts, 0f, 1f) { pos ->
+        val whenMs = t0 + (pos.x / z.width * (t1 - t0)).toLong()
+        pts.indices.minBy { kotlin.math.abs(pts[it].time - whenMs) }
+    }) {
+        val bottom = size.height - 31.dp.toPx()
+        fun y(v: Int) = bottom - (bottom - 48.dp.toPx()) * (v - lo) / (hi - lo)
         fun x(tm: Long) = size.width * ((tm - t0).toFloat() / (t1 - t0))
         drawRect(Color(0xFF3E9B5B).copy(alpha = .12f), Offset(0f, y(100)), Size(size.width, y(60) - y(100)))
-        pts.zipWithNext().forEach { (a, b) -> drawLine(Color(0xFFB0457A), Offset(x(a.time), y(a.pulse!!)), Offset(x(b.time), y(b.pulse!!)), 4f) }
+        trendArea(pts.map { Offset(x(it.time), y(it.pulse!!)) }, bottom, Color(0xFFB0457A))
         pts.forEach { drawCircle(if (it.irregular) Color(0xFFC0262D) else Color(0xFFB0457A), if (it.irregular) 9f else 5f, Offset(x(it.time), y(it.pulse!!))) }
+        pts.getOrNull(z.selected)?.let { reading ->
+            val stamp = java.time.Instant.ofEpochMilli(reading.time).atZone(java.time.ZoneId.systemDefault())
+            val date = stamp.format(DateTimeFormatter.ofPattern("d MMM", java.util.Locale("ru")))
+            val time = stamp.format(DateTimeFormatter.ofPattern("HH:mm"))
+            chartBubble(meter, "$date, $time · ${reading.pulse} уд/мин", Offset(x(reading.time), y(reading.pulse!!)),
+                ink, surface, z, bottom, Color(0xFFB0457A), date)
+        }
     }
 }
 

@@ -51,7 +51,9 @@ import com.dasein.poryadok.logic.FinanceStats
 import com.dasein.poryadok.logic.Money
 import com.dasein.poryadok.ui.common.Bar
 import com.dasein.poryadok.ui.common.BarChart
-import com.dasein.poryadok.ui.common.Donut
+import com.dasein.poryadok.ui.common.BreakdownRing
+import com.dasein.poryadok.ui.common.ProgressRing
+import com.dasein.poryadok.ui.common.RingPart
 import com.dasein.poryadok.ui.common.Dot
 import com.dasein.poryadok.ui.common.DualBarChart
 import com.dasein.poryadok.ui.common.Segments
@@ -108,7 +110,7 @@ private data class Bucket(val label: String, val range: LongRange, val row: Stri
 
 /** Шаг графика: месяц — по дням, год — по месяцам, всё время — по годам; скользящие периоды — по дням, неделям или месяцам. */
 private fun bucketsOf(p: FinPeriod): List<Bucket> {
-    fun days() = (p.from..p.to).map { d -> Bucket(Dates.day(d).dayOfMonth.toString(), d..d, Dates.short(d)) }
+    fun days() = (p.from..p.to).map { d -> Bucket(Dates.short(d), d..d, Dates.short(d)) }
     fun weeks() = generateSequence(p.from) { it + 7 }.takeWhile { it <= p.to }.map { s -> Bucket(Dates.short(s), s..minOf(s + 6, p.to), "с ${Dates.short(s)}") }.toList()
     fun months(): List<Bucket> {
         val first = YearMonth.from(Dates.day(p.from)); val last = YearMonth.from(Dates.day(p.to))
@@ -276,10 +278,10 @@ fun OverviewTab(
                         rows.map { it.second.toFloat() }, rows.map { it.third.toFloat() }, rows.map { it.first.label }, extra.ok, extra.danger,
                         format = { Money.format(it.toDouble(), cur) },
                         bubble = { i ->
-                            rows[i].first.row + ": " + listOfNotNull(
+                            rows[i].first.row + " · " + listOfNotNull(
                                 "+${Money.format(rows[i].second, cur)}".takeIf { showIn },
                                 "−${Money.format(rows[i].third, cur)}".takeIf { showOut },
-                            ).joinToString(" / ")
+                            ).joinToString(" · ")
                         },
                         showA = showIn, showB = showOut,
                     )
@@ -353,7 +355,7 @@ fun OverviewTab(
                             Series(cumulative(ym, if (passed > 0) passed else days), extra.danger, name = "этот месяц"),
                         ),
                         height = 130.dp, labels = listOf("1", "${days / 2}", "$days"),
-                        pointLabels = (1..days).map { "$it ${Dates.monthTitle(ym).lowercase()}" }, format = { Money.format(it.toDouble(), cur) },
+                        pointLabels = (1..days).map { Dates.short(ym.atDay(it).toEpochDay()) }, format = { Money.format(it.toDouble(), cur) },
                     )
                     Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                         LegendDot(extra.danger, "этот месяц"); LegendDot(extra.dim, "прошлый")
@@ -371,7 +373,7 @@ fun OverviewTab(
                 Tile {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         val c = when { health.score >= 70 -> extra.ok; health.score >= 40 -> extra.warn; else -> extra.danger }
-                        Donut(listOf(health.score.toFloat() to c, (100 - health.score).toFloat() to extra.line), size = 96.dp) {
+                        ProgressRing(health.score / 100f, c, size = 96.dp, stroke = 10.dp) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text("${health.score}", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = c)
                                 Text(btnLabel("из 100"), fontSize = 10.sp, color = extra.dim)
@@ -401,24 +403,6 @@ fun OverviewTab(
         if (expCats.isNotEmpty()) {
             SectionTitle("Куда уходят деньги")
             Tile {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Donut(expCats.mapIndexed { i, (c, v, _) -> v.toFloat() to Palette.item(c?.color ?: i) }, size = 128.dp) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(Money.format(spent, cur), fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                            Text("${expCats.size} катег.", fontSize = 10.sp, color = extra.dim)
-                        }
-                    }
-                    Column(Modifier.padding(start = 12.dp).weight(1f)) {
-                        expCats.take(6).forEachIndexed { i, (c, v, _) ->
-                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 2.dp)) {
-                                Dot(Palette.item(c?.color ?: i), 9.dp)
-                                Text(" ${c?.name ?: "Без категории"}", fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                                Text(" ${(v / spent * 100).roundToInt()}%", fontSize = 12.sp, color = extra.dim)
-                            }
-                        }
-                    }
-                }
-                Gap(10.dp)
                 CatList(expCats, spent, monthCount, longPeriod, cur, prevByCat, onCategory)
                 Text(btnLabel("▲▼ — к прошлому периоду · нажмите категорию, чтобы изменить"), fontSize = 11.sp, color = extra.dim, modifier = Modifier.padding(top = 4.dp))
             }
@@ -655,8 +639,14 @@ private fun CatList(
     prev: Map<Long?, Double>?, onCategory: (Category) -> Unit,
 ) {
     val extra = LocalExtra.current
+    var selected by remember(rows) { mutableStateOf(-1) }
+    val parts = rows.mapIndexed { i, (c, v, _) -> RingPart(c?.name ?: "Без категории", v, Palette.item(c?.color ?: i)) }
+    BreakdownRing(parts, "Всего", selected, { selected = it }) { Money.format(it, cur) }
+    Gap(10.dp)
     rows.forEachIndexed { i, (c, v, n) ->
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable(enabled = c != null) { c?.let(onCategory) }.padding(vertical = 5.dp, horizontal = 2.dp)) {
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+            .background(if (selected == i) parts[i].color.copy(.12f) else androidx.compose.ui.graphics.Color.Transparent)
+            .clickable(enabled = c != null) { c?.let(onCategory) }.padding(vertical = 5.dp, horizontal = 2.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Glyph(c?.emoji ?: "ui:wallet", 20.dp)
                 Text(" ${c?.name ?: "Без категории"}", Modifier.weight(1f), fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -670,7 +660,7 @@ private fun CatList(
                 Text(Money.format(v, cur), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
             }
             Box(Modifier.fillMaxWidth().padding(top = 4.dp).height(6.dp).clip(RoundedCornerShape(3.dp)).background(extra.line)) {
-                Box(Modifier.fillMaxWidth((v / rows.first().second).toFloat().coerceIn(.02f, 1f)).height(6.dp).clip(RoundedCornerShape(3.dp)).background(Palette.item(c?.color ?: i)))
+                Box(Modifier.fillMaxWidth((v / total.coerceAtLeast(.000001)).toFloat().coerceIn(0f, 1f)).height(6.dp).clip(RoundedCornerShape(3.dp)).background(Palette.item(c?.color ?: i)))
             }
             Text(
                 "${"%.1f".format(if (total > 0) v / total * 100 else 0.0).replace('.', ',')}% · $n опер." +

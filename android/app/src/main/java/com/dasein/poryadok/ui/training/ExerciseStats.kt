@@ -125,6 +125,7 @@ internal fun ExerciseRecords(kind: Int, h: List<TrainingRepo.ExerciseDay>) {
     Tile {
         LineChart(
             listOf(Series(values, accent)),
+            pointLabels = h.map { Dates.short(it.day) },
             labels = h.map { Dates.short(it.day) }.let { l -> if (l.size > 6) l.filterIndexed { i, _ -> i % (l.size / 6 + 1) == 0 } else l },
         )
     }

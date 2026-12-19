@@ -81,6 +81,8 @@ import com.dasein.poryadok.ui.common.TextButton
 import com.dasein.poryadok.ui.common.Tile
 import com.dasein.poryadok.ui.common.btnLabel
 import com.dasein.poryadok.ui.common.chartBubble
+import com.dasein.poryadok.ui.common.trendArea
+import com.dasein.poryadok.ui.common.plotColors
 import com.dasein.poryadok.ui.common.chartGestures
 import com.dasein.poryadok.ui.common.rememberChartZoom
 import com.dasein.poryadok.ui.theme.LocalExtra
@@ -180,7 +182,7 @@ internal fun TrendLineChart(
     target: Double? = null,
     zoom: ChartZoom? = null,
 ) {
-    val color = MaterialTheme.colorScheme.primary
+    val color = plotColors().first()
     val extra = LocalExtra.current
     val onSurface = MaterialTheme.colorScheme.onSurface
     val surface = MaterialTheme.colorScheme.surface
@@ -188,22 +190,21 @@ internal fun TrendLineChart(
     val measurer = rememberTextMeasurer()
     val labelStyle = TextStyle(fontSize = 10.sp, color = extra.dim)
     val valueStyle = TextStyle(fontSize = 10.sp, color = onSurface)
-    val bubbleStyle = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+
     val z = zoom ?: remember { ChartZoom() }
     val span = (window.last - window.first).coerceAtLeast(1L).toInt()
     val density = LocalDensity.current
     val leftPx = with(density) { 14.dp.toPx() }
-    val gestures = if (zoom == null) Modifier else Modifier.chartGestures(z, points to window, leftPx, (span / 3f).coerceAtLeast(3f)) { o ->
+    val gestures = if (zoom == null) Modifier else Modifier.chartGestures(z, points to window, leftPx, (span / 3f).coerceAtLeast(3f), with(density) { 52.dp.toPx() }) { o ->
         if (points.isEmpty()) -1
         else points.indices.minBy { i -> abs(z.x(leftPx, (points[i].first - window.first) / span.toFloat()) - o.x) }
     }
     Canvas(modifier.then(gestures)) {
-        val top = 18.dp.toPx(); val bottom = 20.dp.toPx(); val axisW = 40.dp.toPx(); val inset = 12.dp.toPx()
+        val top = (if (zoom == null) 16.dp else 42.dp).toPx(); val bottom = 31.dp.toPx(); val axisW = 40.dp.toPx(); val inset = 12.dp.toPx()
         val w = size.width - leftPx - axisW - inset
         val h = size.height - top - bottom
         val plotRight = size.width - axisW
-        z.width = w
-        z.clamp()
+        if (zoom == null) z.width = w.coerceAtLeast(1f)
         fun x(day: Long) = z.x(leftPx, (day - window.first) / span.toFloat())
         val visible = points.indices.filter { x(points[it].first) in 0f..plotRight }.ifEmpty { points.indices.toList() }
         // Шкала значений — по видимым точкам; цель включается, только если она недалеко и не сплющит график.
@@ -225,7 +226,7 @@ internal fun TrendLineChart(
             drawText(t, topLeft = Offset(size.width - t.size.width, y(v) - t.size.height / 2))
         }
         // Пунктир и подпись на даты: на каждую, если помещаются, иначе через равные промежутки от конца периода.
-        val sample = measurer.measure("00.00", labelStyle).size.width
+        val sample = measurer.measure("28 сент.", labelStyle).size.width
         val perDay = w * z.scale / span
         val step = ceil((sample + 8.dp.toPx()) / perDay).toLong().coerceAtLeast(1L)
         var d = window.last
@@ -234,12 +235,12 @@ internal fun TrendLineChart(
         while (d >= window.first) {
             val px = x(d)
             if (px >= -sample && px <= plotRight) {
-                if (px >= 0f) drawLine(extra.line, Offset(px, top), Offset(px, top + h), 1f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(5f, 7f)))
-                val date = Dates.day(d)
-                val s = if (step > 20) "%02d.%02d".format(date.monthValue, date.year % 100) else "%02d.%02d".format(date.dayOfMonth, date.monthValue)
+                if (px >= 0f && z.selected < 0) drawLine(extra.line, Offset(px, top), Offset(px, top + h), 1f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(5f, 7f)))
+                val s = Dates.short(d)
                 val t = measurer.measure(s, labelStyle)
                 val left = (px - t.size.width / 2).coerceIn(0f, plotRight - t.size.width)
-                if (left + t.size.width + 4.dp.toPx() <= taken) {
+                if (left + t.size.width + 4.dp.toPx() <= taken &&
+                    (z.selected < 0 || abs(px - z.cursorX) > 61.dp.toPx())) {
                     drawText(t, topLeft = Offset(left, top + h + 4.dp.toPx()))
                     taken = left
                 }
@@ -259,15 +260,13 @@ internal fun TrendLineChart(
             drawText(t, topLeft = Offset((plotRight - t.size.width) / 2, top + h / 2 - t.size.height / 2))
             return@Canvas
         }
-        val roomy = visible.size < 2 || (x(points[visible.last()].first) - x(points[visible.first()].first)) / (visible.size - 1) > 9.dp.toPx()
+        val roomy = visible.size < 2 || (x(points[visible.last()].first) - x(points[visible.first()].first)) / (visible.size - 1) > 26.dp.toPx()
         clipRect(0f, 0f, plotRight, size.height) {
-            val line = Path()
-            points.forEachIndexed { i, pt -> if (i == 0) line.moveTo(x(pt.first), y(pt.second)) else line.lineTo(x(pt.first), y(pt.second)) }
-            drawPath(line, color, style = Stroke(2.dp.toPx()))
+            trendArea(points.map { Offset(x(it.first), y(it.second)) }, top + h, color)
             visible.forEach { i ->
-                if (!roomy && i != points.lastIndex && i != z.selected) return@forEach
+                if (i == z.selected || !roomy && i != points.lastIndex) return@forEach
                 val c = Offset(x(points[i].first), y(points[i].second))
-                val r = if (i == z.selected) 6.dp.toPx() else 4.dp.toPx()
+                val r = 3.dp.toPx()
                 drawCircle(card, r, c)
                 drawCircle(color, r, c, style = Stroke(2.dp.toPx()))
             }
@@ -280,8 +279,7 @@ internal fun TrendLineChart(
         val sel = z.selected
         if (sel in points.indices) {
             val c = Offset(x(points[sel].first), y(points[sel].second))
-            drawLine(extra.dim, Offset(c.x, top), Offset(c.x, top + h), 1.5f)
-            chartBubble(measurer, "${Dates.short(points[sel].first)} · ${withUnit(points[sel].second, m)}", c, onSurface, surface, bubbleStyle)
+            chartBubble(measurer, "${Dates.short(points[sel].first)} · ${withUnit(points[sel].second, m)}", c, onSurface, surface, z, top + h, color, Dates.short(points[sel].first))
         }
     }
 }
@@ -356,6 +354,7 @@ fun TrendsScreen(nav: NavHostController) {
     val zoom = rememberChartZoom(listOf(m.key, window.first, window.last, part))
     val maxZoom = ((window.last - window.first) / 3f).coerceAtLeast(3f)
     fun zoomBy(f: Float) {
+        zoom.select(-1)
         // Увеличиваем от правого края видимой части — там последние замеры.
         val right = (zoom.shift + zoom.width) / zoom.scale
         zoom.scale = (zoom.scale * f).coerceIn(1f, maxZoom)
@@ -397,7 +396,7 @@ fun TrendsScreen(nav: NavHostController) {
                         Gap(8.dp)
                         TrendLineChart(points, window, m, Modifier.fillMaxWidth().height(250.dp), target = target, zoom = zoom)
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("Два пальца — масштаб, касание — значение", Modifier.weight(1f), fontSize = 11.sp, color = extra.dim)
+                            Text("Ведите пальцем по графику. Два пальца — масштаб и сдвиг", Modifier.weight(1f), fontSize = 11.sp, color = extra.dim)
                             TextButton(onClick = { zoomBy(1 / 1.6f) }) { Text("−", fontSize = 20.sp) }
                             TextButton(onClick = { zoomBy(1.6f) }) { Text("+", fontSize = 20.sp) }
                         }
