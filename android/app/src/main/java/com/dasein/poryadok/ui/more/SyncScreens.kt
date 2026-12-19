@@ -60,6 +60,9 @@ import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.Schedule
 import com.dasein.poryadok.ui.common.HourlyBarChart
+import com.dasein.poryadok.ui.common.HourBand
+import com.dasein.poryadok.ui.common.HourWheel
+import com.dasein.poryadok.ui.common.Segments
 import com.dasein.poryadok.data.Settings as AppSettings
 import com.dasein.poryadok.logic.Dates
 import com.dasein.poryadok.logic.Movement
@@ -330,9 +333,13 @@ fun SberScreen(nav: NavHostController, settings: AppSettings) {
 @Composable
 internal fun HourlyCard(
     today: Long, day: Long, onDay: (Long) -> Unit,
-    values: List<Float>, subtitle: (Int) -> String, details: @Composable () -> Unit,
+    bands: List<HourBand>, unit: String, subtitle: (Int) -> String, details: @Composable () -> Unit,
 ) {
     val extra = LocalExtra.current
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val store = remember { context.getSharedPreferences("ui_state", android.content.Context.MODE_PRIVATE) }
+    val key = "hour_wheel_" + unit
+    var wheel by remember(key) { mutableStateOf(store.getBoolean(key, true)) }
     SectionTitle("По часам")
     Tile(padding = 12.dp) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -345,8 +352,12 @@ internal fun HourlyCard(
             )
             IconButton(onClick = { onDay(day + 1) }, enabled = day < today) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Следующий день") }
         }
-        HourlyBarChart(
-            values, extra.danger, height = 98.dp,
+        Segments(listOf(true to "Колесо", false to "Столбцы"), wheel, {
+            wheel = it
+            store.edit().putBoolean(key, it).apply()
+        })
+        if (wheel) HourWheel(day, bands, unit) else HourlyBarChart(
+            List(24) { h -> bands.sumOf { it.values[h] }.toFloat() }, extra.danger, height = 98.dp,
             title = { i -> "%02d:00–%02d:00".format(i, (i + 1) % 24) },
             subtitle = subtitle,
         )
@@ -358,7 +369,12 @@ internal fun HourlyCard(
 private fun StepsByHour(today: Long, day: Long, movement: Movement.Day, onDay: (Long) -> Unit) {
     val extra = LocalExtra.current
     val hours = movement.steps
-    HourlyCard(today, day, onDay, hours.map { it.toFloat() }, { i ->
+    val bands = listOf(
+        HourBand("До 100 шаг/мин", movement.belowHundred.toList()),
+        HourBand("От 100 шаг/мин", movement.atLeastHundred.toList()),
+        HourBand("Темп неизвестен", List(24) { hours[it] - movement.belowHundred[it] - movement.atLeastHundred[it] }),
+    )
+    HourlyCard(today, day, onDay, bands, "шаги", { i ->
         "${hours[i]} " + com.dasein.poryadok.logic.plural(hours[i], "шаг", "шага", "шагов")
     }) {
         if (hours.sum() == 0) {

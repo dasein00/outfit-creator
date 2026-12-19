@@ -54,6 +54,7 @@ import com.dasein.poryadok.ui.common.BarChart
 import com.dasein.poryadok.ui.common.Donut
 import com.dasein.poryadok.ui.common.Dot
 import com.dasein.poryadok.ui.common.DualBarChart
+import com.dasein.poryadok.ui.common.Segments
 import com.dasein.poryadok.ui.common.Gap
 import com.dasein.poryadok.ui.common.Glyph
 import com.dasein.poryadok.ui.common.LineChart
@@ -242,9 +243,11 @@ fun OverviewTab(
         // ---------- Динамика: месяц — по дням, год — по месяцам, всё время — по годам ----------
         val buckets = remember(p) { bucketsOf(p) }
         if (flow.isNotEmpty() && buckets.size >= 2) {
-            val rows = buckets.map { b ->
-                val l = flow.filter { it.day in b.range }
-                Triple(b, l.filter { it.type == TxnType.INCOME }.sumOf { it.amount }, l.filter { it.type == TxnType.EXPENSE }.sumOf { it.amount })
+            val rows = remember(list, buckets) {
+                buckets.map { b ->
+                    val l = flow.filter { it.day in b.range }
+                    Triple(b, l.filter { it.type == TxnType.INCOME }.sumOf { it.amount }, l.filter { it.type == TxnType.EXPENSE }.sumOf { it.amount })
+                }
             }
             SectionTitle(
                 when {
@@ -257,21 +260,33 @@ fun OverviewTab(
             // Ряды включаются/выключаются нажатием на легенду; хотя бы один остаётся видимым.
             var showIn by rememberSaveable { mutableStateOf(true) }
             var showOut by rememberSaveable { mutableStateOf(true) }
+            var composed by rememberSaveable { mutableStateOf(true) }
             Tile(padding = 10.dp) {
-                DualBarChart(
-                    rows.map { it.second.toFloat() }, rows.map { it.third.toFloat() }, rows.map { it.first.label }, extra.ok, extra.danger,
-                    format = { Money.format(it.toDouble(), cur) },
-                    bubble = { i ->
-                        rows[i].first.row + ": " + listOfNotNull(
-                            "+${Money.format(rows[i].second, cur)}".takeIf { showIn },
-                            "−${Money.format(rows[i].third, cur)}".takeIf { showOut },
-                        ).joinToString(" / ")
-                    },
-                    showA = showIn, showB = showOut,
-                )
-                Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    LegendToggle(extra.ok, "доходы", showIn) { if (showIn && !showOut) showOut = true; showIn = !showIn }
-                    LegendToggle(extra.danger, "расходы", showOut) { if (showOut && !showIn) showIn = true; showOut = !showOut }
+                if (exp.isNotEmpty()) {
+                    Segments(listOf(true to "Расходы", false to "Сравнение"), composed, { composed = it })
+                }
+                if (composed && exp.isNotEmpty()) {
+                    FinancePlot(remember(rows, list) {
+                        rows.map { (bucket, _, amount) ->
+                            FinancePoint(bucket.label, bucket.row, amount, exp.count { it.day in bucket.range })
+                        }
+                    }, cur, composed = true)
+                } else {
+                    DualBarChart(
+                        rows.map { it.second.toFloat() }, rows.map { it.third.toFloat() }, rows.map { it.first.label }, extra.ok, extra.danger,
+                        format = { Money.format(it.toDouble(), cur) },
+                        bubble = { i ->
+                            rows[i].first.row + ": " + listOfNotNull(
+                                "+${Money.format(rows[i].second, cur)}".takeIf { showIn },
+                                "−${Money.format(rows[i].third, cur)}".takeIf { showOut },
+                            ).joinToString(" / ")
+                        },
+                        showA = showIn, showB = showOut,
+                    )
+                    Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        LegendToggle(extra.ok, "доходы", showIn) { if (showIn && !showOut) showOut = true; showIn = !showIn }
+                        LegendToggle(extra.danger, "расходы", showOut) { if (showOut && !showIn) showIn = true; showOut = !showOut }
+                    }
                 }
                 // Таблица — для длинных периодов (по дням строк слишком много).
                 if (!buckets.first().range.let { it.first == it.last }) {

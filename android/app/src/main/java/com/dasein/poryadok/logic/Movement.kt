@@ -42,12 +42,15 @@ object Movement {
 
     data class Day(
         val steps: IntArray, val kcalByHour: DoubleArray, val kcal: Int, val minutes: Int, val km: Double,
+        val belowHundred: IntArray = IntArray(24), val atLeastHundred: IntArray = IntArray(24),
     )
 
     fun day(settings: Settings, day: Long, logged: Int, kg: Double, height: Double?): Day {
         val sensor = StepHours.decode(settings.sensorHours)[day] ?: IntArray(24)
         val hc = IntArray(24)
         val measured = IntArray(24)
+        val belowHundred = IntArray(24)
+        val atLeastHundred = IntArray(24)
         val energy = DoubleArray(24)
         var distance = 0.0
         var duration = 0.0
@@ -57,6 +60,7 @@ object Movement {
             duration += km * 60 / WalkEnergy.speedKmh(cadence, height).coerceAtLeast(1.5)
             energy[hour] += WalkEnergy.intervalKcal(count, cadence, kg, height)
             measured[hour] += count
+            if (cadence < 100) belowHundred[hour] += count else atLeastHundred[hour] += count
         }
         record(settings.hcMinutes, day).split(',').forEach { item ->
             val minute = item.substringBefore('=').toIntOrNull() ?: return@forEach
@@ -99,7 +103,8 @@ object Movement {
             energy[h] += WalkEnergy.kcalAtPace(missing[h], kg, height, pace)
             measured[h] += missing[h]
         }
-        return Day(measured, energy, kcal.roundToInt(), (duration + km * 60 / pace).roundToInt(), distance + km)
+        return Day(measured, energy, kcal.roundToInt(), (duration + km * 60 / pace).roundToInt(), distance + km,
+            belowHundred, atLeastHundred)
     }
 
     /** На столбики попадает только расход с известным временем. */
@@ -114,6 +119,23 @@ object Movement {
             val amount = next - allocated
             allocated = next
             amount.toFloat()
+        }
+    }
+
+    /** Распределяем целые ккал покоя в пределах прежних почасовых итогов, без ошибок округления. */
+    fun hourlyRest(rest: Int, fraction: Double, totals: List<Float>): List<Int> {
+        val elapsed = fraction.coerceIn(0.0, 1.0) * 24
+        if (elapsed == 0.0) return List(totals.size) { 0 }
+        var left = rest.coerceIn(0, totals.sum().toInt())
+        var capacity = totals.sum().toInt()
+        val target = left
+        return totals.mapIndexed { hour, total ->
+            val limit = total.toInt()
+            capacity -= limit
+            val expected = (target * minOf(hour + 1.0, elapsed) / elapsed).roundToInt()
+            val part = (expected - (target - left)).coerceIn(maxOf(0, left - capacity), minOf(limit, left))
+            left -= part
+            part
         }
     }
 }

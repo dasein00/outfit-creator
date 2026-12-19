@@ -42,10 +42,8 @@ import com.dasein.poryadok.ui.common.Button
 import com.dasein.poryadok.ui.common.FitText
 import com.dasein.poryadok.ui.common.Gap
 import com.dasein.poryadok.ui.common.Glyph
-import com.dasein.poryadok.ui.common.LineChart
 import com.dasein.poryadok.ui.common.OutlinedButton
 import com.dasein.poryadok.ui.common.SectionTitle
-import com.dasein.poryadok.ui.common.Series
 import com.dasein.poryadok.ui.common.Text
 import com.dasein.poryadok.ui.common.TextButton
 import com.dasein.poryadok.ui.common.Tile
@@ -99,12 +97,12 @@ fun AccountsTab(
                 }
                 val capital = remember(txns, accounts) { capitalByMonth(active, txns, 12) }
                 if (capital.size >= 2) {
-                    LineChart(
-                        listOf(Series(capital.map { it.second.toFloat() }, MaterialTheme.colorScheme.primary, name = "капитал")),
-                        Modifier.padding(top = 8.dp), height = 100.dp,
-                        labels = listOf(capital.first(), capital[capital.size / 2], capital.last()).map { Dates.monthTitle(it.first).take(3) },
-                        pointLabels = capital.map { Dates.monthTitle(it.first) }, format = { Money.format(it.toDouble(), cur) },
-                    )
+                    FinancePlot(remember(capital) {
+                        capital.map { (month, balance) ->
+                            val title = Dates.monthTitle(month)
+                            FinancePoint(title.take(3), title, balance)
+                        }
+                    }, cur)
                     val ch = capital.last().second - capital.first().second
                     Text(
                         "${if (ch >= 0) "▲ +" else "▼ −"}${Money.format(kotlin.math.abs(ch), cur)} за ${capital.size} мес.",

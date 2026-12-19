@@ -25,6 +25,7 @@ import com.dasein.poryadok.Graph
 import com.dasein.poryadok.data.Settings
 import com.dasein.poryadok.logic.Movement
 import com.dasein.poryadok.ui.more.HourlyCard
+import com.dasein.poryadok.ui.common.HourBand
 import androidx.compose.ui.draw.clip
 import java.time.LocalDateTime
 import com.dasein.poryadok.logic.Dates
@@ -121,7 +122,13 @@ internal fun MetabolismScreen(
 
     val parts = partsFor(shown)
     val daily = split(selectedDay)
-    val hourly = Movement.hourly(daily.rest, if (selectedDay == today) fraction else 1.0, activity.getValue(selectedDay))
+    val elapsed = if (selectedDay == today) fraction else 1.0
+    val hourly = Movement.hourly(daily.rest, elapsed, activity.getValue(selectedDay))
+    val resting = Movement.hourlyRest(daily.rest, elapsed, hourly)
+    val bands = listOf(
+        HourBand("Базовый обмен", resting),
+        HourBand("Ходьба и бег", hourly.indices.map { hourly[it].toInt() - resting[it] }),
+    )
     val unassigned = daily.total - hourly.sum().toInt()
 
     Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
@@ -129,7 +136,7 @@ internal fun MetabolismScreen(
         Text("Сожжено · ${Dates.label(selectedDay, today)}", fontWeight = FontWeight.SemiBold)
         Gap(6.dp)
         EnergyRing(daily)
-        HourlyCard(today, selectedDay, onDay, hourly, { i -> "${hourly[i].toInt()} ккал" }) {
+        HourlyCard(today, selectedDay, onDay, bands, "ккал", { i -> "${hourly[i].toInt()} ккал" }) {
             if (unassigned > 0) {
                 Text("В итог включено $unassigned ккал без разбивки по часам.", color = extra.dim, fontSize = 12.sp)
             }
