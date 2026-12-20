@@ -38,6 +38,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import com.dasein.poryadok.ui.common.FitText
+import com.dasein.poryadok.ui.common.LocalMotion
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -405,7 +410,15 @@ fun TrendsScreen(nav: NavHostController) {
                     }
                 }
                 Gap(10.dp)
-                MetricCarousel(metrics, m.key, { key = it }) { metric -> Trends.lastTwo(metric.key, inputs, p, window, part).first?.let { Trends.value(metric.key, it, p) } }
+                MetricCarousel(metrics, m.key, { key = it }) { metric ->
+                    remember(metric, inputs, p, window, part) {
+                        val (recent, earlier) = Trends.lastTwo(metric.key, inputs, p, window, part)
+                        val v = recent?.let { Trends.value(metric.key, it, p) }
+                        val old = earlier?.let { Trends.value(metric.key, it, p) }
+                        MetricSummary(v, if (v != null && old != null) v - old else null,
+                            Trends.daily(metric.key, inputs, p, part).filter { it.first in window }.map { it.second })
+                    }
+                }
                 Column(Modifier.padding(horizontal = 16.dp)) {
                     Gap(10.dp)
                     val value = last?.let { Trends.value(m.key, it, p) }
@@ -454,9 +467,63 @@ fun TrendsScreen(nav: NavHostController) {
 }
 
 /** Карточки показателей: свайп влево-вправо меняет показатель, соседние выглядывают по краям. */
+private data class MetricSummary(val value: Double?, val delta: Double?, val values: List<Double>)
+
 @Composable
-private fun MetricCarousel(metrics: List<Trends.Metric>, selected: String, onSelect: (String) -> Unit, value: (Trends.Metric) -> Double?) {
+internal fun MetricBadge(icon: String, size: androidx.compose.ui.unit.Dp) {
+    val ink = MaterialTheme.colorScheme.onSurface
+    val accent = MaterialTheme.colorScheme.primary
+    val bg = lerp(ink, accent, .52f)
+    Box(Modifier.size(size).clip(RoundedCornerShape(size * .34f)).background(bg.copy(alpha = .11f)),
+        contentAlignment = Alignment.Center) {
+        Glyph(icon, size * .68f, badge = false)
+    }
+}
+
+@Composable
+internal fun MetricTile(metric: Trends.Metric, value: Double?, delta: Double?, values: List<Double>,
+    active: Boolean, onClick: () -> Unit) {
     val extra = LocalExtra.current
+    val scheme = MaterialTheme.colorScheme
+    val tint = lerp(scheme.onSurface, scheme.primary, .70f)
+    Tile(padding = 0.dp, caps = false, onClick = onClick) {
+        Column(Modifier.fillMaxWidth().background(androidx.compose.ui.graphics.Brush.linearGradient(
+            listOf(tint.copy(if (active) .095f else .025f), Color.Transparent, tint.copy(.035f))))
+            .padding(horizontal = 14.dp, vertical = 12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                MetricBadge(trendIcon(metric.key), 32.dp)
+                Spacer(Modifier.size(9.dp))
+                Text(metric.title, Modifier.weight(1f), fontSize = 14.sp, lineHeight = 16.sp,
+                    fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (active) Box(Modifier.size(6.dp).clip(RoundedCornerShape(3.dp)).background(tint))
+            }
+            Gap(8.dp)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    FitText(value?.let { withUnit(it, metric) } ?: "—", Modifier.fillMaxWidth(),
+                        fontWeight = FontWeight.SemiBold, fontSize = 29.sp, color = scheme.onSurface)
+                    Text(delta?.let { arrow(it, metric.decimals) } ?: "Нет сравнения",
+                        color = extra.dim, fontSize = 11.sp, maxLines = 1)
+                }
+                if (values.size > 1) Canvas(Modifier.fillMaxWidth(.34f).height(40.dp)) {
+                    val low = values.min()
+                    val range = values.max() - low
+                    val pts = values.mapIndexed { i, v ->
+                        val level = if (range == 0.0) .5f else ((v - low) / range).toFloat()
+                        Offset((size.width - 4.dp.toPx()) * i / values.lastIndex,
+                            size.height * (.80f - level * .66f))
+                    }
+                    trendArea(pts, size.height, tint)
+                    drawCircle(tint, 3.dp.toPx(), pts.last())
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MetricCarousel(metrics: List<Trends.Metric>, selected: String, onSelect: (String) -> Unit, summary: @Composable (Trends.Metric) -> MetricSummary) {
+    val motion = LocalMotion.current
     val scope = rememberCoroutineScope()
     val keys = metrics.map { it.key }
     val pager = rememberPagerState(initialPage = keys.indexOf(selected).coerceAtLeast(0)) { metrics.size }
@@ -469,25 +536,18 @@ private fun MetricCarousel(metrics: List<Trends.Metric>, selected: String, onSel
     LaunchedEffect(pager, keys) {
         snapshotFlow { pager.settledPage }.drop(1).collect { i -> keys.getOrNull(i)?.let(onSelect) }
     }
-    HorizontalPager(pager, Modifier.fillMaxWidth(), contentPadding = PaddingValues(horizontal = 56.dp), pageSpacing = 10.dp) { i ->
-        val m = metrics[i]
-        val active = i == pager.currentPage
-        val fg = if (active) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
-        Row(
-            Modifier.fillMaxWidth().height(104.dp).padding(vertical = if (active) 0.dp else 8.dp)
-                .clip(RoundedCornerShape(18.dp)).background(if (active) MaterialTheme.colorScheme.primary else extra.card)
-                .clickable { scope.launch { pager.animateScrollToPage(i) } }.padding(horizontal = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text(m.title, fontSize = 13.sp, color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Row(verticalAlignment = Alignment.Bottom) {
-                    Text(value(m)?.let { fmt(it, m.decimals) } ?: "—", fontSize = if (active) 32.sp else 24.sp, fontWeight = FontWeight.SemiBold, color = fg, maxLines = 1)
-                    if (m.unit.isNotBlank()) Text(" " + m.unit, fontSize = 12.sp, color = fg, maxLines = 1, modifier = Modifier.padding(bottom = if (active) 7.dp else 4.dp))
-                }
+    HorizontalPager(pager, Modifier.fillMaxWidth(), contentPadding = PaddingValues(horizontal = 44.dp), pageSpacing = 10.dp) { i ->
+        val metric = metrics[i]
+        val data = summary(metric)
+        Box(Modifier.graphicsLayer {
+            val distance = abs(pager.currentPage - i + pager.currentPageOffsetFraction).coerceIn(0f, 1f)
+            if (motion) {
+                scaleY = 1f - .09f * distance
+                alpha = 1f - .25f * distance
             }
-            Box(Modifier.size(52.dp).clip(RoundedCornerShape(26.dp)).background(Color(0xFFF5EEDE)), contentAlignment = Alignment.Center) {
-                Glyph(trendIcon(m.key), 40.dp, badge = false)
+        }) {
+            MetricTile(metric, data.value, data.delta, data.values, i == pager.currentPage) {
+                scope.launch { if (motion) pager.animateScrollToPage(i) else pager.scrollToPage(i) }
             }
         }
     }
@@ -539,7 +599,7 @@ private fun AnalysisCard(m: Trends.Metric, input: Trends.Input, value: Double?, 
     Tile(padding = 14.dp) {
         Text("Индикаторный анализ", fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
         Box(
-            Modifier.fillMaxWidth().padding(vertical = 10.dp).height(150.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFFF5EEDE)),
+            Modifier.fillMaxWidth().padding(vertical = 10.dp).height(150.dp).clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.primary.copy(.075f)),
             contentAlignment = Alignment.Center,
         ) { Glyph(trendIcon(m.key), 118.dp, badge = false) }
         if (value != null && scale != null) {

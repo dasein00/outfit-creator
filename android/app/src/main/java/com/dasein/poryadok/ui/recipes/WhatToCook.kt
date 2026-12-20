@@ -72,6 +72,9 @@ fun WhatToCookScreen(nav: NavHostController) {
     val book = rememberRecipeBook()
     val settings by observe(null) { Graph.prefs.settings }
     val spec = remember(settings?.fridge) { Fridge.decode(settings?.fridge.orEmpty()) }
+    val stock by observe(emptyList()) { Graph.extra.stock() }
+    val today = com.dasein.poryadok.logic.Dates.today()
+    val stocked = remember(stock, today) { stock.filterNot { it.expired(today) }.map { it.name }.toSet() }
     val have = spec.have
     val exclude = spec.missing
     val mode = spec.mode
@@ -138,6 +141,12 @@ fun WhatToCookScreen(nav: NavHostController) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Есть дома · ${have.size}", fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                     if (have.isNotEmpty() || exclude.isNotEmpty()) TextButton(onClick = { saveSpec { it.copy(have = emptySet(), missing = emptySet()) } }) { Text("Очистить") }
+                }
+                if (stocked.isNotEmpty()) Pill("Из холодильника · ${stocked.size}", have.containsAll(stocked)) {
+                    saveSpec { old ->
+                        old.copy(have = old.have + stocked,
+                            missing = old.missing.filterNot { n -> stocked.any { com.dasein.poryadok.data.Kitchen.matches(n, it) } }.toSet())
+                    }
                 }
                 if (have.isEmpty()) Text("Пока пусто. Начните вводить продукт или нажмите на частые ниже.", fontSize = 13.sp, color = extra.dim)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 4.dp)) {

@@ -31,6 +31,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.dasein.poryadok.logic.Fridge
+import com.dasein.poryadok.Graph
+import com.dasein.poryadok.data.Kitchen
+import com.dasein.poryadok.logic.Dates
+import com.dasein.poryadok.ui.common.observe
 import com.dasein.poryadok.ui.common.FilterSheet
 import com.dasein.poryadok.ui.common.Gap
 import com.dasein.poryadok.ui.common.Pill
@@ -78,6 +82,17 @@ fun FridgeSheet(
         swipeToClose = false,
         onApply = { onApply(cur) },
     ) {
+        val stock by observe(emptyList()) { Graph.extra.stock() }
+        val today = Dates.today()
+        val stocked = remember(stock, today) { stock.filterNot { it.expired(today) }.map { it.name }.toSet() }
+        if (stocked.isNotEmpty()) {
+            Pill("Взять с полок · ${stocked.size}", stocked.all { it in have || it in main }) {
+                have = (have + stocked) - main
+                missing = missing.filterNot { n -> stocked.any { Kitchen.matches(n, it) } }.toSet()
+                mode = 1
+            }
+            Gap(6.dp)
+        }
         var help by remember { mutableStateOf(false) }
         Text(
             if (help) "Основной — блюдо обязательно с ним. Есть — что лежит дома: покажутся все блюда, где есть хотя бы один из этих продуктов, " +

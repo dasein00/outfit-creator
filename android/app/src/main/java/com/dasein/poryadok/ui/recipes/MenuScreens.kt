@@ -193,7 +193,7 @@ private fun DayView(
         OutlinedButton(onClick = {
             scope.launch {
                 val n = RecipeRepo.shoppingFromMenu(day, day)
-                Toast.makeText(ctx, if (n > 0) "В списке покупок: $n позиций" else "В меню на этот день нет блюд из рецептов", Toast.LENGTH_SHORT).show()
+                Toast.makeText(ctx, if (n > 0) "В списке покупок: $n позиций" else "Нет недостающих продуктов за этот период", Toast.LENGTH_SHORT).show()
                 if (n > 0) nav.navigate(Routes.SHOPPING)
             }
         }, Modifier.weight(1f)) { Text(btnLabel("Покупки")) }
@@ -315,7 +315,7 @@ private fun WeekView(
         OutlinedButton(onClick = {
             scope.launch {
                 val n = RecipeRepo.shoppingFromMenu(start, start + 6)
-                Toast.makeText(ctx, if (n > 0) "Список покупок собран: $n позиций" else "На неделе нет блюд из рецептов", Toast.LENGTH_SHORT).show()
+                Toast.makeText(ctx, if (n > 0) "Список покупок собран: $n позиций" else "Нет недостающих продуктов за этот период", Toast.LENGTH_SHORT).show()
                 if (n > 0) nav.navigate(Routes.SHOPPING)
             }
         }, Modifier.weight(1f)) { Text(btnLabel("Покупки на неделю")) }

@@ -1,0 +1,112 @@
+package com.dasein.poryadok.logic
+
+import com.dasein.poryadok.data.*
+import kotlinx.serialization.json.Json
+import org.junit.Assert.*
+import org.junit.Test
+
+class KitchenTest {
+    private val today = 33L
+    private fun line(name: String, n: Double, unit: String) =
+        Cooking.ShopLine(Cooking.key(name, unit), name, n, unit, Kitchen.category(name))
+
+    @Test fun purchasesGoToExpectedShelves() {
+        assertEquals(0, Kitchen.shelf("Творог 5%"))
+        assertEquals(0, Kitchen.shelf("Яйцо куриное"))
+        assertEquals(1, Kitchen.shelf("Стейк из лосося"))
+        assertEquals(1, Kitchen.shelf("Куриное филе"))
+        assertEquals(2, Kitchen.shelf("Яблоки"))
+        assertEquals(2, Kitchen.shelf("Морковь"))
+        assertEquals(3, Kitchen.shelf("Рис"))
+    }
+
+    @Test fun checkoutMergesOnlyCompatibleUndatedBatches() {
+        val old = StockItem(3, "Молоко", 0.3, "л")
+        val milk = ShoppingItem(name = "молоко", amount = 400.0, unit = "МЛ")
+        val same = Kitchen.unpack(milk, listOf(old))
+        assertEquals(3L, same.id)
+        assertEquals(0.7, same.amount, 1e-8)
+        assertEquals(0L, Kitchen.unpack(milk, listOf(old.copy(expires = today))).id)
+        assertEquals(0L, Kitchen.unpack(milk, listOf(old.copy(unit = "г"))).id)
+        assertEquals(0L, Kitchen.unpack(milk, listOf(old.copy(amount = 0.0))).id)
+    }
+
+    @Test fun synonymsAndVariantsAreRecognised() {
+        assertTrue(Kitchen.matches("Яйца", "Яйцо куриное"))
+        assertTrue(Kitchen.matches("Куриная грудка", "Куриное филе"))
+        assertTrue(Kitchen.matches("Творог", "Творог 5%"))
+        assertTrue(Kitchen.matches("помидоры", "Помидор черри"))
+        assertFalse(Kitchen.matches("Курица", "Яйцо куриное"))
+        assertFalse(Kitchen.matches("Слива", "Сливки"))
+        assertFalse(Kitchen.matches("Творог 2%", "Творог 5%"))
+    }
+
+    @Test fun expiryOrderAndDifferentUnitsAreRespectedWhenCooking() {
+        val batches = listOf(StockItem(1, "Творог", 0.5, "кг"), StockItem(2, "Творог", 50.0, "г", expires = today),
+            StockItem(3, "Творог", 500.0, "г", expires = today - 1))
+        val used = Kitchen.allocate(listOf(line("Творог 5%", 230.0, "г")), batches, today)
+        assertTrue(used.missing.isEmpty())
+        assertEquals(listOf(2L, 1L), used.changes.map { it.id })
+        assertEquals(0.0, used.changes[0].amount, 0.0)
+        assertEquals(0.32, used.changes[1].amount, 1e-8)
+        val missing = Kitchen.shortages(listOf(line("Творог", 1.0, "кг")), batches, today).single()
+        assertEquals("г", missing.unit)
+        assertEquals(450.0, missing.amount, 0.0)
+    }
+
+    @Test fun piecesCanBeComparedToGramsWhenTheRecipeProvidesWeight() {
+        val ingredient = Ingr("Томат", 2.0, "шт", 240.0, Macros())
+        val stock = listOf(StockItem(1, "Помидоры", 500.0, "г"))
+        val used = Kitchen.forRecipe(listOf(ingredient), stock, today, emptyMap())
+        assertTrue(used.missing.isEmpty())
+        assertEquals(260.0, used.changes.single().amount, 0.001)
+        val pieces = listOf(StockItem(2, "Помидор", 2.0, "шт"))
+        val missing = Kitchen.forRecipe(listOf(ingredient.copy(amount = 300.0, unit = "г", grams = 300.0)),
+            pieces, today, mapOf("Томат" to 120.0)).missing.single()
+        assertEquals(60.0, missing.amount, 0.001)
+    }
+
+    @Test fun noDoubleUseOfOneBatchForTwoRecipes() {
+        val lines = listOf(line("Молоко 1,5%", 150.0, "мл"), line("Молоко 3,2%", 200.0, "мл"))
+        val stock = listOf(StockItem(1, "Молоко", 0.25, "л"))
+        val missing = Kitchen.shortages(lines, stock, today).single()
+        assertEquals(100.0, missing.amount, 0.0)
+        assertEquals("Молоко 3,2%", missing.name)
+    }
+
+    @Test fun noInferredVolumeFromUnmeasuredItemsOrWeight() {
+        val lines = listOf(line("Молоко", 100.0, "мл"))
+        val stock = listOf(StockItem(1, "Молоко", 300.0, "г"))
+        assertEquals(lines, Kitchen.shortages(lines, stock, today))
+        val unmeasured = Kitchen.allocate(lines, listOf(StockItem(name = "Молоко")), today)
+        assertTrue(unmeasured.missing.isEmpty())
+        assertTrue(unmeasured.changes.isEmpty())
+    }
+
+    @Test fun anyAllAndExpiryFilterRealIngredients() {
+        val recipes = listOf(Recipe(1,"Омлет"), Recipe(2,"Яичница"), Recipe(3,"Сырники"))
+        val rows = mapOf(1L to listOf(RecipeIngredient(recipeId=1, name="Молоко 1,5%", amount=100.0, unit="мл"),
+            RecipeIngredient(recipeId=1, name="Яйцо куриное", amount=2.0, unit="шт"),
+            RecipeIngredient(recipeId=1, name="Соль", amount=3.0)),
+            2L to listOf(RecipeIngredient(recipeId=2, name="Яйцо куриное", amount=3.0, unit="шт")),
+            3L to listOf(RecipeIngredient(recipeId=3, name="Творог", amount=200.0)))
+        val stock = listOf(StockItem(5, "Яйца", 2.0, "шт."), StockItem(6, "Молоко", 1.0, "л"),
+            StockItem(7, "Творог", 300.0, "г", expires=today-1))
+        fun suggest(all: Boolean, ids: Set<Long>) = Kitchen.suggest(recipes, rows, stock, ids, all, today)
+        assertEquals(1L, suggest(true, setOf(5,6)).single().recipe.id)
+        val variants = suggest(false, setOf(5,6))
+        assertEquals(listOf(1L,2L), variants.map { it.recipe.id })
+        assertTrue(variants[0].missing.isEmpty())
+        assertEquals(1.0, variants[1].missing.single().amount, 0.0)
+        assertEquals(variants, suggest(true, emptySet()))
+        assertTrue(Kitchen.suggest(recipes, rows, emptyList(), emptySet(), true, today).isEmpty())
+    }
+
+    @Test fun backupsBeforeStockAndCurrentStockRoundTrip() {
+        val old = Json.decodeFromString(ExtraBackup.serializer(), "{}")
+        assertTrue(old.stock.isEmpty())
+        val backup = old.copy(stock = listOf(StockItem(7, "Лосось", 200.0, "г", 1, today)))
+        val json = Json.encodeToString(ExtraBackup.serializer(), backup)
+        assertEquals(backup, Json.decodeFromString(ExtraBackup.serializer(), json))
+    }
+}

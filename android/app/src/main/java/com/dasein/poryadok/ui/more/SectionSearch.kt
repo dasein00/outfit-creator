@@ -106,6 +106,7 @@ object SectionIndex {
             listOf("Каталог", "Меню на неделю", "Избранное", "Мои рецепты", "Черновики рецептов", "Архив").forEachIndexed { i, t -> add(Dest(t, Routes.recipes(i), "d12/00", rec)) }
             add(Dest("Что приготовить", com.dasein.poryadok.ui.recipes.WHAT_TO_COOK_ROUTE, "d12/00", rec, "холодильник продукты дома"))
             add(Dest("Новый рецепт", Routes.recipeEdit(0), "d12/00", rec, "добавить рецепт видео instagram ссылка"))
+            add(Dest("Холодильник", Routes.FRIDGE, "ui:salad", rec, "полки запасы продукты сроки годности приготовить"))
             add(Dest("Список покупок", Routes.SHOPPING, "food/24", rec, "магазин продукты"))
             add(Dest("История готовки", Routes.COOK_HISTORY, "d12/00", rec))
             add(Dest("Шаблоны меню", Routes.PRESETS, "food/28", rec))

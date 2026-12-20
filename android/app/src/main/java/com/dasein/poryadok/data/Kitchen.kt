@@ -1,0 +1,199 @@
+package com.dasein.poryadok.data
+
+import androidx.room.Entity
+import androidx.room.PrimaryKey
+import androidx.room.withTransaction
+import com.dasein.poryadok.Graph
+import com.dasein.poryadok.logic.Cooking
+import com.dasein.poryadok.logic.Fridge
+import com.dasein.poryadok.logic.Ingr
+import kotlinx.serialization.Serializable
+
+@Serializable
+@Entity(tableName = "kitchen_stock")
+data class StockItem(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    val amount: Double = 0.0,
+    val unit: String = "",
+    val shelf: Int = 0,
+    val expires: Long? = null,
+) {
+    fun expired(today: Long) = expires != null && expires < today
+}
+
+object Kitchen {
+    val shelves = listOf("Молочное и яйца", "Мясо и рыба", "Овощи и фрукты", "Прочее")
+    private val categories = listOf(
+        "Молочные продукты" to Regex("молок|творог|йогурт|сыр|сметан|кефир|яйц|сливк|ряжен|моцарел|рикотт|сливочное|сулугуни|маскарпоне|пармезан|брынза|яичн"),
+        "Рыба" to Regex("рыб|минтай|треск|лосос|хек|форел|семг|кревет|тунец|тунц|скумбр|кальмар|селед"),
+        "Мясо" to Regex("кури|курят|фарш|мяс|говяж|говяд|свин|индей|баран|теля|бекон|колбас|сосиск|грудк|стейк|окорок|филе"),
+        "Фрукты" to Regex("яблок|груш|банан|лимон|ягод|клубник|манго|апельсин|киви|виноград|персик|мандарин|слива|вишн|арбуз"),
+        "Овощи" to Regex("помидор|томат|морков|огур|карто|лук|зелень|укроп|петруш|салат|брокколи|капуст|кабач|перец|свекл|авокад|гриб|шампин|чеснок|шпинат|баклаж"),
+        "Крупы" to Regex("рис|греч|овсян|пшено|крупа|булгур|киноа"),
+    )
+
+    fun category(name: String): String {
+        val n = Fridge.norm(name)
+        return categories.firstOrNull { it.second.containsMatchIn(n) }?.first ?: "Другое"
+    }
+
+    fun shelf(name: String, category: String = "") = when (category.takeUnless { it.isBlank() || it == "Другое" } ?: Kitchen.category(name)) {
+        "Молочные продукты" -> 0
+        "Мясо", "Рыба" -> 1
+        "Овощи", "Фрукты" -> 2
+        else -> 3
+    }
+
+    fun unit(raw: String): String = when (raw.trim().lowercase().removeSuffix(".")) {
+        "г", "гр", "грамм", "граммов" -> "г"
+        "шт", "штука", "штук", "штуки" -> "шт"
+        "кг", "килограмм" -> "кг"
+        "мл", "миллилитров" -> "мл"
+        "л", "литр", "литра", "литров" -> "л"
+        else -> raw.trim()
+    }
+
+    private fun factor(unit: String) = if (unit == "л" || unit == "кг") 1000.0 else 1.0
+
+    fun unpack(item: ShoppingItem, existing: List<StockItem>): StockItem {
+        val found = existing.firstOrNull {
+            it.expires == null && Cooking.key(it.name, unit(it.unit)) == Cooking.key(item.name, unit(item.unit)) &&
+                (it.amount > 0) == (item.amount > 0)
+        }
+        return found?.copy(amount = found.amount + item.amount * factor(unit(item.unit)) / factor(unit(found.unit)))
+            ?: StockItem(name = item.name, amount = item.amount, unit = unit(item.unit), shelf = shelf(item.name, item.category))
+    }
+
+    data class Allocation(val missing: List<Cooking.ShopLine>, val changes: List<StockItem>)
+
+    // Для штук берём массу из конкретного рецепта или из карточки продукта.
+    private fun weights(ingredients: List<Ingr>, products: Map<String, Double>) = buildMap {
+        for (i in ingredients) {
+            val grams = if (i.unit == "шт" && i.amount > 0 && i.grams > 0) i.grams / i.amount
+                else products[i.name] ?: continue
+            if (grams.isFinite() && grams > 0) put(i.name, grams)
+        }
+    }
+
+    fun forRecipe(ingredients: List<Ingr>, stock: List<StockItem>, today: Long, products: Map<String, Double>) =
+        allocate(Cooking.mergeShopping(ingredients, roundUp = false), stock, today, weights(ingredients, products))
+
+    // Сначала берём партии с ближайшим сроком. Неизвестное количество не списываем.
+    fun allocate(
+        lines: List<Cooking.ShopLine>, stock: List<StockItem>, today: Long,
+        gramsPerPiece: Map<String, Double> = emptyMap(),
+    ): Allocation {
+        val available = stock.filterNot { it.expired(today) }.sortedBy { it.expires ?: Long.MAX_VALUE }
+        val left = available.map { it.amount * factor(unit(it.unit)) }.toMutableList()
+        val missing = lines.mapNotNull { line ->
+            val measure = unit(line.unit)
+            var need = line.amount * factor(measure)
+            var unmeasured = false
+            for ((i, item) in available.withIndex()) {
+                if (!matches(item.name, line.name)) continue
+                val u = unit(item.unit)
+                if (item.amount == 0.0 || u.isBlank()) {
+                    unmeasured = true
+                    continue
+                }
+                val grams = gramsPerPiece[line.name]
+                val ratio = when {
+                    Cooking.key("", u) == Cooking.key("", measure) -> 1.0
+                    grams == null -> continue
+                    u == "шт" && measure in listOf("г", "кг") -> grams
+                    measure == "шт" && u in listOf("г", "кг") -> 1.0 / grams
+                    else -> continue
+                }
+                val used = minOf(left[i] * ratio, need)
+                need -= used
+                left[i] = (left[i] - used / ratio).coerceAtLeast(0.0)
+                if (need <= 1e-6) return@mapNotNull null
+            }
+            if (unmeasured) return@mapNotNull null
+            val outUnit = when {
+                need >= 1000 -> measure
+                measure == "кг" -> "г"
+                measure == "л" -> "мл"
+                else -> measure
+            }
+            line.copy(amount = Cooking.buyable(need / factor(outUnit), outUnit), unit = outUnit)
+        }
+        val changes = available.mapIndexedNotNull { i, item ->
+            val remaining = left[i] / factor(unit(item.unit))
+            if (remaining < item.amount - 1e-9) item.copy(amount = remaining) else null
+        }
+        return Allocation(missing, changes)
+    }
+
+    fun shortages(lines: List<Cooking.ShopLine>, stock: List<StockItem>, today: Long) =
+        allocate(lines, stock, today).missing
+
+    internal suspend fun consume(ingredients: List<Ingr>, today: Long) {
+        val dao = Graph.extra
+        val changes = forRecipe(ingredients, dao.stockNow(), today, dao.productsNow().associate { it.name to it.gramsPerUnit }).changes
+        changes.forEach { if (it.amount <= 1e-9) dao.deleteStock(it) else dao.upsertStock(it) }
+    }
+
+    private val aliases = mapOf(
+        "курица" to "куриное филе", "куриная грудка" to "куриное филе", "куриные грудки" to "куриное филе",
+        "яйца" to "яйцо", "томаты" to "помидор", "томат" to "помидор", "помидоры" to "помидор",
+        "картошка" to "картофель", "картофелины" to "картофель", "овсянка" to "овсяные хлопья",
+        "огурцы" to "огурец", "яблоки" to "яблоко", "бананы" to "банан", "морковка" to "морковь",
+        "индейка" to "филе индейки", "греческий йогурт" to "йогурт греческий",
+    )
+    private fun canonical(name: String) = Fridge.norm(name).let {
+        aliases[it] ?: if (it.startsWith("помидоры ")) "помидор " + it.substringAfter(' ') else it
+    }
+    fun matches(a: String, b: String): Boolean {
+        val x = canonical(a)
+        val y = canonical(b)
+        return x == y || x.startsWith("$y ") || y.startsWith("$x ")
+    }
+
+    data class Suggestion(val recipe: Recipe, val used: Int, val missing: List<Cooking.ShopLine>)
+
+    fun suggest(
+        recipes: List<Recipe>, ingredients: Map<Long, List<RecipeIngredient>>, stock: List<StockItem>,
+        selected: Set<Long>, requireAll: Boolean, today: Long, products: Map<String, Double> = emptyMap(),
+    ): List<Suggestion> {
+        val fresh = stock.filterNot { it.expired(today) }
+        val picks = fresh.filter { it.id in selected }
+        val names = picks.ifEmpty { fresh }.map { canonical(it.name) }.distinct()
+        if (names.isEmpty()) return emptyList()
+        return recipes.mapNotNull { recipe ->
+            val rows = ingredients[recipe.id].orEmpty()
+            val used = names.count { name -> rows.any { matches(it.name, name) } }
+            if (used == 0 || (requireAll && picks.isNotEmpty() && used < names.size)) return@mapNotNull null
+            val food = rows.filterNot { Fridge.isStaple(it.name) }.map { it.toIngr() }
+            Suggestion(recipe, used, forRecipe(food, fresh, today, products).missing)
+        }.sortedWith(compareBy<Suggestion> { it.missing.size }.thenByDescending { it.used }
+            .thenBy { it.recipe.prepMin + it.recipe.cookMin })
+    }
+
+    suspend fun checkout() = Graph.extraDb.withTransaction {
+        val db = Graph.extra
+        val bought = db.shoppingNow().filter { it.bought }
+        val stock = db.stockNow().toMutableList()
+        bought.forEach { item ->
+            val batch = unpack(item, stock)
+            val id = db.upsertStock(batch)
+            if (batch.id == 0L) stock += batch.copy(id = id)
+            else stock[stock.indexOfFirst { it.id == batch.id }] = batch
+            db.deleteShopping(item)
+        }
+        bought.size
+    }
+
+    suspend fun addMissing(lines: List<Cooking.ShopLine>, note: String) = Graph.extraDb.withTransaction {
+        val db = Graph.extra
+        val existing = db.shoppingNow().map { Cooking.key(it.name, it.unit) }.toMutableSet()
+        var count = 0
+        for (line in lines) if (existing.add(line.key)) {
+            db.upsertShopping(ShoppingItem(name = line.name, amount = line.amount, unit = line.unit,
+                category = line.category, key = line.key, note = note))
+            count++
+        }
+        count
+    }
+}

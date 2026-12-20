@@ -686,6 +686,10 @@ fun CookDialog(recipeId: Long, servings: Int, mealsCsv: String, onDismiss: () ->
     var eaten by remember { mutableStateOf("1") }
     var meal by remember { mutableStateOf(MealType.parse(mealsCsv).firstOrNull() ?: MealType.LUNCH) }
     var toFood by remember { mutableStateOf(true) }
+    val stock by observe(emptyList()) { x.stock() }
+    val products by observe(emptyList()) { x.products() }
+    var useStock by remember { mutableStateOf(false) }
+    var saving by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val r = recipe
     // Основной продукт и навеска по умолчанию — как в рецепте на выбранное число порций.
@@ -757,12 +761,32 @@ fun CookDialog(recipeId: Long, servings: Int, mealsCsv: String, onDismiss: () ->
                     Text(btnLabel("Добавить в питание за сегодня"), Modifier.weight(1f))
                     Switch(toFood, { toFood = it })
                 }
+                if (stock.isNotEmpty()) {
+                    val changes = remember(stock, list, factor, cooked, r, products) {
+                        val scale = factor ?: ((cooked.num() ?: servings.toDouble()) / (r?.servings ?: 1).coerceAtLeast(1))
+                        if (!scale.isFinite() || scale <= 0) emptyList() else com.dasein.poryadok.data.Kitchen.forRecipe(
+                            Cooking.scale(list, scale), stock, com.dasein.poryadok.logic.Dates.today(),
+                            products.associate { it.name to it.gramsPerUnit }
+                        ).changes
+                    }
+                    if (changes.isNotEmpty()) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Списать из холодильника", Modifier.weight(1f))
+                            Switch(useStock, { useStock = it })
+                        }
+                        if (useStock) Text(changes.joinToString(", ") { row ->
+                            val before = stock.first { it.id == row.id }.amount
+                            "${row.name} −${Cooking.amount(before - row.amount)} ${row.unit}"
+                        }, color = extra.dim, fontSize = 12.sp)
+                    }
+                }
             }
         },
         confirmButton = {
-            TextButton(onClick = {
+            TextButton(enabled = !saving, onClick = {
+                saving = true
                 scope.launch {
-                    RecipeRepo.cook(recipeId, cooked.num() ?: servings.toDouble(), eaten.num() ?: 0.0, meal, toFood, factor = factor)
+                    RecipeRepo.cook(recipeId, cooked.num() ?: servings.toDouble(), eaten.num() ?: 0.0, meal, toFood, factor = factor, useStock = useStock)
                     onDone(if (toFood) "Записано в историю и в питание" else "Записано в историю готовки")
                     onDismiss()
                 }

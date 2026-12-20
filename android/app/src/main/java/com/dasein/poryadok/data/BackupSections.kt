@@ -68,7 +68,7 @@ enum class BackupSection(
             RECIPES -> dst.copy(
                 extra = dx.copy(
                     products = sx.products, recipes = sx.recipes, ingredients = sx.ingredients, steps = sx.steps, plan = sx.plan,
-                    presets = sx.presets, presetItems = sx.presetItems, repeats = sx.repeats, shopping = sx.shopping, history = sx.history,
+                    presets = sx.presets, presetItems = sx.presetItems, repeats = sx.repeats, shopping = sx.shopping, stock = sx.stock, history = sx.history,
                 ),
             )
             MEDIA -> dst.copy(
@@ -92,7 +92,7 @@ enum class BackupSection(
             HEALTH -> b.weightEntrys.size + b.measurements.size + b.foodEntrys.size + b.dayLogs.size + b.sleepEntrys.size +
                 b.moodEntrys.size + b.progressPhotos.size + b.balanceWheels.size + x.bodyMetrics.size
             TRAINING -> b.workouts.size + x.exercises.size + x.workoutPlans.size + x.workoutSessions.size + x.setLogs.size
-            RECIPES -> x.recipes.size + x.plan.size + x.presets.size + x.shopping.size + x.history.size
+            RECIPES -> x.recipes.size + x.plan.size + x.presets.size + x.shopping.size + x.stock.size + x.history.size
             MEDIA -> x.media.size + x.mediaLists.size + b.topLists.size + b.topItems.size
             NOTES -> b.notes.size + x.pages.size + x.pageBlocks.size
             WARDROBE -> b.wardrobeItems.size + b.outfits.size + b.wardrobeSets.size

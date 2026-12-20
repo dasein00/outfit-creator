@@ -23,6 +23,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.horizontalScroll
 import com.dasein.poryadok.ui.common.AlertDialog
 import com.dasein.poryadok.ui.common.Button
 import androidx.compose.material3.MaterialTheme
@@ -328,73 +329,20 @@ private fun PresetItemRow(item: MealPresetItem, book: RecipeBook) {
 // ---------- Список покупок ----------
 
 @Composable
-fun ShoppingScreen(nav: NavHostController) {
-    val x = Graph.extra
-    val extra = LocalExtra.current
-    val ctx = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val items by observe<List<ShoppingItem>?>(null) { x.shopping() }
-    var add by remember { mutableStateOf(false) }
-    var generate by remember { mutableStateOf(false) }
-    var edit by remember { mutableStateOf<ShoppingItem?>(null) }
-    Screen(
-        "Список покупок",
-        onBack = { nav.popBackStack() },
-        actions = { if (items.orEmpty().any { it.bought }) IconAction(Ic.trash, "Убрать купленное") { io { x.clearBought() } } },
-    ) { pad ->
-        val list = items
-        LazyColumn(Modifier.padding(pad).cardViewport(), contentPadding = PaddingValues(bottom = 40.dp)) {
-            item {
-                Row {
-                    Button(onClick = { generate = true }, Modifier.weight(1f)) { Text(btnLabel("Из меню")) }
-                    HGap(8.dp)
-                    OutlinedButton(onClick = { add = true }, Modifier.weight(1f)) { Text(btnLabel("+ Добавить")) }
-                }
-                Gap(6.dp)
-                if (list != null && list.isNotEmpty()) Text("Куплено ${list.count { it.bought }} из ${list.size}", fontSize = 12.sp, color = extra.dim)
-            }
-            if (list == null) return@LazyColumn
-            if (list.isEmpty()) item { Empty(Ic.cart, "Список пуст", "Соберите его из меню — одинаковые продукты сложатся — или добавьте позиции вручную.") }
-            val groups = list.groupBy { it.category }.toSortedMap(compareBy<String>({ c -> SHOP_CATEGORIES.indexOf(c).let { if (it < 0) 99 else it } }, { it }))
-            groups.forEach { (cat, rows) ->
-                item(key = "h$cat") { SectionTitle(cat) }
-                items(rows, key = { it.id }) { s ->
-                    Row(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { edit = s }.padding(vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        CheckDot(s.bought, extra.ok, onClick = { io { x.upsertShopping(s.copy(bought = !s.bought)) } }, size = 24.dp)
-                        Column(Modifier.weight(1f).padding(start = 10.dp)) {
-                            Text(s.name, textDecoration = if (s.bought) TextDecoration.LineThrough else null, color = if (s.bought) extra.dim else MaterialTheme.colorScheme.onSurface)
-                            if (s.note.isNotBlank() || s.fromMenu) Text(if (s.fromMenu) "из меню" else s.note, fontSize = 11.sp, color = extra.dim)
-                        }
-                        if (s.amount > 0) Text("${Cooking.amount(s.amount)} ${s.unit}", color = extra.dim, fontSize = 14.sp)
-                    }
-                }
-            }
-            item { HowTo("shopping") }
-        }
-    }
-    if (generate) GenerateShoppingDialog(onDismiss = { generate = false }) { from, to ->
-        scope.launch {
-            val n = RecipeRepo.shoppingFromMenu(from, to)
-            Toast.makeText(ctx, if (n > 0) "Собрано позиций: $n" else "В меню за период нет блюд из рецептов", Toast.LENGTH_SHORT).show()
-        }
-    }
-    if (add) ShoppingItemDialog(ShoppingItem(name = ""), onDismiss = { add = false })
-    edit?.let { ShoppingItemDialog(it, onDismiss = { edit = null }) }
-}
-
-@Composable
-private fun GenerateShoppingDialog(onDismiss: () -> Unit, onGo: (Long, Long) -> Unit) {
+internal fun GenerateShoppingDialog(onDismiss: () -> Unit, onGo: (Long, Long, Boolean) -> Unit) {
     var from by remember { mutableStateOf(Dates.today()) }
     var to by remember { mutableStateOf(Dates.today() + 6) }
+    var useStock by remember { mutableStateOf(true) }
     var pick by remember { mutableStateOf(0) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(btnLabel("Покупки по меню")) },
         text = {
             Column {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Вычесть запасы из холодильника", Modifier.weight(1f))
+                    com.dasein.poryadok.ui.common.Switch(checked = useStock, onCheckedChange = { useStock = it })
+                }
                 Hint("shopping_about", "Ингредиенты блюд, которые ещё не съедены, сложатся по продуктам. Ручные позиции и отметки «куплено» сохранятся.", title = "Как собирается список")
                 Gap(8.dp)
                 Row {
@@ -404,7 +352,7 @@ private fun GenerateShoppingDialog(onDismiss: () -> Unit, onGo: (Long, Long) -> 
                 }
             }
         },
-        confirmButton = { TextButton(onClick = { onGo(from, maxOf(from, to)); onDismiss() }) { Text(btnLabel("Собрать")) } },
+        confirmButton = { TextButton(onClick = { onGo(from, maxOf(from, to), useStock); onDismiss() }) { Text(btnLabel("Собрать")) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(btnLabel("Отмена")) } },
     )
     if (pick == 1) DatePickDialog(from, { pick = 0 }, { it?.let { d -> from = d; if (to < d) to = d } }, allowClear = false)
@@ -412,7 +360,7 @@ private fun GenerateShoppingDialog(onDismiss: () -> Unit, onGo: (Long, Long) -> 
 }
 
 @Composable
-private fun ShoppingItemDialog(s0: ShoppingItem, onDismiss: () -> Unit) {
+internal fun ShoppingItemDialog(s0: ShoppingItem, onDismiss: () -> Unit) {
     var s by remember { mutableStateOf(s0) }
     var amount by remember { mutableStateOf(if (s0.amount > 0) Cooking.amount(s0.amount) else "") }
     AlertDialog(
@@ -428,6 +376,10 @@ private fun ShoppingItemDialog(s0: ShoppingItem, onDismiss: () -> Unit) {
                     TextInput(s.unit, { s = s.copy(unit = it) }, "Ед.", Modifier.weight(0.7f))
                 }
                 Gap(6.dp)
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    listOf("г", "кг", "шт", "мл", "л").forEach { u -> Pill(u, s.unit == u) { s = s.copy(unit = u) } }
+                }
+                Gap(10.dp)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     SHOP_CATEGORIES.forEach { c -> Pill(c, c == s.category) { s = s.copy(category = c) } }
                 }
@@ -435,10 +387,12 @@ private fun ShoppingItemDialog(s0: ShoppingItem, onDismiss: () -> Unit) {
         },
         confirmButton = {
             TextButton(onClick = {
-                if (s.name.isBlank()) return@TextButton
-                io { Graph.extra.upsertShopping(s.copy(name = s.name.trim(), amount = amount.num() ?: 0.0, key = Cooking.key(s.name, s.unit))) }
+                val n = s.name.trim()
+                val u = com.dasein.poryadok.data.Kitchen.unit(s.unit)
+                val cat = if (s.category == "Другое") com.dasein.poryadok.data.Kitchen.category(n) else s.category
+                io { Graph.extra.upsertShopping(s.copy(name = n, unit = u, category = cat, amount = amount.num() ?: 0.0, key = Cooking.key(n, u))) }
                 onDismiss()
-            }) { Text(btnLabel("Сохранить")) }
+            }, enabled = s.name.isNotBlank() && (amount.isBlank() || amount.num()?.let { it > 0 && it.isFinite() } == true)) { Text(btnLabel("Сохранить")) }
         },
         dismissButton = {
             com.dasein.poryadok.ui.common.ButtonsRow {

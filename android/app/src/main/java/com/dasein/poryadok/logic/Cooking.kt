@@ -171,7 +171,7 @@ object Cooking {
     fun key(name: String, unit: String): String = name.trim().lowercase().replace('ё', 'е') + "|" + baseUnit(unit).first
 
     /** Объединяет одинаковые ингредиенты из разных блюд: 200 г курицы + 0,3 кг курицы = 500 г. */
-    fun mergeShopping(items: List<Ingr>): List<ShopLine> =
+    fun mergeShopping(items: List<Ingr>, roundUp: Boolean = true): List<ShopLine> =
         items.filter { it.unit != "по вкусу" && it.amount > 0 }
             .groupBy { key(it.name, it.unit) }
             .map { (k, list) ->
@@ -182,7 +182,7 @@ object Cooking {
                     u == "мл" && sum >= 1000 -> "л" to sum / 1000
                     else -> u to sum
                 }
-                ShopLine(k, list.first().name.trim(), buyable(amount, unit), unit, list.first().shopCategory)
+                ShopLine(k, list.first().name.trim(), if (roundUp) buyable(amount, unit) else amount, unit, list.first().shopCategory)
             }
             .sortedWith(compareBy({ SHOP_CATEGORIES.indexOf(it.category).let { i -> if (i < 0) 99 else i } }, { it.name.lowercase() }))
 

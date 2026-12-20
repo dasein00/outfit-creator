@@ -113,8 +113,8 @@ fun RecipesScreen(nav: NavHostController, initialTab: Int, initialMode: Int, emb
         title = "Рецепты",
         onBack = if (embedded) null else ({ nav.popBackStack() }),
         actions = {
-            IconAction("ui:salad", "Что приготовить из того, что есть") { nav.navigate(WHAT_TO_COOK_ROUTE) }
-            IconAction("food/04", "Список покупок") { nav.navigate(Routes.SHOPPING) }
+            IconAction("ui:salad", "Холодильник и подбор блюд") { nav.navigate(Routes.FRIDGE) }
+            IconAction(Ic.cart, "Список покупок") { nav.navigate(Routes.SHOPPING) }
             IconAction("food/22", "История готовки") { nav.navigate(Routes.COOK_HISTORY) }
             IconAction("food/28", "Шаблоны меню") { nav.navigate(Routes.PRESETS) }
         },
@@ -363,6 +363,11 @@ private fun Catalog(nav: NavHostController, book: RecipeBook, only: String = ALL
             Gap(8.dp)
             SearchField(q, { q = it }, "Блюдо, ингредиенты, тег: «курица рис -грибы»")
             Gap(8.dp)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { nav.navigate(Routes.FRIDGE) }, Modifier.weight(1f)) { Text(btnLabel("Холодильник")) }
+                OutlinedButton(onClick = { nav.navigate(Routes.SHOPPING) }, Modifier.weight(1f)) { Text(btnLabel("Покупки")) }
+            }
+            Gap(6.dp)
             // «+ Рецепт» — плавающая кнопка внизу, здесь не дублируется. «Создать меню» — в подразделе «Меню».
             // «Что приготовить» — в начале списка и уезжает вместе с ним при прокрутке.
             OutlinedButton(onClick = { nav.navigate(WHAT_TO_COOK_ROUTE) }, Modifier.fillMaxWidth()) { Text("Что приготовить из того, что есть дома?") }

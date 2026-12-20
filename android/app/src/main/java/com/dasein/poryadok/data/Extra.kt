@@ -461,6 +461,13 @@ interface ExtraDao {
     @Upsert suspend fun upsertRepeat(r: MealRepeat): Long
     @Query("DELETE FROM meal_repeats WHERE id = :id") suspend fun deleteRepeat(id: Long)
 
+    @Query("SELECT * FROM kitchen_stock ORDER BY shelf, id") fun stock(): Flow<List<StockItem>>
+    @Query("SELECT * FROM kitchen_stock ORDER BY id") suspend fun stockNow(): List<StockItem>
+    @Upsert suspend fun upsertStock(item: StockItem): Long
+    @Delete suspend fun deleteStock(item: StockItem)
+    @Query("DELETE FROM kitchen_stock") suspend fun wipeStock()
+    @Query("UPDATE shopping SET bought = :bought WHERE id = :id") suspend fun setBought(id: Long, bought: Boolean)
+
     // Покупки
     @Query("SELECT * FROM shopping ORDER BY bought, category, name COLLATE NOCASE") fun shopping(): Flow<List<ShoppingItem>>
     @Query("SELECT * FROM shopping") suspend fun shoppingNow(): List<ShoppingItem>
@@ -584,12 +591,12 @@ interface ExtraDao {
 @Database(
     entities = [
         FoodProduct::class, Recipe::class, RecipeIngredient::class, RecipeStep::class, MealPlanItem::class,
-        MealPreset::class, MealPresetItem::class, MealRepeat::class, ShoppingItem::class, CookingLog::class,
+        MealPreset::class, MealPresetItem::class, MealRepeat::class, ShoppingItem::class, StockItem::class, CookingLog::class,
         FinanceNote::class, ImportRecord::class, BodyMetric::class, SleepAuto::class, DayEnergy::class, MediaItem::class,
         MediaList::class, MediaListItem::class, Page::class, PageBlock::class, Exercise::class, WorkoutPlan::class,
         PlanExercise::class, WorkoutSession::class, SetLog::class, CustomDay::class, HolidayMark::class, ScheduleItem::class,
     ],
-    version = 16,
+    version = 17,
     exportSchema = false,
 )
 abstract class ExtraDb : RoomDatabase() {
@@ -798,9 +805,17 @@ abstract class ExtraDb : RoomDatabase() {
             }
         }
 
+        val MIGRATION_16_17 = object : Migration(16, 17) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("""CREATE TABLE IF NOT EXISTS kitchen_stock (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, name TEXT NOT NULL,
+                    amount REAL NOT NULL, unit TEXT NOT NULL, shelf INTEGER NOT NULL, expires INTEGER)""")
+            }
+        }
+
         fun create(context: Context): ExtraDb =
             Room.databaseBuilder(context, ExtraDb::class.java, "dasein_extra.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16).build()
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17).build()
     }
 }
 
@@ -834,6 +849,7 @@ data class ExtraBackup(
     val customDays: List<CustomDay> = emptyList(),
     val holidayMarks: List<HolidayMark> = emptyList(),
     val scheduleItems: List<ScheduleItem> = emptyList(),
+    val stock: List<StockItem> = emptyList(),
 )
 
 suspend fun ExtraDb.exportExtra(): ExtraBackup {
@@ -845,7 +861,7 @@ suspend fun ExtraDb.exportExtra(): ExtraBackup {
         d.allPresetItems(), d.allRepeats(), d.allShopping(), d.allHistory(), d.financeNotesNow(), d.allImportRecords(),
         d.bodyMetricsNow(), d.sleepAutoNow(), d.allDayEnergy(), d.allMedia(), d.allMediaLists(), d.allMediaListItems(),
         p.pagesNow(), p.allBlocks(), t.exercisesNow(), t.plansNow(), t.allPlanExercises(), t.sessionsNow(), t.allSets(),
-        days().customDaysNow(), days().marksNow(), days().scheduleItemsNow(),
+        days().customDaysNow(), days().marksNow(), days().scheduleItemsNow(), d.stockNow(),
     )
 }
 
@@ -861,6 +877,7 @@ suspend fun ExtraDb.importExtra(b: ExtraBackup) {
         d.wipePresetItems(); d.putPresetItems(b.presetItems)
         d.wipeRepeats(); d.putRepeats(b.repeats)
         d.wipeShopping(); d.putShopping(b.shopping)
+        d.wipeStock(); b.stock.forEach { d.upsertStock(it) }
         d.wipeHistory(); d.putHistory(b.history)
         d.wipeFinanceNotes(); d.putFinanceNotes(b.financeNotes)
         d.wipeImportRecords(); d.putImportRecords(b.importRecords)

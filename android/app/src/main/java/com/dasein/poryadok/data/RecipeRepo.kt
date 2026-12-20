@@ -212,7 +212,7 @@ object RecipeRepo {
     }
 
     /** Приготовлено: запись в историю и по желанию — в дневник питания. */
-    suspend fun cook(recipeId: Long, servings: Double, eaten: Double, meal: Int, addToFood: Boolean, day: Long = Dates.today(), factor: Double? = null) {
+    suspend fun cook(recipeId: Long, servings: Double, eaten: Double, meal: Int, addToFood: Boolean, day: Long = Dates.today(), factor: Double? = null, useStock: Boolean = false) {
         val r = x.recipeNow(recipeId) ?: return
         // С навеской основного продукта: весь объём = рецепт × коэффициент, порция = объём / приготовлено порций.
         val m = if (factor != null && servings > 0) macros(x.ingredientsOfNow(recipeId), 1) * (factor / servings * eaten)
@@ -220,12 +220,20 @@ object RecipeRepo {
         val foodId = if (addToFood && eaten > 0) Graph.dao.upsertFood(
             FoodEntry(day = day, meal = meal, name = r.name, kcal = m.kcal.roundToInt(), protein = round1(m.protein), fat = round1(m.fat), carbs = round1(m.carbs))
         ) else null
-        x.upsertHistory(
-            CookingLog(
-                at = System.currentTimeMillis(), day = day, recipeId = recipeId, recipeName = r.name, servings = servings, eaten = eaten,
-                kcal = m.kcal, protein = m.protein, fat = m.fat, carbs = m.carbs, meal = meal, foodEntryId = foodId,
+        Graph.extraDb.withTransaction {
+            if (useStock) {
+                val scale = factor ?: (servings / r.servings.coerceAtLeast(1))
+                if (scale.isFinite() && scale > 0) {
+                    Kitchen.consume(Cooking.scale(x.ingredientsOfNow(recipeId).map { it.toIngr() }, scale), day)
+                }
+            }
+            x.upsertHistory(
+                CookingLog(
+                    at = System.currentTimeMillis(), day = day, recipeId = recipeId, recipeName = r.name, servings = servings, eaten = eaten,
+                    kcal = m.kcal, protein = m.protein, fat = m.fat, carbs = m.carbs, meal = meal, foodEntryId = foodId,
+                )
             )
-        )
+        }
     }
 
     suspend fun historyToFood(h: CookingLog) {
@@ -327,7 +335,7 @@ object RecipeRepo {
     // ---------- Покупки ----------
 
     /** Пересобирает покупки из меню за период. Ручные позиции и отметки «куплено» сохраняются. */
-    suspend fun shoppingFromMenu(from: Long, to: Long): Int {
+    suspend fun shoppingFromMenu(from: Long, to: Long, useStock: Boolean = true): Int {
         val plan = x.planNow(from, to).filter { it.status == PlanStatus.PLANNED && it.recipeId != null }
         val recipes = x.recipesNow().associateBy { it.id }
         val all = mutableListOf<Ingr>()
@@ -336,15 +344,20 @@ object RecipeRepo {
             val factor = p.servings / r.servings.coerceAtLeast(1)
             all += Cooking.scale(x.ingredientsOfNow(r.id).map { it.toIngr() }, factor)
         }
-        val lines = Cooking.mergeShopping(all)
-        val bought = x.shoppingNow().filter { it.fromMenu && it.bought }.map { it.key }.toSet()
-        Graph.extraDb.withTransaction {
+        if (all.none { it.amount > 0 && it.unit != "по вкусу" }) return 0
+        return Graph.extraDb.withTransaction {
+            val lines = if (useStock) {
+                val products = x.productsNow().associate { it.name to it.gramsPerUnit }
+                Kitchen.forRecipe(all, x.stockNow(), Dates.today(), products).missing
+            } else Cooking.mergeShopping(all)
+            val bought = x.shoppingNow().filter { it.fromMenu && it.bought }.map { it.key }.toSet()
+            val pending = lines.filterNot { it.key in bought }
             x.clearMenuShopping()
-            lines.filter { it.key !in bought }.forEach {
+            pending.forEach {
                 x.upsertShopping(ShoppingItem(name = it.name, amount = it.amount, unit = it.unit, category = it.category, fromMenu = true, key = it.key))
             }
+            pending.size
         }
-        return lines.size
     }
 
     /** Добавляет ингредиенты одного рецепта; одинаковые позиции складываются. */

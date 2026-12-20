@@ -330,14 +330,11 @@ internal fun MetricsList(list: List<BodyMetricView>, openAll: Boolean = false, t
     )
     if (title != null) SectionTitle(title)
     // Показатели без данных не показываем: их нельзя ни измерить, ни вычислить.
-    Tile(padding = 6.dp) {
+    Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
         list.filter { it.value != null }.forEach { v ->
-            Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { open = if (open == v.key) null else v.key }
-                    .padding(horizontal = 8.dp, vertical = 8.dp),
-            ) {
+            Tile(padding = 12.dp, caps = false, onClick = { open = if (open == v.key) null else v.key }) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Glyph(icons[v.key] ?: "ui:stats", 20.dp)
+                    MetricBadge(icons[v.key] ?: "ui:stats", 36.dp)
                     Text(btnLabel("  ") + v.title + if (v.unit.isNotBlank()) " (${v.unit})" else "", Modifier.weight(1f), fontSize = 14.sp)
                     Column(horizontalAlignment = Alignment.End) {
                         Text(v.text(), fontWeight = FontWeight.SemiBold, color = if (v.value == null) extra.dim else MaterialTheme.colorScheme.onSurface)

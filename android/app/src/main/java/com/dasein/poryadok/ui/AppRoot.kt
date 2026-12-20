@@ -136,6 +136,7 @@ object Routes {
     const val MENU_CREATE = "menuCreate"
     const val PRESETS = "presets"
     const val SHOPPING = "shopping"
+    const val FRIDGE = "kitchenStock"
     const val COOK_HISTORY = "cookHistory"
     const val STEPS = "steps"
     const val SCALE_BLE = "scaleBle"
@@ -494,6 +495,7 @@ fun AppRoot(settings: Settings, deepLink: MutableState<String?>) {
             composable("preset/{id}", arguments = listOf(navArgument("id") { type = NavType.LongType })) {
                 PresetEditScreen(nav, it.long("id"))
             }
+            composable(Routes.FRIDGE) { com.dasein.poryadok.ui.recipes.FridgeScreen(nav) }
             composable(Routes.SHOPPING) { ShoppingScreen(nav) }
             composable(Routes.COOK_HISTORY) { CookHistoryScreen(nav) }
             composable(Routes.SCALE_BLE) { com.dasein.poryadok.ui.health.ScaleBleScreen(nav) }
