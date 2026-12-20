@@ -172,7 +172,7 @@ internal fun FinancePlot(points: List<FinancePoint>, currency: String, composed:
                 val info = listOfNotNull(selected.period, Money.format(selected.amount, currency),
                     if (composed) "Операций: " + selected.count else null)
                 chartBubble(meter, info.joinToString(" · "), Offset(xs[index], ys[index]),
-                    ink, surface, zoom, bottom, blue, selected.label, orange)
+                    ink, surface, zoom, bottom, blue, orange) { points.getOrNull(it)?.label.orEmpty() }
             }
         }
     }

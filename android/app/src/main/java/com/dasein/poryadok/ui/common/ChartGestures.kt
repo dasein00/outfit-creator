@@ -40,15 +40,18 @@ import kotlin.math.abs
 class ChartZoom {
     var scale by mutableFloatStateOf(1f)
     var shift by mutableFloatStateOf(0f)
-    /** Ширина области данных в пикселях — задаётся при отрисовке. */
+    /** Ширина области данных в пикселях после разметки. */
     var width by mutableFloatStateOf(1f)
     var selected by mutableIntStateOf(-1)
+        private set
+    internal val dateRoll = DateRoll()
 
     // Независим от номера замера. Изменения между точками требуют только перерисовки.
     var cursorX by mutableFloatStateOf(Float.NaN)
         private set
 
     fun select(index: Int, x: Float = Float.NaN) {
+        if (index != selected) dateRoll.move(selected, index)
         selected = index
         cursorX = if (index >= 0) x else Float.NaN
     }
@@ -76,6 +79,7 @@ fun rememberChartZoom(key: Any?): ChartZoom = remember(key) { ChartZoom() }
 fun Modifier.chartGestures(
     z: ChartZoom, key: Any?, left: Float, maxScale: Float, right: Float = 0f, pick: (Offset) -> Int,
 ): Modifier {
+    z.dateRoll.AnimateChanges()
     val hit = rememberUpdatedState(pick)
     return onSizeChanged {
         val width = (it.width - left - right).coerceAtLeast(1f)
@@ -189,8 +193,8 @@ internal fun DrawScope.trendArea(points: List<Offset>, bottom: Float, color: Col
 /** Точка остаётся на реальном измерении. Линия и обе плашки привязаны к пальцу. */
 internal fun DrawScope.chartBubble(
     measurer: TextMeasurer, text: String, anchor: Offset, ink: Color, surface: Color,
-    z: ChartZoom, bottom: Float, accent: Color, date: String = text.substringBefore(" · ", ""),
-    secondary: Color = accent,
+    z: ChartZoom, bottom: Float, accent: Color, secondary: Color = accent,
+    dateAt: (Int) -> String,
 ) {
     val cursor = if (z.cursorX.isFinite()) z.cursorX else anchor.x
     val pad = 8.dp.toPx()
@@ -230,15 +234,7 @@ internal fun DrawScope.chartBubble(
         drawText(layout, topLeft = Offset(x + pad * (if (value) 2.45f else 1.1f), y))
         y += layout.size.height
     }
-    if (date.isNotBlank()) {
-        val label = measurer.measure(date, style, maxLines = 1,
-            constraints = Constraints(maxWidth = (size.width - 3 * pad).toInt().coerceAtLeast(1)))
-        val h = label.size.height + pad
-        val w = maxOf(56.dp.toPx(), label.size.width + pad * 2)
-        val top = minOf(bottom + pad * .5f, size.height - h - 2f)
-        val start = panel(w, h, top, h / 2)
-        drawText(label, topLeft = Offset(start + (w - label.size.width) / 2, top + pad / 2))
-    }
+    drawChartDate(measurer, z.dateRoll, cursor, bottom, ink, surface, dateAt)
 }
 
 /** Число для подписи: целые — с пробелами между тысячами, дробные — с одним знаком. */

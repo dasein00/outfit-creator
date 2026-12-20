@@ -477,7 +477,9 @@ fun TrendChart(points: List<Pair<Long, Double>>, monthLabels: Boolean, modifier:
         if (sel in points.indices) {
             val c = Offset(x(sel), y(points[sel].second))
             val text = "${Dates.weekdayShort(points[sel].first)}, ${Dates.short(points[sel].first)} · " + "%.1f".format(points[sel].second).replace('.', ',') + if (unit.isNotBlank()) " $unit" else ""
-            chartBubble(measurer, text, c, onSurface, surface, z, top + h, color, Dates.short(points[sel].first))
+            chartBubble(measurer, text, c, onSurface, surface, z, top + h, color) { i ->
+                points.getOrNull(i)?.let { Dates.short(it.first) }.orEmpty()
+            }
         }
     }
 }

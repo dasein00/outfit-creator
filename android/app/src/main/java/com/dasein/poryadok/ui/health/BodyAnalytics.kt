@@ -151,7 +151,9 @@ private fun AreaChart(points: List<Pair<Long, Double>>, digits: Int, color: Colo
 
         points.getOrNull(z.selected)?.let { (day, value) ->
             chartBubble(measurer, Dates.short(day) + " · " + fmt(value, digits), Offset(x(z.selected), y(value)),
-                ink, bg, z, top + h, color)
+                ink, bg, z, top + h, color) { i ->
+                points.getOrNull(i)?.let { Dates.short(it.first) }.orEmpty()
+            }
             return@Canvas
         }
         // Даты: не больше пяти подписей, чтобы не налезали.

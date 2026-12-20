@@ -438,7 +438,9 @@ private fun PulseChart(rs: List<Pressure.Reading>) {
             val date = stamp.format(DateTimeFormatter.ofPattern("d MMM", java.util.Locale("ru")))
             val time = stamp.format(DateTimeFormatter.ofPattern("HH:mm"))
             chartBubble(meter, "$date, $time · ${reading.pulse} уд/мин", Offset(x(reading.time), y(reading.pulse!!)),
-                ink, surface, z, bottom, Color(0xFFB0457A), date)
+                ink, surface, z, bottom, Color(0xFFB0457A)) { i ->
+                pts.getOrNull(i)?.let { com.dasein.poryadok.logic.Dates.short(Pressure.day(it).toEpochDay()) }.orEmpty()
+            }
         }
     }
 }

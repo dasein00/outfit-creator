@@ -16,6 +16,28 @@ import org.junit.Test
 import kotlin.math.*
 
 class InteractiveChartsTest {
+    @Test fun dateFollowsSelectionWithoutRestartingForEveryPixel() {
+        val chart = ChartZoom()
+        val roll = chart.dateRoll
+        chart.select(4, 105f)
+        assertEquals(4, roll.to)
+        assertEquals(1f, roll.progress, 0f)
+        chart.select(5, 116f)
+        chart.select(5, 119f)
+        assertEquals(4, roll.from)
+        assertEquals(5, roll.to)
+        assertEquals(119f, chart.cursorX, 0f)
+        chart.select(9, 180f)
+        assertEquals(5, roll.from)
+        assertEquals(9, roll.to)
+        chart.reset()
+        assertEquals(-1, roll.to)
+        chart.select(2, 55f)
+        assertEquals(2, roll.from)
+        assertEquals(1f, roll.progress, 0f)
+    }
+
+
     @Test fun cursorContinuesBetweenMeasurementsAndResetClearsIt() {
         val z = ChartZoom()
         val samples = listOf(0, 9, 20)

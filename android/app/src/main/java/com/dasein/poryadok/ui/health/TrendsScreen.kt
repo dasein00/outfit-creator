@@ -279,7 +279,9 @@ internal fun TrendLineChart(
         val sel = z.selected
         if (sel in points.indices) {
             val c = Offset(x(points[sel].first), y(points[sel].second))
-            chartBubble(measurer, "${Dates.short(points[sel].first)} · ${withUnit(points[sel].second, m)}", c, onSurface, surface, z, top + h, color, Dates.short(points[sel].first))
+            chartBubble(measurer, "${Dates.short(points[sel].first)} · ${withUnit(points[sel].second, m)}", c, onSurface, surface, z, top + h, color) { i ->
+                points.getOrNull(i)?.let { Dates.short(it.first) }.orEmpty()
+            }
         }
     }
 }

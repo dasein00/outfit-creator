@@ -188,7 +188,7 @@ private fun ColumnPlot(
             val info = bubble?.invoke(sel) ?: listOfNotNull(date, if (showA) format(va) else null,
                 if (showB) format(vb) else null).joinToString(" · ")
             chartBubble(meter, info, Offset(x(sel), y(maxOf(va,vb))), ink, surface, z, bottom,
-                if (showA) colorA else colorB, date, colorB)
+                if (showA) colorA else colorB, colorB) { labels.getOrNull(it).orEmpty() }
         }
     }
 }
@@ -320,11 +320,12 @@ fun LineChart(
                 val vals = series.mapNotNull { s -> s.points.getOrNull(sel)?.let { v -> (if (s.name.isNotBlank()) "${s.name} " else "") + format(v) } }
                 val top = series.mapNotNull { it.points.getOrNull(sel) }.maxOrNull()?.let { y(it) } ?: topPad
                 if (vals.isNotEmpty()) {
-                    val date = pointLabels.getOrNull(sel) ?: labels.takeIf { it.size == n }?.getOrNull(sel).orEmpty()
+                    fun dateAt(i: Int) = pointLabels.getOrNull(i) ?: labels.takeIf { it.size == n }?.getOrNull(i).orEmpty()
+                    val date = dateAt(sel)
                     val rows = listOf(date).filter { it.isNotBlank() } + vals
                     chartBubble(measurer, bubble?.invoke(sel) ?: rows.joinToString(" · "), Offset(px, top),
                         onSurface, surface, z, topPad + h, series.first { it.points.getOrNull(sel) != null }.color,
-                        date, series.last().color)
+                        series.last().color, ::dateAt)
                 }
             } else {
                 val entries = if (pointLabels.size == n) pointLabels else labels

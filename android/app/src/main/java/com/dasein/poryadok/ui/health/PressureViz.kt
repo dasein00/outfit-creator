@@ -285,8 +285,11 @@ fun ZoomChart(p: Pressure.Person, rs: List<Pressure.Reading>) {
                     val label = Instant.ofEpochMilli(q.time).atZone(Z).format(DateTimeFormatter.ofPattern(if (daily) "d MMM" else "d MMM HH:mm", RU)) +
                         " · ${q.sys.roundToInt()}/${q.dia.roundToInt()}" + (q.pulse?.let { " ♥${it.roundToInt()}" } ?: "")
                     drawCircle(DIA_COL, 3.5.dp.toPx(), Offset(sx, y(q.dia)))
-                    chartBubble(meter, label, Offset(sx, y(q.sys)), ink, surface, z, ch, SYS_COL,
-                        Instant.ofEpochMilli(q.time).atZone(Z).format(DateTimeFormatter.ofPattern("d MMM", RU)))
+                    chartBubble(meter, label, Offset(sx, y(q.sys)), ink, surface, z, ch, SYS_COL) { i ->
+                        pts.getOrNull(i)?.let {
+                            Instant.ofEpochMilli(it.time).atZone(Z).format(DateTimeFormatter.ofPattern("d MMM", RU))
+                        }.orEmpty()
+                    }
                 }
             }
         }
