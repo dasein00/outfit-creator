@@ -365,13 +365,18 @@ internal fun ShoppingItemDialog(s0: ShoppingItem, onDismiss: () -> Unit) {
     var s by remember { mutableStateOf(s0) }
     var amount by remember { mutableStateOf(if (s0.amount > 0) Cooking.amount(s0.amount) else "") }
     var auto by remember { mutableStateOf(s0.category == "Другое" || s0.category == Kitchen.category(s0.name)) }
-    val category = if (auto) Kitchen.category(s.name) else s.category
+    val products by observe(emptyList()) { Graph.extra.products() }
+    val category = if (auto) products.firstOrNull { it.name.equals(s.name.trim(), true) }?.category
+        ?: Kitchen.category(s.name) else s.category
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (s0.id == 0L) "Новая позиция" else "Позиция") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                TextInput(s.name, { s = s.copy(name = it) }, "Что купить")
+                IngredientField(s.name, "Что купить", products, { s = s.copy(name = it) }) {
+                    s = s.copy(name = it.name, category = it.category)
+                    auto = true
+                }
                 KitchenAmount(amount, s.unit, { amount = it }, { s = s.copy(unit = it) })
                 KitchenPick("Категория", category, listOf("Автоматически") + SHOP_CATEGORIES) {
                     auto = it == "Автоматически"

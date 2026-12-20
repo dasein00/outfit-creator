@@ -36,7 +36,7 @@ const val WORLD_CATEGORY = "Кухни мира"
 /** Кухни, найденные в тегах рецептов: «грузинская кухня» → «Грузинская». */
 fun cuisineOf(tags: String): String? = tags.split(',').map { it.trim() }.firstOrNull { it.endsWith(" кухня") }
     ?.removeSuffix(" кухня")?.replaceFirstChar { it.uppercase() }
-val SHOP_CATEGORIES = listOf("Овощи", "Фрукты", "Мясо", "Рыба", "Молочные продукты", "Крупы", "Бакалея", "Заморозка", "Другое")
+val SHOP_CATEGORIES = listOf("Овощи", "Фрукты", "Мясо", "Рыба", "Молочные продукты", "Крупы", "Специи и приправы", "Бакалея", "Заморозка", "Другое")
 val UNITS = listOf("г", "кг", "мл", "л", "шт", "ст.л.", "ч.л.", "стакан", "щепотка", "по вкусу")
 val DIFFICULTY = listOf("Легко", "Средне", "Сложно")
 

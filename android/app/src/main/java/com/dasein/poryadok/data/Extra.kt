@@ -39,6 +39,7 @@ data class FoodProduct(
     val gramsPerUnit: Double = 0.0,
     val custom: Boolean = false,
     val seedKey: String? = null,
+    val icon: String? = null,
 )
 
 @Serializable
@@ -599,7 +600,7 @@ interface ExtraDao {
         MediaList::class, MediaListItem::class, Page::class, PageBlock::class, Exercise::class, WorkoutPlan::class,
         PlanExercise::class, WorkoutSession::class, SetLog::class, CustomDay::class, HolidayMark::class, ScheduleItem::class,
     ],
-    version = 18,
+    version = 19,
     exportSchema = false,
 )
 abstract class ExtraDb : RoomDatabase() {
@@ -831,9 +832,27 @@ abstract class ExtraDb : RoomDatabase() {
             }
         }
 
+        val MIGRATION_18_19 = object : Migration(18, 19) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE products ADD COLUMN icon TEXT")
+                val moves = mutableListOf<Pair<Long, Int>>()
+                db.query("""SELECT s.id,s.name,COALESCE(p.category, f.category, '')
+                    FROM kitchen_stock s LEFT JOIN shopping p ON p.stockId=s.id
+                    LEFT JOIN products f ON f.name=s.name WHERE s.shelf=3""").use { rows ->
+                    while (rows.moveToNext()) {
+                        val shelf = Kitchen.legacyShelf(rows.getString(1), rows.getString(2))
+                        if (shelf >= Kitchen.CABINET) moves.add(rows.getLong(0) to shelf)
+                    }
+                }
+                moves.forEach { (id, shelf) ->
+                    db.execSQL("UPDATE kitchen_stock SET shelf=? WHERE id=?", arrayOf<Any>(shelf, id))
+                }
+            }
+        }
+
         fun create(context: Context): ExtraDb =
             Room.databaseBuilder(context, ExtraDb::class.java, "dasein_extra.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18).build()
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19).build()
     }
 }
 
@@ -868,6 +887,7 @@ data class ExtraBackup(
     val holidayMarks: List<HolidayMark> = emptyList(),
     val scheduleItems: List<ScheduleItem> = emptyList(),
     val stock: List<StockItem> = emptyList(),
+    val hasCabinet: Boolean = false,
 )
 
 suspend fun ExtraDb.exportExtra(): ExtraBackup {
@@ -879,7 +899,7 @@ suspend fun ExtraDb.exportExtra(): ExtraBackup {
         d.allPresetItems(), d.allRepeats(), d.allShopping(), d.allHistory(), d.financeNotesNow(), d.allImportRecords(),
         d.bodyMetricsNow(), d.sleepAutoNow(), d.allDayEnergy(), d.allMedia(), d.allMediaLists(), d.allMediaListItems(),
         p.pagesNow(), p.allBlocks(), t.exercisesNow(), t.plansNow(), t.allPlanExercises(), t.sessionsNow(), t.allSets(),
-        days().customDaysNow(), days().marksNow(), days().scheduleItemsNow(), d.stockNow(),
+        days().customDaysNow(), days().marksNow(), days().scheduleItemsNow(), d.stockNow(), hasCabinet = true,
     )
 }
 
@@ -895,7 +915,16 @@ suspend fun ExtraDb.importExtra(b: ExtraBackup) {
         d.wipePresetItems(); d.putPresetItems(b.presetItems)
         d.wipeRepeats(); d.putRepeats(b.repeats)
         d.wipeShopping(); d.putShopping(b.shopping)
-        d.wipeStock(); b.stock.forEach { d.upsertStock(it) }
+        d.wipeStock()
+        val stock = if (b.hasCabinet) b.stock else {
+            val categories = b.products.associate { it.name to it.category }
+            val purchases = b.shopping.associateBy { it.stockId }
+            b.stock.map { row ->
+                if (row.shelf != 3) row else row.copy(shelf = Kitchen.legacyShelf(row.name,
+                    purchases[row.id]?.category ?: categories[row.name].orEmpty()))
+            }
+        }
+        stock.forEach { d.upsertStock(it) }
         b.shopping.filter { it.bought && it.stockId == null }.forEach { old ->
             d.upsertShopping(old.copy(stockId = d.upsertStock(Kitchen.batch(old))))
         }

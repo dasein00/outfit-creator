@@ -23,26 +23,96 @@ data class StockItem(
 }
 
 object Kitchen {
-    val shelves = listOf("Молочное и яйца", "Мясо и рыба", "Овощи и фрукты", "Прочее")
+    const val CABINET = 4
+    const val SLOTS = 5
+    val shelves = listOf("Молочное и яйца", "Мясо и рыба", "Овощи и фрукты", "Прочее",
+        "Крупы и макароны", "Специи и приправы", "Бакалея")
+
+    fun capacity(index: Int, count: Int) = maxOf(if (index == 3) 2 else 1, (count + SLOTS - 1) / SLOTS) * SLOTS
+
+    private val spices = Regex("""специ[ияй]|приправ|паприк|лавров|ванилин|куркум|кориандр|хмели|молот[аыо]я? (перец|специ)|перец молот|кориц|мускатн|орегано|карри|душист|сушен[а-я]* (чеснок|укроп|базилик|петрушка)|зира|кумин|шафран|розмарин|перец (черн|горош)|черный перец|^соль( |$)""")
+    private val grains = Regex("""^(рис( |$)|греч|овсян|пшен[ои]|круп|булгур|киноа|перлов|кускус|макарон|спагетти|вермишел|лапша|чечевиц|манка|ячнев|хлопья)""")
+    private val dry = Regex("""консерв|мука|крахмал|сухар|хлеб|лаваш|печенье|сахар|разрыхл|уксус|орех|миндал|семена|семечки|шоколад|какао|дрожжи|^сода|^мед( |$)|^(чай|кофе)( |$)|масло (растител|оливк)|(растител|оливк|подсолнечн|кунжутн)[а-я]* масло""")
     private val categories = listOf(
         "Молочные продукты" to Regex("молок|творог|йогурт|сыр|сметан|кефир|яйц|сливк|ряжен|моцарел|рикотт|сливочное|сулугуни|маскарпоне|пармезан|брынза|яичн"),
         "Рыба" to Regex("рыб|минтай|треск|лосос|хек|форел|семг|кревет|тунец|тунц|скумбр|кальмар|селед"),
         "Мясо" to Regex("ребрыш|ребра|ребер|корейк|вырезк|кури|курят|фарш|мяс|говяж|говяд|свин|индей|баран|теля|бекон|колбас|сосиск|грудк|стейк|окорок|филе"),
         "Фрукты" to Regex("яблок|груш|банан|лимон|ягод|смородин|черник|малин|ежевик|голубик|клубник|манго|апельсин|киви|виноград|персик|мандарин|слива|вишн|арбуз"),
         "Овощи" to Regex("помидор|томат|горошек|морков|огур|карто|лук|зелень|укроп|петруш|салат|брокколи|капуст|кабач|перец|свекл|авокад|гриб|шампин|чеснок|шпинат|баклаж"),
-        "Крупы" to Regex("рис|греч|овсян|пшено|крупа|булгур|киноа"),
     )
 
     fun category(name: String): String {
         val n = Fridge.norm(name)
+        if (n.contains("заморож")) return "Заморозка"
+        if (spices.containsMatchIn(n)) return "Специи и приправы"
+        if (dry.containsMatchIn(n)) return "Бакалея"
+        if (grains.containsMatchIn(n)) return "Крупы"
         return categories.firstOrNull { it.second.containsMatchIn(n) }?.first ?: "Другое"
     }
 
-    fun shelf(name: String, category: String = "") = when (category.takeUnless { it.isBlank() || it == "Другое" } ?: Kitchen.category(name)) {
-        "Молочные продукты" -> 0
-        "Мясо", "Рыба" -> 1
-        "Овощи", "Фрукты" -> 2
-        else -> 3
+    fun shelf(name: String, category: String = ""): Int {
+        val inferred = Kitchen.category(name)
+        return when (category.takeUnless { it.isBlank() || it == "Другое" } ?: inferred) {
+            "Молочные продукты" -> 0
+            "Мясо", "Рыба" -> 1
+            "Овощи", "Фрукты" -> 2
+            "Крупы" -> 4
+            "Специи и приправы" -> 5
+            "Бакалея" -> when (inferred) {
+                "Специи и приправы" -> 5
+                "Крупы" -> 4
+                else -> 6
+            }
+            else -> 3
+        }
+    }
+
+    fun legacyShelf(name: String, category: String): Int =
+        shelf(name, category).takeIf { it >= CABINET } ?: 3
+
+    fun suggestions(query: String, products: List<FoodProduct>): List<FoodProduct> {
+        val key = Fridge.norm(query)
+        if (key.isEmpty()) return emptyList()
+        val words = key.split(' ').filter(String::isNotEmpty)
+        return products.filter { product ->
+            val n = Fridge.norm(product.name)
+            words.all { it in n }
+        }.sortedWith(compareBy({ !Fridge.norm(it.name).startsWith(key) }, { it.name.length }, { it.name }))
+    }
+
+    // Keep references and snapshots consistent while retaining the original seed key.
+    suspend fun saveProduct(product: FoodProduct): FoodProduct? = Graph.extraDb.withTransaction {
+        val db = Graph.extra
+        val products = db.productsNow()
+        val old = products.firstOrNull { it.id == product.id }
+        val name = product.name.trim()
+        if (name.isBlank() || products.any { it.id != product.id && Fridge.norm(it.name) == Fridge.norm(name) })
+            return@withTransaction null
+        val saved = product.copy(name = name)
+        val id = db.upsertProduct(saved)
+        if (old == null) return@withTransaction saved.copy(id = id)
+        if (old.copy(icon = saved.icon) == saved) return@withTransaction saved
+        fun same(n: String) = Fridge.norm(n) == Fridge.norm(old.name)
+        val updates = db.ingredientsNow().filter { it.productId == old.id && same(it.name) }.map {
+            it.copy(name = name, shopCategory = saved.category,
+                kcal100 = if (old.kcal != saved.kcal) saved.kcal else it.kcal100,
+                protein100 = if (old.protein != saved.protein) saved.protein else it.protein100,
+                fat100 = if (old.fat != saved.fat) saved.fat else it.fat100,
+                carbs100 = if (old.carbs != saved.carbs) saved.carbs else it.carbs100,
+                fiber100 = if (old.fiber != saved.fiber) saved.fiber else it.fiber100)
+        }
+        if (updates.isNotEmpty()) db.putIngredients(updates)
+        if (old.name != name || old.category != saved.category) {
+            db.shoppingNow().filter { same(it.name) }.forEach {
+                db.upsertShopping(it.copy(name = name, key = Cooking.key(name, it.unit),
+                    category = if (old.category != saved.category) saved.category else it.category))
+            }
+            db.stockNow().filter { same(it.name) }.forEach {
+                db.upsertStock(it.copy(name = name, shelf = if (it.shelf == shelf(old.name, old.category))
+                    shelf(name, saved.category) else it.shelf))
+            }
+        }
+        saved
     }
 
     fun unit(raw: String): String = when (raw.trim().lowercase().removeSuffix(".")) {
@@ -84,7 +154,7 @@ object Kitchen {
                     (stock.amount + item.amount - current.amount).coerceAtLeast(0.0) else item.amount
                 if (remaining <= 0.0 && item.amount > 0) db.deleteStock(stock)
                 else db.upsertStock(updated.copy(id = stock.id, amount = remaining, expires = stock.expires,
-                    shelf = if (current.category == item.category) stock.shelf else updated.shelf))
+                    shelf = if (current.category == item.category && current.name == item.name) stock.shelf else updated.shelf))
             }
             db.upsertShopping(item.copy(bought = current.bought, stockId = current.stockId))
         }

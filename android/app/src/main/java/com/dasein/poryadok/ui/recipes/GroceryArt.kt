@@ -1,6 +1,10 @@
 package com.dasein.poryadok.ui.recipes
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.runtime.getValue
+import com.dasein.poryadok.data.FoodProduct
+import com.dasein.poryadok.ui.common.rememberImage
 import androidx.compose.ui.unit.dp
 import com.dasein.poryadok.ui.common.GlyphRaw
 import androidx.compose.runtime.Composable
@@ -87,9 +91,26 @@ private fun productArt(name: String): ProductArt {
     }
 }
 
+internal fun List<FoodProduct>.iconFor(name: String): String? {
+    val n = Fridge.norm(name)
+    return firstOrNull { it.icon != null && Fridge.norm(it.name) == n }?.icon
+}
+
 /** Рисуем одну и ту же миниатюру на полке, в списке и в полёте. */
 @Composable
-internal fun GroceryArt(name: String, modifier: Modifier) {
+internal fun GroceryArt(name: String, modifier: Modifier, icon: String? = null) {
+    if (!icon.isNullOrBlank()) {
+        if (icon.startsWith("/")) {
+            val photo by rememberImage(icon, 256)
+            if (photo != null) {
+                Image(photo!!, null, modifier, contentScale = androidx.compose.ui.layout.ContentScale.Fit)
+                return
+            }
+        } else {
+            GlyphRaw(icon, null, 48.dp, modifier, badge = false)
+            return
+        }
+    }
     val type = remember(name) { productArt(name) }
     if (type.asset != null) {
         GlyphRaw("dish/${type.asset}", null, 48.dp, modifier, badge = false)

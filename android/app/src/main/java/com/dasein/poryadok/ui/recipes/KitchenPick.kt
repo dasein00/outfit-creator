@@ -1,6 +1,15 @@
 package com.dasein.poryadok.ui.recipes
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.window.PopupProperties
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.text.style.TextOverflow
+import com.dasein.poryadok.data.FoodProduct
+import com.dasein.poryadok.data.Kitchen
+import com.dasein.poryadok.logic.Fridge
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material3.DropdownMenuItem
@@ -55,4 +64,58 @@ internal fun KitchenAmount(amount: String, unit: String, changeAmount: (String) 
         text = { TextInput(draft, { draft = it }, "Например, пучок") },
         confirmButton = { TextButton(onClick = { changeUnit(draft.trim()); custom = false }) { Text(btnLabel("Готово")) } },
         dismissButton = { TextButton(onClick = { custom = false }) { Text(btnLabel("Отмена")) } })
+}
+
+@Composable
+internal fun IngredientField(value: String, label: String, products: List<FoodProduct>,
+    onType: (String) -> Unit, onPick: (FoodProduct) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf<FoodProduct?>(null) }
+    var width by remember { mutableIntStateOf(0) }
+    val focus = LocalFocusManager.current
+    val matches = remember(value, products) { Kitchen.suggestions(value, products) }
+    val exact = matches.firstOrNull { Fridge.norm(it.name) == Fridge.norm(value) }
+    val density = LocalDensity.current
+    Box(Modifier.fillMaxWidth().onSizeChanged { width = it.width }) {
+        TextInput(value, {
+            onType(it)
+            expanded = it.isNotBlank()
+        }, label, Modifier.onFocusChanged { if (!it.hasFocus) expanded = false })
+        androidx.compose.material3.DropdownMenu(
+            expanded = expanded && value.isNotBlank() && matches.isNotEmpty(),
+            onDismissRequest = { expanded = false },
+            properties = PopupProperties(focusable = false),
+            modifier = Modifier.width(with(density) { width.toDp() }).heightIn(max = 205.dp),
+            scrollState = key(value) { androidx.compose.foundation.rememberScrollState() }
+        ) {
+            matches.take(12).forEach { product ->
+                DropdownMenuItem(
+                    leadingIcon = { GroceryArt(product.name, Modifier.size(32.dp), product.icon) },
+                    text = { Text(product.name, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+                    onClick = {
+                        expanded = false
+                        onPick(product)
+                        focus.clearFocus()
+                    })
+            }
+        }
+    }
+    if (value.isNotBlank()) {
+        Row(Modifier.fillMaxWidth().clickable {
+            expanded = false
+            focus.clearFocus()
+            editing = exact ?: FoodProduct(name = value.trim(), category = Kitchen.category(value), custom = true)
+        }.padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+            GroceryArt(value, Modifier.size(28.dp), exact?.icon)
+            HGap(8.dp)
+            Text(if (exact == null) "Создать ингредиент" else "Изменить ингредиент",
+                fontSize = 13.sp, color = LocalExtra.current.dim)
+        }
+    }
+    editing?.let { current ->
+        ProductEditor(current, { editing = null }) { saved ->
+            onPick(saved)
+            editing = null
+        }
+    }
 }

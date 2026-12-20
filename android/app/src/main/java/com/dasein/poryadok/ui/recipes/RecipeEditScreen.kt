@@ -62,6 +62,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import com.dasein.poryadok.Graph
 import com.dasein.poryadok.data.FoodProduct
+import com.dasein.poryadok.data.Kitchen
 import com.dasein.poryadok.data.Recipe
 import com.dasein.poryadok.data.RecipeIngredient
 import com.dasein.poryadok.data.RecipeRepo
@@ -495,30 +496,44 @@ private fun IngredientDialog(ing: RecipeIngredient, onDismiss: () -> Unit, onSav
 
 /** База продуктов с поиском; можно создать свой продукт. */
 @Composable
-fun ProductPickerDialog(onDismiss: () -> Unit, onPick: (FoodProduct) -> Unit) {
+fun ProductPickerDialog(onDismiss: () -> Unit, onPick: ((FoodProduct) -> Unit)? = null) {
     val products by observe(emptyList()) { Graph.extra.products() }
     var q by remember { mutableStateOf("") }
-    var creating by remember { mutableStateOf(false) }
+    var edit by remember { mutableStateOf<FoodProduct?>(null) }
     val extra = LocalExtra.current
-    val list = products.filter { q.isBlank() || it.name.contains(q.trim(), ignoreCase = true) || it.category.contains(q.trim(), true) }
-    if (creating) {
-        NewProductDialog(q, onDismiss = { creating = false }) { onPick(it) }
+    val list = remember(products, q) {
+        if (q.isBlank()) products.sortedByDescending { it.custom }
+        else (Kitchen.suggestions(q, products) + products.filter { it.category.contains(q.trim(), true) }).distinctBy { it.id }
+    }
+    edit?.let { current ->
+        ProductEditor(current, { edit = null }) { saved ->
+            edit = null
+            if (current.id == 0L && onPick != null) onPick(saved)
+            else q = saved.name
+        }
         return
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(btnLabel("База продуктов")) },
+        title = { Text(if (onPick == null) "Ингредиенты" else btnLabel("База продуктов")) },
         text = {
             Column {
                 TextInput(q, { q = it }, "Поиск продукта")
-                TextButton(onClick = { creating = true }) { Text(btnLabel("+ Создать продукт") + if (q.isNotBlank()) " «$q»" else "") }
-                LazyColumn(Modifier.heightIn(max = 380.dp)) {
+                TextButton(onClick = { edit = FoodProduct(name = q.trim(), category = Kitchen.category(q), custom = true) }) {
+                    Text(btnLabel("+ Создать ингредиент"))
+                }
+                LazyColumn(Modifier.heightIn(max = 354.dp)) {
                     items(list, key = { it.id }) { p ->
-                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { onPick(p) }.padding(vertical = 8.dp, horizontal = 4.dp)) {
+                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable {
+                            if (onPick != null) onPick(p) else edit = p
+                        }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            GroceryArt(p.name, Modifier.size(36.dp), p.icon)
+                            HGap(8.dp)
                             Column(Modifier.weight(1f)) {
-                                Text(p.name + if (p.custom) " · мой" else "")
-                                Text("${p.category} · на 100 г: ${p.kcal.roundToInt()} ккал, Б ${p.protein.plain()}, Ж ${p.fat.plain()}, У ${p.carbs.plain()}", fontSize = 11.sp, color = extra.dim)
+                                Text(p.name, fontSize = 14.sp)
+                                Text("${p.category} · ${p.kcal.roundToInt()} ккал", fontSize = 11.sp, color = extra.dim)
                             }
+                            IconAction(Ic.sliders, "Изменить ${p.name}") { edit = p }
                         }
                     }
                 }
@@ -529,50 +544,69 @@ fun ProductPickerDialog(onDismiss: () -> Unit, onPick: (FoodProduct) -> Unit) {
 }
 
 @Composable
-private fun NewProductDialog(initialName: String, onDismiss: () -> Unit, onCreated: (FoodProduct) -> Unit) {
+internal fun ProductEditor(initial: FoodProduct, onDismiss: () -> Unit, onSaved: (FoodProduct) -> Unit) {
     val scope = rememberCoroutineScope()
-    var name by remember { mutableStateOf(initialName) }
-    var kc by remember { mutableStateOf("") }
-    var p by remember { mutableStateOf("") }
-    var f by remember { mutableStateOf("") }
-    var c by remember { mutableStateOf("") }
-    var gpu by remember { mutableStateOf("") }
-    var cat by remember { mutableStateOf("Другое") }
+    val adding = initial.id == 0L
+    fun field(value: Double) = if (adding || value == 0.0) "" else value.plain()
+    var name by remember { mutableStateOf(initial.name) }
+    var kc by remember { mutableStateOf(field(initial.kcal)) }
+    var p by remember { mutableStateOf(field(initial.protein)) }
+    var f by remember { mutableStateOf(field(initial.fat)) }
+    var c by remember { mutableStateOf(field(initial.carbs)) }
+    var fiber by remember { mutableStateOf(field(initial.fiber)) }
+    var gpu by remember { mutableStateOf(field(initial.gramsPerUnit)) }
+    var cat by remember { mutableStateOf(initial.category) }
+    var icon by remember { mutableStateOf(initial.icon) }
+    var pick by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
+    var duplicate by remember { mutableStateOf(false) }
+    val valid = name.isNotBlank() && listOf(kc,p,f,c,fiber,gpu).all { v ->
+        v.isBlank() || v.num()?.let { it.isFinite() && it >= 0.0 && it <= 1000000.0 } == true
+    }
+    fun value(raw: String, old: Double) = if (raw == field(old)) old else raw.num() ?: 0.0
     AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(btnLabel("Новый продукт")) },
+        onDismissRequest = { if (!busy) onDismiss() },
+        title = { Text(if (adding) "Новый ингредиент" else "Ингредиент") },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                TextInput(name, { name = it }, "Название")
-                Text(btnLabel("На 100 г"), fontSize = 13.sp, color = LocalExtra.current.dim, modifier = Modifier.padding(top = 8.dp))
-                Row { NumberField(kc, { kc = it }, "Ккал", Modifier.weight(1f)); HGap(4.dp); NumberField(p, { p = it }, "Белки", Modifier.weight(1f)) }
-                Row { NumberField(f, { f = it }, "Жиры", Modifier.weight(1f)); HGap(4.dp); NumberField(c, { c = it }, "Углеводы", Modifier.weight(1f)) }
-                NumberField(gpu, { gpu = it }, "Вес 1 шт (если считаете штуками)", suffix = "г")
-                Gap(6.dp)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    SHOP_CATEGORIES.forEach { s -> Pill(s, s == cat) { cat = s } }
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    GroceryArt(name, Modifier.size(52.dp).clickable { pick = true }, icon)
+                    HGap(8.dp)
+                    TextButton(onClick = { pick = true }) { Text("Иконка") }
+                    if (icon != null) TextButton(onClick = { icon = null }) { Text("Сбросить") }
                 }
-                if (kc.isBlank() && (p.num() != null || f.num() != null || c.num() != null)) {
+                TextInput(name, { name = it; duplicate = false }, "Название")
+                if (duplicate) Text("Такой продукт уже есть в базе", color = LocalExtra.current.danger, fontSize = 12.sp)
+                KitchenPick("Категория", cat, SHOP_CATEGORIES) { cat = it }
+                Text(btnLabel("На 100 г"), fontSize = 13.sp, color = LocalExtra.current.dim)
+                Row { NumberField(kc, { kc = it }, "Ккал", Modifier.weight(1f)); HGap(5.dp); NumberField(p, { p = it }, "Белки", Modifier.weight(1f)) }
+                Row { NumberField(f, { f = it }, "Жиры", Modifier.weight(1f)); HGap(5.dp); NumberField(c, { c = it }, "Углеводы", Modifier.weight(1f)) }
+                NumberField(fiber, { fiber = it }, "Клетчатка", suffix = "г")
+                NumberField(gpu, { gpu = it }, "Вес 1 шт", suffix = "г")
+                if (kc.isBlank() && valid && (p.num() != null || f.num() != null || c.num() != null)) {
                     val est = ((p.num() ?: 0.0) * 4 + (f.num() ?: 0.0) * 9 + (c.num() ?: 0.0) * 4).roundToInt()
                     TextButton(onClick = { kc = est.toString() }) { Text("Посчитать калории по БЖУ: $est") }
                 }
+                if (!adding) Text("Изменения применятся к связанным рецептам, покупкам и запасам.",
+                    fontSize = 12.sp, color = LocalExtra.current.dim)
             }
         },
         confirmButton = {
-            TextButton(onClick = {
-                if (name.isBlank()) return@TextButton
+            TextButton(enabled = valid && !busy && !duplicate, onClick = {
+                busy = true
                 scope.launch {
-                    val prod = FoodProduct(
-                        name = name.trim(), category = cat, kcal = kc.num() ?: 0.0, protein = p.num() ?: 0.0, fat = f.num() ?: 0.0,
-                        carbs = c.num() ?: 0.0, gramsPerUnit = gpu.num() ?: 0.0, custom = true,
-                    )
-                    val id = Graph.extra.upsertProduct(prod)
-                    onCreated(prod.copy(id = id))
+                    val saved = Kitchen.saveProduct(initial.copy(
+                        name = name.trim(), category = cat, icon = icon, kcal = value(kc,initial.kcal),
+                        protein = value(p,initial.protein), fat = value(f,initial.fat), carbs = value(c,initial.carbs),
+                        fiber = value(fiber,initial.fiber), gramsPerUnit = value(gpu,initial.gramsPerUnit)))
+                    busy = false
+                    if (saved == null) duplicate = true else onSaved(saved)
                 }
-            }) { Text(btnLabel("Создать")) }
+            }) { Text(btnLabel(if (adding) "Создать" else "Сохранить")) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(btnLabel("Отмена")) } },
+        dismissButton = { TextButton(enabled = !busy, onClick = onDismiss) { Text(btnLabel("Отмена")) } },
     )
+    if (pick) GlyphPickerDialog(icon.orEmpty(), { pick = false }, dishes = true) { icon = it }
 }
 
 @Composable

@@ -17,7 +17,41 @@ class KitchenTest {
         assertEquals(1, Kitchen.shelf("Куриное филе"))
         assertEquals(2, Kitchen.shelf("Яблоки"))
         assertEquals(2, Kitchen.shelf("Морковь"))
-        assertEquals(3, Kitchen.shelf("Рис"))
+        assertEquals(4, Kitchen.shelf("Рис"))
+        assertEquals(4, Kitchen.shelf("Гречка"))
+        assertEquals(5, Kitchen.shelf("Перец чёрный молотый", "Бакалея"))
+        assertEquals(5, Kitchen.shelf("Соль"))
+        assertEquals(5, Kitchen.shelf("Хмели-сунели"))
+        assertEquals(2, Kitchen.shelf("Перец сладкий"))
+        assertEquals(6, Kitchen.shelf("Мука рисовая"))
+        assertEquals(6, Kitchen.shelf("Оливковое масло"))
+        assertEquals(0, Kitchen.shelf("Сливочное масло"))
+        assertEquals(3, Kitchen.shelf("Перец замороженный"))
+        assertEquals(5, Kitchen.legacyShelf("Паприка", "Бакалея"))
+        assertEquals(3, Kitchen.shelf("Тофу"))
+    }
+
+    @Test fun fiveSlotsAndExtraShelf() {
+        assertEquals(5, Kitchen.capacity(1, 0))
+        assertEquals(5, Kitchen.capacity(1, 5))
+        assertEquals(10, Kitchen.capacity(1, 6))
+        assertEquals(10, Kitchen.capacity(3, 0))
+        assertEquals(10, Kitchen.capacity(3, 6))
+        assertEquals(15, Kitchen.capacity(3, 11))
+    }
+
+    @Test fun ingredientMatchesIgnoreYoAndRankPrefix() {
+        val foods = listOf("Свиные рёбрышки", "Рёбрышки говяжьи", "Рёбрышки", "Молоко").map { FoodProduct(name = it) }
+        assertEquals(listOf(foods[2], foods[1], foods[0]), Kitchen.suggestions(" РЕБР ", foods))
+        assertEquals(listOf(foods[0]), Kitchen.suggestions("ребр свин", foods))
+        assertTrue(Kitchen.suggestions("  ", foods).isEmpty())
+    }
+
+    @Test fun productIconRoundTripsAndOldBackupsStillLoad() {
+        val before = Json.decodeFromString(FoodProduct.serializer(), """{"name":"Гречка"}""")
+        assertNull(before.icon)
+        val after = before.copy(icon = "dish/protein/13")
+        assertEquals(after, Json.decodeFromString(FoodProduct.serializer(), Json.encodeToString(FoodProduct.serializer(), after)))
     }
 
     @Test fun purchaseCreatesIndependentBatchWithNormalisedUnit() {

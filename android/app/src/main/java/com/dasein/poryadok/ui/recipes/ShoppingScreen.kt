@@ -11,6 +11,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.*
@@ -37,7 +40,7 @@ private class Flight(val item: ShoppingItem, val start: Offset, val end: Offset)
 private fun LayoutCoordinates.midpoint() = positionInRoot() + Offset(size.width / 2f, size.height / 2f)
 
 @Composable
-private fun Basket(items: List<ShoppingItem>, modifier: Modifier) {
+private fun Basket(items: List<ShoppingItem>, products: List<FoodProduct>, modifier: Modifier) {
     Box(modifier, contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
             val w = size.width
@@ -52,7 +55,7 @@ private fun Basket(items: List<ShoppingItem>, modifier: Modifier) {
                 translationX = size.width * (i - 1) * .55f
                 translationY = -size.height * if (i == 1) .38f else .24f
                 rotationZ = (i-1)*23f
-            })
+            }, products.iconFor(item.name))
         }
         Canvas(Modifier.fillMaxSize()) {
             val w = size.width
@@ -88,7 +91,7 @@ fun ShoppingScreen(nav: NavHostController) {
     }
     Screen("Покупки", onBack = { nav.popBackStack() }, actions = {
         if (compact) IconAction("ui:salad", "Холодильник") { openFridge() }
-        else TextButton(onClick = { openFridge() }) { Text(btnLabel("Холодильник")) }
+        else KitchenAction("Холодильник") { openFridge() }
         if (items.orEmpty().any { it.bought }) IconAction(Ic.trash,"Убрать купленное") { clear = true }
     }) { pad ->
         ShoppingList(items, Modifier.padding(pad), onEdit = { edit = it }, onGenerate = { generate = true },
@@ -115,6 +118,9 @@ internal fun ShoppingList(items: List<ShoppingItem>?, modifier: Modifier,
     val extra = LocalExtra.current
     val motion = LocalMotion.current
     val scope = rememberCoroutineScope()
+    val products by observe(emptyList()) { Graph.extra.products() }
+    var library by remember { mutableStateOf(false) }
+    if (library) ProductPickerDialog(onDismiss = { library = false })
     val flights = remember { mutableStateListOf<Flight>() }
     val bump = remember { Animatable(1f) }
     var basket by remember { mutableStateOf(Offset.Zero) }
@@ -142,10 +148,10 @@ internal fun ShoppingList(items: List<ShoppingItem>?, modifier: Modifier,
     }
     Box(modifier.fillMaxSize().onGloballyPositioned { origin = it.positionInRoot() }.clipToBounds()) {
         Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-            Tile(padding = 12.dp, caps = false) {
+            Tile(padding = 10.dp, caps = false) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Basket(bought.filterNot { b -> flights.any { it.item.id == b.id } },
-                        Modifier.size(82.dp).onGloballyPositioned { basket = it.midpoint() }
+                    Basket(bought.filterNot { b -> flights.any { it.item.id == b.id } }, products,
+                        Modifier.size(72.dp).onGloballyPositioned { basket = it.midpoint() }
                             .graphicsLayer { scaleX = 2f-bump.value; scaleY = bump.value; transformOrigin = TransformOrigin(.5f,.94f) })
                     Column(Modifier.weight(1f).padding(start = 12.dp)) {
                         Text(if (bought.isEmpty()) "Корзина пуста" else "В корзине  ${bought.size} из ${list.size}",
@@ -154,15 +160,22 @@ internal fun ShoppingList(items: List<ShoppingItem>?, modifier: Modifier,
                         Bar(bought.size.toFloat()/list.size.coerceAtLeast(1),extra.ok,height=5.dp)
                         if (bought.isEmpty()) Text("Нажмите на продукт, чтобы купить",color=extra.dim,fontSize=12.sp,
                             modifier=Modifier.padding(top=6.dp))
-                        else TextButton(onClick = onOpenFridge) { Text(btnLabel("На полках  ›")) }
+                        else {
+                            Gap(6.dp)
+                            KitchenAction("На полках  ›", onClick = onOpenFridge)
+                        }
                     }
                 }
             }
-            Gap(10.dp)
-            Row(Modifier.evenRow(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button({onEdit(ShoppingItem(name=""))},Modifier.weight(1f).evenCell()) { Text(btnLabel("+ Добавить")) }
-                OutlinedButton(onGenerate,Modifier.weight(1f).evenCell()) { Text(btnLabel("Из меню")) }
+            Gap(8.dp)
+            @OptIn(ExperimentalLayoutApi::class)
+            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterHorizontally),
+                verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                KitchenAction("+ Добавить", halo = true) { onEdit(ShoppingItem(name="")) }
+                KitchenAction("По меню", onClick = onGenerate)
+                KitchenAction("Ингредиенты") { library = true }
             }
+            Gap(4.dp)
             LazyColumn(Modifier.fillMaxWidth().weight(1f),contentPadding=PaddingValues(bottom=46.dp)) {
                 if (items == null) return@LazyColumn
                 if (list.isEmpty()) item {
@@ -171,7 +184,7 @@ internal fun ShoppingList(items: List<ShoppingItem>?, modifier: Modifier,
                         Row(Modifier.evenRow(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                             group.forEach { name ->
                                 Tile(Modifier.weight(1f).evenCell(), onClick = { onEdit(ShoppingItem(name=name)) }, padding=7.dp,caps=false) {
-                                    GroceryArt(name, Modifier.size(50.dp).align(Alignment.CenterHorizontally))
+                                    GroceryArt(name, Modifier.size(50.dp).align(Alignment.CenterHorizontally), products.iconFor(name))
                                     Text(name,Modifier.fillMaxWidth(),fontSize=12.sp,lineHeight=14.sp,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
                                 }
                             }
@@ -196,7 +209,7 @@ internal fun ShoppingList(items: List<ShoppingItem>?, modifier: Modifier,
                                     onClickLabel=if(s.bought) "Вернуть в список" else "Положить в корзину"
                                 ){ toggle(s,center) }.padding(vertical=7.dp),verticalAlignment=Alignment.CenterVertically) {
                                     GroceryArt(s.name,Modifier.size(44.dp).onGloballyPositioned { center = it.midpoint() }
-                                        .graphicsLayer { alpha=if(s.bought) .56f else 1f })
+                                        .graphicsLayer { alpha=if(s.bought) .56f else 1f }, products.iconFor(s.name))
                                     Column(Modifier.weight(1f).padding(horizontal=10.dp)) {
                                         Text(s.name, fontSize=15.sp,fontWeight=FontWeight.Medium,
                                             color=if(s.bought)extra.dim else MaterialTheme.colorScheme.onSurface)
@@ -226,8 +239,57 @@ internal fun ShoppingList(items: List<ShoppingItem>?, modifier: Modifier,
                     scaleX=1f+arc*.42f-.50f*t
                     scaleY=scaleX
                     alpha=((1f-t)*10).coerceIn(0f,1f)
-                })
+                }, products.iconFor(f.item.name))
             }
+        }
+    }
+}
+
+@Composable
+internal fun KitchenAction(label: String, halo: Boolean = false, onClick: () -> Unit) {
+    val source = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val dark = LocalExtra.current.dark
+    val ink = MaterialTheme.colorScheme.onSurface
+    val wash = if (halo) ink.copy(.12f) else ink.copy(.052f)
+    val shine = if (dark) Color.White.copy(if (halo) .16f else .045f) else Color.White.copy(.36f)
+    val edge = ink.copy(if (halo) .28f else .13f)
+    Editable {
+        Box(Modifier.pressFeedback(source)
+            .then(if (halo) Modifier.travellingLight() else Modifier)
+            .clip(CircleShape)
+            .background(Brush.verticalGradient(listOf(shine, wash, ink.copy(.04f))))
+            .border(.8.dp, edge, CircleShape)
+            .clickable(interactionSource = source, indication = LocalIndication.current,
+                role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
+            .heightIn(min = 32.dp).padding(horizontal = 12.dp, vertical = 5.dp),
+            contentAlignment = Alignment.Center) {
+            Text(btnLabel(label), fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold, color = ink)
+        }
+    }
+}
+
+// Distance along the outline keeps the highlight moving evenly through the round ends.
+@Composable
+private fun Modifier.travellingLight(): Modifier {
+    if (!LocalMotion.current) return this
+    val progress = rememberInfiniteTransition(label = "Блик").animateFloat(0f,1f,
+        infiniteRepeatable(tween(3700, easing = LinearEasing)), label = "По контуру")
+    val tint = if (LocalExtra.current.dark) Color.White else MaterialTheme.colorScheme.onSurface
+    return drawWithCache {
+        val width = 1.25.dp.toPx()
+        val r = size.height / 2f
+        val path = Path().apply {
+            addRoundRect(RoundRect(Rect(Offset.Zero, size).deflate(width / 2), CornerRadius(r)))
+        }
+        val track = PathMeasure().apply { setPath(path, true) }
+        val stroke = Stroke(width)
+        val halo = Stroke(4.dp.toPx())
+        onDrawWithContent {
+            drawContent()
+            val center = track.getPosition((1f - progress.value) * track.length)
+            val brush = Brush.radialGradient(listOf(tint, tint.copy(.64f), tint.copy(0f)), center, r * 2.25f)
+            drawPath(path, brush, alpha = .12f, style = halo)
+            drawPath(path, brush, style = stroke)
         }
     }
 }

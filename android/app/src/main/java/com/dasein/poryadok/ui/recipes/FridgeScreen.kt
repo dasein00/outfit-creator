@@ -57,7 +57,7 @@ fun FridgeScreen(nav: NavHostController) {
     }
     val results = matches.orEmpty().filter { !onlyReady || it.missing.isEmpty() }
     Screen("Холодильник", onBack = { nav.popBackStack() }, actions = {
-        TextButton(onClick = { nav.navigate(Routes.recipes(1)) }) { Text(btnLabel("Меню")) }
+        KitchenAction("Меню") { nav.navigate(Routes.recipes(1)) }
         IconAction(Ic.cart, "Покупки") { if (!nav.popBackStack(Routes.SHOPPING, false)) nav.navigate(Routes.SHOPPING) }
     }) { pad ->
         LazyColumn(Modifier.padding(pad).fillMaxSize().padding(horizontal = 14.dp), state = scroll,
@@ -69,16 +69,15 @@ fun FridgeScreen(nav: NavHostController) {
                         editing -> "Выберите, что изменить"
                         else -> "Выберите продукты для блюда"
                     }, Modifier.weight(1f), fontSize = 14.sp, color = extra.dim)
-                    if (rows.isNotEmpty()) TextButton(onClick = { editing = !editing }) {
-                        Text(btnLabel(if (editing) "Готово" else "Изменить"))
-                    } else TextButton(onClick = { nav.navigate(Routes.SHOPPING) }) { Text(btnLabel("Покупки")) }
+                    if (rows.isNotEmpty()) KitchenAction(if (editing) "Готово" else "Изменить") { editing = !editing }
+                    else KitchenAction("Покупки") { nav.navigate(Routes.SHOPPING) }
                 }
             }
             item {
                 ColdShelves(rows, selected, today, editing, onAdd = { edit = StockItem(name = "", shelf = it) },
                     onEdit = { edit = it }, onPick = { item ->
                         selection = if (item.id in selected) selection - item.id else selection + item.id
-                    })
+                    }, products = products)
             }
             item {
                 Gap(12.dp)
@@ -167,30 +166,33 @@ private fun StockDialog(initial: StockItem, products: List<FoodProduct>, close: 
     var item by remember { mutableStateOf(initial) }
     var amount by remember { mutableStateOf(if (item.amount == 0.0) "" else Cooking.amount(item.amount)) }
     var date by remember { mutableStateOf(false) }
+    var manualShelf by remember { mutableStateOf(initial.id != 0L) }
     val valid = item.name.isNotBlank() && (amount.isBlank() || amount.num()?.let { it > 0 && it.isFinite() } == true)
     AlertDialog(
         onDismissRequest = close,
         title = { Text(if (initial.id == 0L) "На полку" else "Продукт") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextInput(item.name, { item = item.copy(name = it) }, "Название")
-                if (item.name.isNotBlank()) {
-                    val options = products.filter { it.name.contains(item.name.trim(), true) && !it.name.equals(item.name.trim(), true) }
-                    if (options.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        options.take(5).forEach { p -> Pill(p.name, false) { item = item.copy(name = p.name) } }
-                    }
+                IngredientField(item.name, "Название", products, { input ->
+                    item = item.copy(name = input)
+                }) { product ->
+                    item = item.copy(name = product.name,
+                        shelf = if (manualShelf) item.shelf else Kitchen.shelf(product.name, product.category))
                 }
                 KitchenAmount(amount, item.unit, { amount = it }, { item = item.copy(unit = it) })
                 FieldButton("Годен до", item.expires?.let { Dates.short(it) } ?: "Не указано", Modifier.fillMaxWidth()) { date = true }
-                KitchenPick("Полка", Kitchen.shelves[item.shelf], Kitchen.shelves) {
+                KitchenPick("Полка", Kitchen.shelves.getOrElse(item.shelf) { "Прочее" }, Kitchen.shelves) {
+                    manualShelf = true
                     item = item.copy(shelf = Kitchen.shelves.indexOf(it))
                 }
             }
         },
         confirmButton = {
             TextButton(onClick = {
-                val row = item.copy(name = item.name.trim(), amount = amount.num() ?: 0.0, unit = Kitchen.unit(item.unit))
+                val matched = products.firstOrNull { it.name.equals(item.name.trim(), true) }
+                val autoShelf = Kitchen.shelf(item.name, matched?.category.orEmpty())
+                val row = item.copy(name = item.name.trim(),
+                    shelf = if (!manualShelf && (matched != null || autoShelf != 3)) autoShelf else item.shelf, amount = amount.num() ?: 0.0, unit = Kitchen.unit(item.unit))
                 io { Graph.extra.upsertStock(row) }
                 close()
             }, enabled = valid) { Text(btnLabel("Сохранить")) }
