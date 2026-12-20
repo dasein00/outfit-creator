@@ -600,7 +600,7 @@ interface ExtraDao {
         MediaList::class, MediaListItem::class, Page::class, PageBlock::class, Exercise::class, WorkoutPlan::class,
         PlanExercise::class, WorkoutSession::class, SetLog::class, CustomDay::class, HolidayMark::class, ScheduleItem::class,
     ],
-    version = 19,
+    version = 20,
     exportSchema = false,
 )
 abstract class ExtraDb : RoomDatabase() {
@@ -850,9 +850,27 @@ abstract class ExtraDb : RoomDatabase() {
             }
         }
 
+        val MIGRATION_19_20 = object : Migration(19, 20) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE kitchen_stock ADD COLUMN position INTEGER")
+                val moves = mutableListOf<Pair<Long, Int>>()
+                db.query("""SELECT s.id,s.name,s.shelf,COALESCE(p.category,f.category,'')
+                    FROM kitchen_stock s LEFT JOIN shopping p ON p.stockId=s.id
+                    LEFT JOIN products f ON f.name=s.name WHERE s.shelf BETWEEN 0 AND 3""").use { rows ->
+                    while (rows.moveToNext()) {
+                        val target = Kitchen.movedToFreezer(rows.getString(1), rows.getString(3), rows.getInt(2))
+                        if (target >= Kitchen.FREEZER) moves.add(rows.getLong(0) to target)
+                    }
+                }
+                moves.forEach { (id, target) ->
+                    db.execSQL("UPDATE kitchen_stock SET shelf=? WHERE id=?", arrayOf<Any>(target, id))
+                }
+            }
+        }
+
         fun create(context: Context): ExtraDb =
             Room.databaseBuilder(context, ExtraDb::class.java, "dasein_extra.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19).build()
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20).build()
     }
 }
 
@@ -888,6 +906,7 @@ data class ExtraBackup(
     val scheduleItems: List<ScheduleItem> = emptyList(),
     val stock: List<StockItem> = emptyList(),
     val hasCabinet: Boolean = false,
+    val hasFreezer: Boolean = false,
 )
 
 suspend fun ExtraDb.exportExtra(): ExtraBackup {
@@ -899,7 +918,7 @@ suspend fun ExtraDb.exportExtra(): ExtraBackup {
         d.allPresetItems(), d.allRepeats(), d.allShopping(), d.allHistory(), d.financeNotesNow(), d.allImportRecords(),
         d.bodyMetricsNow(), d.sleepAutoNow(), d.allDayEnergy(), d.allMedia(), d.allMediaLists(), d.allMediaListItems(),
         p.pagesNow(), p.allBlocks(), t.exercisesNow(), t.plansNow(), t.allPlanExercises(), t.sessionsNow(), t.allSets(),
-        days().customDaysNow(), days().marksNow(), days().scheduleItemsNow(), d.stockNow(), hasCabinet = true,
+        days().customDaysNow(), days().marksNow(), days().scheduleItemsNow(), d.stockNow(), hasCabinet = true, hasFreezer = true,
     )
 }
 
@@ -916,12 +935,14 @@ suspend fun ExtraDb.importExtra(b: ExtraBackup) {
         d.wipeRepeats(); d.putRepeats(b.repeats)
         d.wipeShopping(); d.putShopping(b.shopping)
         d.wipeStock()
-        val stock = if (b.hasCabinet) b.stock else {
+        val stock = if (b.hasFreezer) b.stock else {
             val categories = b.products.associate { it.name to it.category }
             val purchases = b.shopping.associateBy { it.stockId }
             b.stock.map { row ->
-                if (row.shelf != 3) row else row.copy(shelf = Kitchen.legacyShelf(row.name,
-                    purchases[row.id]?.category ?: categories[row.name].orEmpty()))
+                val category = purchases[row.id]?.category ?: categories[row.name].orEmpty()
+                val target = if (!b.hasCabinet && row.shelf == 3) Kitchen.legacyShelf(row.name, category)
+                    else Kitchen.movedToFreezer(row.name, category, row.shelf)
+                row.copy(shelf = target)
             }
         }
         stock.forEach { d.upsertStock(it) }

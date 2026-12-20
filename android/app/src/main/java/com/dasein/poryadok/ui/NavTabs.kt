@@ -55,6 +55,7 @@ internal object NavTabs {
         DEFAULT.drop(1).dropLast(1) + listOf(
             Tab(Routes.calendar(0), "Календарь", "d05/00"),
             Tab(Routes.calendar(2), "Праздники", "d05/03"),
+            Tab(Routes.calendar(5), "Расписание", "d01/01"),
             Tab(Routes.calendar(3), "История", "d01/10"),
         ) + HUB.map { Tab(it.route, it.title, it.icon) }
         ).distinctBy { it.route }

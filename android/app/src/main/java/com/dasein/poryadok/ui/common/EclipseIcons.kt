@@ -75,6 +75,7 @@ fun Icon(
     imageVector: ImageVector, contentDescription: String?, modifier: Modifier = Modifier,
     tint: Color = LocalContentColor.current,
 ) {
+    LocalLabelHolder.current?.takeIf { it.action }?.let { it.symbol = imageVector.name }
     if (!isEclipse) {
         androidx.compose.material3.Icon(imageVector, contentDescription, modifier, tint)
         return

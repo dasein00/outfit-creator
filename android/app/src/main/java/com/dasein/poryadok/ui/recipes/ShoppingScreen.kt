@@ -11,8 +11,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
@@ -253,9 +251,9 @@ internal fun KitchenAction(label: String, halo: Boolean = false, onClick: () -> 
     val wash = if (halo) ink.copy(.12f) else ink.copy(.052f)
     val shine = if (dark) Color.White.copy(if (halo) .16f else .045f) else Color.White.copy(.36f)
     val edge = ink.copy(if (halo) .28f else .13f)
-    Editable {
-        Box(Modifier.pressFeedback(source)
-            .then(if (halo) Modifier.travellingLight() else Modifier)
+    val (holder, action) = rememberHolderModifier(Modifier.pressFeedback(source), true, defaultLight = halo)
+    CompositionLocalProvider(LocalLabelHolder provides holder) {
+        Box(action
             .clip(CircleShape)
             .background(Brush.verticalGradient(listOf(shine, wash, ink.copy(.04f))))
             .border(.8.dp, edge, CircleShape)
@@ -264,32 +262,6 @@ internal fun KitchenAction(label: String, halo: Boolean = false, onClick: () -> 
             .heightIn(min = 32.dp).padding(horizontal = 12.dp, vertical = 5.dp),
             contentAlignment = Alignment.Center) {
             Text(btnLabel(label), fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold, color = ink)
-        }
-    }
-}
-
-// Distance along the outline keeps the highlight moving evenly through the round ends.
-@Composable
-private fun Modifier.travellingLight(): Modifier {
-    if (!LocalMotion.current) return this
-    val progress = rememberInfiniteTransition(label = "Блик").animateFloat(0f,1f,
-        infiniteRepeatable(tween(3700, easing = LinearEasing)), label = "По контуру")
-    val tint = if (LocalExtra.current.dark) Color.White else MaterialTheme.colorScheme.onSurface
-    return drawWithCache {
-        val width = 1.25.dp.toPx()
-        val r = size.height / 2f
-        val path = Path().apply {
-            addRoundRect(RoundRect(Rect(Offset.Zero, size).deflate(width / 2), CornerRadius(r)))
-        }
-        val track = PathMeasure().apply { setPath(path, true) }
-        val stroke = Stroke(width)
-        val halo = Stroke(4.dp.toPx())
-        onDrawWithContent {
-            drawContent()
-            val center = track.getPosition((1f - progress.value) * track.length)
-            val brush = Brush.radialGradient(listOf(tint, tint.copy(.64f), tint.copy(0f)), center, r * 2.25f)
-            drawPath(path, brush, alpha = .12f, style = halo)
-            drawPath(path, brush, style = stroke)
         }
     }
 }

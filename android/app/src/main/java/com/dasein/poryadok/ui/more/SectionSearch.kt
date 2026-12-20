@@ -76,7 +76,7 @@ object SectionIndex {
             add(Dest("Выровнять остатки", Routes.finance(1), "ui:bank", fin, "остаток на счету сберегательный процент"))
 
             // Календарь и график
-            listOf(0 to "Месяц", 1 to "Напоминалки", 2 to "Праздники", 3 to "История", 4 to "Культура").forEach { (i, t) ->
+            listOf(0 to "Месяц", 1 to "Напоминалки", 2 to "Праздники", 3 to "История", 4 to "Культура", 5 to "Расписание").forEach { (i, t) ->
                 add(Dest(t, Routes.calendar(i), "d05/00", cal, if (i == 3) "в этот день события" else if (i == 4) "в этот день кино музыка" else ""))
             }
             listOf(0 to "Календарь", 1 to "Задачи", 2 to "Заметки").forEach { (i, t) -> add(Dest(t, Routes.plan(i), "d01/01", "График")) }

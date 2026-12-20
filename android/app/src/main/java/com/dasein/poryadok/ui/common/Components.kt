@@ -312,12 +312,10 @@ fun <T> Segments(
     val base = if (eclipse) modifier.fillMaxWidth().clip(CircleShape)
         .background(LocalExtra.current.card).padding(horizontal = 4.dp)
     else modifier.fillMaxWidth()
-    val colors = if (eclipse) SegmentedButtonDefaults.colors(
+    val colors = SegmentedButtonDefaults.colors(
         activeContainerColor = Color.Transparent, inactiveContainerColor = Color.Transparent,
         activeBorderColor = Color.Transparent, inactiveBorderColor = Color.Transparent,
         inactiveContentColor = LocalExtra.current.dim,
-    ) else SegmentedButtonDefaults.colors(
-        activeContainerColor = Color.Transparent, inactiveContainerColor = Color.Transparent,
     )
     SingleChoiceSegmentedButtonRow(base.tabTrack(
         options.indexOfFirst { it.first == selected }, options.size, track, segment = true, pager = pager,
@@ -360,10 +358,9 @@ fun Pill(text: String, selected: Boolean, glyph: String? = null, onClick: () -> 
     androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalMinimumInteractiveComponentSize provides 38.dp) {
         Surface(
             onClick = onClick, interactionSource = source,
-            modifier = (if (LocalIconEditable.current) Modifier.labelLongPress(holder) else Modifier).pressFeedback(source).heightIn(min = 36.dp).eclipseFinish(solid = selected),
+            modifier = (if (LocalIconEditable.current) Modifier.labelLongPress(holder) else Modifier).pressFeedback(source).heightIn(min = 36.dp),
             shape = RoundedCornerShape(50),
-            color = if (isEclipse) Color.Transparent else motionColor(if (selected) scheme.onSurface else scheme.onSurface.copy(alpha = 0f)),
-            border = if (isEclipse || selected) null else BorderStroke(1.dp, scheme.outline),
+            color = motionColor(scheme.onSurface.copy(alpha = if (selected) .15f else .045f)),
         ) {
             Row(
                 Modifier.padding(start = if (glyph != null) 8.dp else 11.dp, end = 11.dp, top = 5.dp, bottom = 5.dp),
@@ -375,7 +372,7 @@ fun Pill(text: String, selected: Boolean, glyph: String? = null, onClick: () -> 
                 // Подпись в одну строку: слово не должно переноситься по слогам («Последн-яя»).
                 Text(
                     shownText, fontSize = 13.sp, maxLines = 1, softWrap = false,
-                    color = motionColor(if (selected) scheme.surface else scheme.onSurface.copy(alpha = .8f)),
+                    color = motionColor(if (selected) scheme.onSurface else scheme.onSurface.copy(alpha = .78f)),
                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                 )
             }

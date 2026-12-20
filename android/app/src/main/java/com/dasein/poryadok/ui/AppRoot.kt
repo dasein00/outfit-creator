@@ -360,7 +360,7 @@ fun AppRoot(settings: Settings, deepLink: MutableState<String?>) {
             composable(
                 "schedule?day={day}",
                 arguments = listOf(navArgument("day") { type = NavType.LongType; defaultValue = -1L }),
-            ) { com.dasein.poryadok.ui.schedule.ScheduleScreen(nav, it.long("day")) }
+            ) { CalendarScreen(nav, 5, it.long("day")) { nav.popBackStack() } }
             composable(Routes.HABITS) { HabitsScreen(nav) }
             composable("habit/{id}", arguments = listOf(navArgument("id") { type = NavType.LongType })) {
                 HabitDetailScreen(nav, it.long("id"))
@@ -552,8 +552,8 @@ private object LayoutGuard { var lastFix = 0L }
  */
 private fun Modifier.editorModeHold(): Modifier = pointerInput(Unit) {
     awaitEachGesture {
-        val down = awaitFirstDown(requireUnconsumed = false, pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial)
-        if (com.dasein.poryadok.data.UiTexts.editorMode.value) return@awaitEachGesture
+        val down = awaitFirstDown(requireUnconsumed = false, pass = androidx.compose.ui.input.pointer.PointerEventPass.Final)
+        if (down.isConsumed || com.dasein.poryadok.data.UiTexts.editorMode.value) return@awaitEachGesture
         val slop = viewConfiguration.touchSlop * 2
         val released = withTimeoutOrNull(3000L) {
             while (true) {
@@ -567,7 +567,7 @@ private fun Modifier.editorModeHold(): Modifier = pointerInput(Unit) {
         if (released == null) {
             com.dasein.poryadok.data.UiTexts.setEditorMode(true)
             runCatching {
-                android.widget.Toast.makeText(com.dasein.poryadok.Graph.app, "Режим редактора: удерживайте текст 1 секунду, чтобы изменить его", android.widget.Toast.LENGTH_LONG).show()
+                android.widget.Toast.makeText(com.dasein.poryadok.Graph.app, "Режим редактора: удерживайте кнопку или текст, чтобы изменить его", android.widget.Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -581,7 +581,7 @@ private fun EditorModeStrip() {
             .windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.statusBars).padding(start = 14.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text("✎ Режим редактора: удерживайте текст 1 секунду", Modifier.weight(1f), fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
+        Text("✎ Режим редактора: удерживайте кнопку или текст", Modifier.weight(1f), fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
         com.dasein.poryadok.ui.common.TextButton(onClick = { com.dasein.poryadok.data.UiTexts.setEditorMode(false) }) { Text("Выключить", fontSize = 12.sp) }
     }
 }
@@ -597,7 +597,7 @@ internal fun RowScope.TabButton(t: Tab, selected: Boolean, onClick: () -> Unit, 
     val primary = if (spooky) Color(0xFFC9F05A) else if (holiday) Color(0xFFF2C760) else MaterialTheme.colorScheme.primary
     Column(
         Modifier.weight(1f).height(52.dp).semantics { this.selected = selected }.clip(RoundedCornerShape(14.dp))
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick, onLongClickLabel = "Изменить раздел"),
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick.takeIf { com.dasein.poryadok.data.UiTexts.editorMode.value }, onLongClickLabel = "Изменить раздел"),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {

@@ -7,6 +7,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
@@ -234,94 +235,83 @@ fun ScheduleHomeCard(nav: NavHostController) {
 
 /** Раздел «Расписание»: день по группам (с событиями, днями рождения, праздниками и задачами) и «Распорядок» — свой шаблон дня. */
 @Composable
-fun ScheduleScreen(nav: NavHostController, startDay: Long) {
+internal fun SchedulePage(nav: NavHostController, day: Long, onDay: (Long) -> Unit,
+    addMenu: Boolean, dismissMenu: () -> Unit) {
     val extra = LocalExtra.current
-    var day by remember { mutableStateOf(if (startDay >= 0) startDay else Dates.today()) }
-    var tab by remember { mutableStateOf(0) }
+    var tab by rememberSaveable { mutableStateOf(0) }
     var pickDate by remember { mutableStateOf(false) }
-    var addMenu by remember { mutableStateOf(false) }
     var editRoutine by remember { mutableStateOf<ScheduleItem?>(null) }
     var editDay by remember { mutableStateOf<CustomDay?>(null) }
     val (plan, routine) = planOf(day)
     val custom by observe(emptyList()) { Graph.days.customDays() }
     val goals by observe(emptyList()) { Graph.dao.goals() }
     val today = Dates.today()
-    Screen(
-        title = "Расписание",
-        onBack = { nav.popBackStack() },
-        fab = {
-            FloatingActionButton(
-                elevation = com.dasein.poryadok.ui.common.fabElevation(), onClick = { addMenu = true }, containerColor = com.dasein.poryadok.ui.common.fabColor(),
-            ) { Icon(Icons.Default.Add, "Добавить") }
-        },
-    ) { pad ->
-        LazyColumn(Modifier.cardViewport(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = pad.calculateTopPadding(), bottom = pad.calculateBottomPadding() + 96.dp)) {
-            item(key = "tabs") { Gap(8.dp); Segments(listOf(0 to "День", 1 to "Распорядок"), tab, { tab = it }) }
-            if (tab == 0) {
-                item(key = "nav") {
-                    Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(onClick = { day -= 1 }) { Icon(Icons.Default.ChevronLeft, "Назад") }
-                        TextButton(onClick = { pickDate = true }, modifier = Modifier.weight(1f)) {
-                            Text("${Dates.weekdayShort(day)}, ${Dates.full(day)}" + if (day == today) " · сегодня" else "", fontWeight = FontWeight.SemiBold)
-                        }
-                        IconButton(onClick = { day += 1 }) { Icon(Icons.Default.ChevronRight, "Вперёд") }
+    LazyColumn(Modifier.cardViewport(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp)) {
+        item(key = "tabs") { Gap(8.dp); Segments(listOf(0 to "День", 1 to "Распорядок"), tab, { tab = it }) }
+        if (tab == 0) {
+            item(key = "nav") {
+                Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = { onDay(day - 1) }) { Icon(Icons.Default.ChevronLeft, "Назад") }
+                    TextButton(onClick = { pickDate = true }, modifier = Modifier.weight(1f)) {
+                        Text("${Dates.weekdayShort(day)}, ${Dates.full(day)}" + if (day == today) " · сегодня" else "", fontWeight = FontWeight.SemiBold)
                     }
-                    if (day != today) TextButton(onClick = { day = today }) { Text(btnLabel("К сегодняшнему дню")) }
+                    IconButton(onClick = { onDay(day + 1) }) { Icon(Icons.Default.ChevronRight, "Вперёд") }
                 }
-                item(key = "plan") {
-                    if (plan.isEmpty) {
-                        Text("На этот день ничего нет. Составьте распорядок во вкладке «Распорядок» или добавьте событие, день рождения, праздник или задачу кнопкой «+».", color = extra.dim, modifier = Modifier.padding(vertical = 24.dp))
-                    } else PlanRows(plan, day == today) { r ->
-                        when (r.source) {
-                            Schedule.Source.ROUTINE -> editRoutine = routine.firstOrNull { it.id == r.id }
-                            Schedule.Source.EVENT -> nav.navigate(Routes.event(r.id, day))
-                            Schedule.Source.DAY -> editDay = custom.firstOrNull { it.id == r.id }
-                            Schedule.Source.TASK -> nav.navigate(Routes.task(r.id, day))
-                        }
+                if (day != today) TextButton(onClick = { onDay(today) }) { Text(btnLabel("К сегодняшнему дню")) }
+            }
+            item(key = "plan") {
+                if (plan.isEmpty) {
+                    Text("На этот день ничего нет. Составьте распорядок во вкладке «Распорядок» или добавьте событие, день рождения, праздник или задачу кнопкой «+».", color = extra.dim, modifier = Modifier.padding(vertical = 24.dp))
+                } else PlanRows(plan, day == today) { r ->
+                    when (r.source) {
+                        Schedule.Source.ROUTINE -> editRoutine = routine.firstOrNull { it.id == r.id }
+                        Schedule.Source.EVENT -> nav.navigate(Routes.event(r.id, day))
+                        Schedule.Source.DAY -> editDay = custom.firstOrNull { it.id == r.id }
+                        Schedule.Source.TASK -> nav.navigate(Routes.task(r.id, day))
                     }
                 }
-                item(key = "hint") {
-                    Hint("schedule_day", "В расписание попадают: ваш распорядок, события календаря, дни рождения и праздники, у которых включено «Показывать в расписании», и задачи со сроком на этот день. Задачу можно отметить прямо здесь.", Modifier.padding(top = 14.dp))
-                }
-            } else {
-                item(key = "routine") {
+            }
+            item(key = "hint") {
+                Hint("schedule_day", "В расписание попадают: ваш распорядок, события календаря, дни рождения и праздники, у которых включено «Показывать в расписании», и задачи со сроком на этот день. Задачу можно отметить прямо здесь.", Modifier.padding(top = 14.dp))
+            }
+        } else {
+            item(key = "routine") {
+                Gap(10.dp)
+                if (routine.isEmpty()) {
+                    Text("Распорядок дня — то, что повторяется каждую неделю: подъём, работа, обед, сон. Он показывается в расписании каждого подходящего дня.", color = extra.dim, fontSize = 14.sp)
                     Gap(10.dp)
-                    if (routine.isEmpty()) {
-                        Text("Распорядок дня — то, что повторяется каждую неделю: подъём, работа, обед, сон. Он показывается в расписании каждого подходящего дня.", color = extra.dim, fontSize = 14.sp)
-                        Gap(10.dp)
-                        Button(onClick = { io { Schedule.sample().forEach { Graph.days.upsertScheduleItem(it) } } }, modifier = Modifier.fillMaxWidth()) { Text(btnLabel("Заполнить примером")) }
-                        Gap(6.dp)
-                    }
-                    routine.sortedBy { it.startMin }.forEach { it ->
-                        val row = Schedule.Row(
-                            Schedule.Source.ROUTINE, it.id, it.title, it.startMin, it.endMin, it.must, it.kind, icon = it.icon, argb = if (it.color != 0) it.color else (Schedule.KIND_COLORS[it.kind] ?: 0xFF9A9A9A.toInt()), bgArgb = it.bg,
-                            subtitle = daysText(it.days) + (it.goalId?.let { g -> goals.firstOrNull { x -> x.id == g }?.title }?.let { t -> " · цель: $t" } ?: "") + if (!it.active) " · выключено" else "",
-                        )
-                        SchedRow(row, false, onClick = { editRoutine = it })
-                    }
-                    Gap(8.dp)
-                    OutlinedButton(onClick = { editRoutine = ScheduleItem(title = "", startMin = 9 * 60, endMin = 10 * 60) }, modifier = Modifier.fillMaxWidth()) { Text(btnLabel("+ пункт распорядка")) }
+                    Button(onClick = { io { Schedule.sample().forEach { Graph.days.upsertScheduleItem(it) } } }, modifier = Modifier.fillMaxWidth()) { Text(btnLabel("Заполнить примером")) }
+                    Gap(6.dp)
                 }
+                routine.sortedBy { it.startMin }.forEach { it ->
+                    val row = Schedule.Row(
+                        Schedule.Source.ROUTINE, it.id, it.title, it.startMin, it.endMin, it.must, it.kind, icon = it.icon, argb = if (it.color != 0) it.color else (Schedule.KIND_COLORS[it.kind] ?: 0xFF9A9A9A.toInt()), bgArgb = it.bg,
+                        subtitle = daysText(it.days) + (it.goalId?.let { g -> goals.firstOrNull { x -> x.id == g }?.title }?.let { t -> " · цель: $t" } ?: "") + if (!it.active) " · выключено" else "",
+                    )
+                    SchedRow(row, false, onClick = { editRoutine = it })
+                }
+                Gap(8.dp)
+                OutlinedButton(onClick = { editRoutine = ScheduleItem(title = "", startMin = 9 * 60, endMin = 10 * 60) }, modifier = Modifier.fillMaxWidth()) { Text(btnLabel("+ пункт распорядка")) }
             }
         }
     }
-    if (pickDate) DatePickDialog(day, { pickDate = false }, { it?.let { d -> day = d } }, allowClear = false)
+    if (pickDate) DatePickDialog(day, { pickDate = false }, { it?.let { d -> onDay(d) } }, allowClear = false)
     editRoutine?.let { RoutineDialog(it, goals) { editRoutine = null } }
     editDay?.let { CustomDayDialog(it) { editDay = null } }
     if (addMenu) {
         AlertDialog(
-            onDismissRequest = { addMenu = false },
+            onDismissRequest = { dismissMenu() },
             title = { Text("Добавить") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { addMenu = false; tab = 1; editRoutine = ScheduleItem(title = "", startMin = 9 * 60, endMin = 10 * 60) }, modifier = Modifier.fillMaxWidth()) { Text(btnLabel("Пункт распорядка")) }
-                    OutlinedButton(onClick = { addMenu = false; nav.navigate(Routes.event(0, day)) }, modifier = Modifier.fillMaxWidth()) { Text(btnLabel("Событие")) }
-                    OutlinedButton(onClick = { addMenu = false; val d = Dates.day(day); editDay = CustomDay(name = "", month = d.monthValue, day = d.dayOfMonth, kind = DayKindTag.BIRTHDAY, inSchedule = true) }, modifier = Modifier.fillMaxWidth()) { Text(btnLabel("День рождения")) }
-                    OutlinedButton(onClick = { addMenu = false; val d = Dates.day(day); editDay = CustomDay(name = "", month = d.monthValue, day = d.dayOfMonth, kind = DayKindTag.HOLIDAY, inSchedule = true) }, modifier = Modifier.fillMaxWidth()) { Text(btnLabel("Свой праздник")) }
-                    OutlinedButton(onClick = { addMenu = false; nav.navigate(Routes.task(0, day)) }, modifier = Modifier.fillMaxWidth()) { Text(btnLabel("Задача на этот день")) }
+                    OutlinedButton(onClick = { dismissMenu(); tab = 1; editRoutine = ScheduleItem(title = "", startMin = 9 * 60, endMin = 10 * 60) }, modifier = Modifier.fillMaxWidth()) { Text(btnLabel("Пункт распорядка")) }
+                    OutlinedButton(onClick = { dismissMenu(); nav.navigate(Routes.event(0, day)) }, modifier = Modifier.fillMaxWidth()) { Text(btnLabel("Событие")) }
+                    OutlinedButton(onClick = { dismissMenu(); val d = Dates.day(day); editDay = CustomDay(name = "", month = d.monthValue, day = d.dayOfMonth, kind = DayKindTag.BIRTHDAY, inSchedule = true) }, modifier = Modifier.fillMaxWidth()) { Text(btnLabel("День рождения")) }
+                    OutlinedButton(onClick = { dismissMenu(); val d = Dates.day(day); editDay = CustomDay(name = "", month = d.monthValue, day = d.dayOfMonth, kind = DayKindTag.HOLIDAY, inSchedule = true) }, modifier = Modifier.fillMaxWidth()) { Text(btnLabel("Свой праздник")) }
+                    OutlinedButton(onClick = { dismissMenu(); nav.navigate(Routes.task(0, day)) }, modifier = Modifier.fillMaxWidth()) { Text(btnLabel("Задача на этот день")) }
                 }
             },
-            confirmButton = { TextButton(onClick = { addMenu = false }) { Text(btnLabel("Закрыть")) } },
+            confirmButton = { TextButton(onClick = { dismissMenu() }) { Text(btnLabel("Закрыть")) } },
         )
     }
 }

@@ -19,6 +19,7 @@ import com.dasein.poryadok.logic.Fridge
 // Тот же набор иллюстраций, что у блюд в каталоге.
 private enum class ProductArt(val asset: String? = null) {
     MILK("mixed/90"),
+    PANCAKES("vbreakfast/023"),
     CURD("protein/02"),
     EGG("protein/07"),
     FISH("protein/08"),
@@ -49,6 +50,7 @@ private fun productArt(name: String): ProductArt {
     val n = Fridge.norm(name)
     fun has(vararg words: String) = words.any { it in n }
     return when {
+        has("блины","блинчик","панкейк") -> ProductArt.PANCAKES
         has("ребрыш","ребра","ребер") -> ProductArt.RIBS
         has("сливочное масло","масло сливоч","топленое масло","масло топлен") -> ProductArt.BUTTER
         has("масло") -> ProductArt.OIL

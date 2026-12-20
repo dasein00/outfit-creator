@@ -130,13 +130,17 @@ fun IconButton(
     interactionSource: MutableInteractionSource? = null, content: @Composable () -> Unit,
 ) {
     val source = interactionSource ?: remember { MutableInteractionSource() }
-    androidx.compose.material3.IconButton(onClick, modifier, enabled, colors, source) {
-        if (isEclipse) {
-            Box(Modifier.size(34.dp).pressFeedback(source, .95f)
-                .eclipseFinish(enabled = enabled, subtle = true), contentAlignment = androidx.compose.ui.Alignment.Center) {
-                content()
-            }
-        } else content()
+    val (holder, action) = rememberHolderModifier(modifier, enabled, drawLight = !isEclipse)
+    CompositionLocalProvider(LocalLabelHolder provides holder) {
+        androidx.compose.material3.IconButton(onClick, action, enabled, colors, source) {
+            if (isEclipse) {
+                Box(Modifier.size(34.dp).pressFeedback(source, .95f)
+                    .then(if (enabled) Modifier.buttonLight(holder, androidx.compose.foundation.shape.CircleShape) else Modifier)
+                    .eclipseFinish(enabled = enabled, subtle = true), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                    content()
+                }
+            } else content()
+        }
     }
 }
 
@@ -152,9 +156,12 @@ fun FloatingActionButton(
     val source = interactionSource ?: remember { MutableInteractionSource() }
     val minimal = isEclipse
     val style = if (minimal) modifier.pressFeedback(source).eclipseFinish(shape, solid = true) else modifier
-    androidx.compose.material3.FloatingActionButton(onClick, style.size(48.dp), shape,
-        if (minimal) Color.Transparent else containerColor,
-        if (minimal) MaterialTheme.colorScheme.onPrimary else contentColor, elevation, source, content)
+    val (holder, action) = rememberHolderModifier(style.size(48.dp), true, shape)
+    CompositionLocalProvider(LocalLabelHolder provides holder) {
+        androidx.compose.material3.FloatingActionButton(onClick, action, shape,
+            if (minimal) Color.Transparent else containerColor,
+            if (minimal) MaterialTheme.colorScheme.onPrimary else contentColor, elevation, source, content)
+    }
 }
 
 @Composable

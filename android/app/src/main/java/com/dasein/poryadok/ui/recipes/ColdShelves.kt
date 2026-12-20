@@ -14,6 +14,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.*
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -28,30 +29,66 @@ import com.dasein.poryadok.ui.theme.LocalExtra
 internal fun ColdShelves(
     stock: List<StockItem>, selected: Set<Long>, today: Long, editMode: Boolean,
     onAdd: (Int) -> Unit, onEdit: (StockItem) -> Unit, onPick: (StockItem) -> Unit,
-    products: List<FoodProduct> = emptyList(),
+    products: List<FoodProduct> = emptyList(), drag: ShelfDrag? = null,
 ) {
-    val split = remember(stock) { stock.partition { it.shelf in Kitchen.CABINET..Kitchen.shelves.lastIndex } }
-    ShelfUnit(split.second, selected, today, editMode, onAdd, onEdit, onPick, products, cabinet = false)
-    Gap(16.dp)
-    ShelfUnit(split.first, selected, today, editMode, onAdd, onEdit, onPick, products, cabinet = true)
+    val groups = remember(stock) { stock.groupBy {
+        val shelf = it.shelf.takeIf { index -> index in Kitchen.shelves.indices } ?: 3
+        when {
+            shelf >= Kitchen.FREEZER -> Kitchen.FREEZER
+            shelf >= Kitchen.CABINET -> Kitchen.CABINET
+            else -> 0
+        }
+    } }
+    listOf(0, Kitchen.FREEZER, Kitchen.CABINET).forEach { unit ->
+        if (unit != 0) Gap(if (unit == Kitchen.FREEZER) 5.dp else 16.dp)
+        ShelfUnit(groups[unit].orEmpty(), selected, today, editMode, onAdd, onEdit, onPick, products, unit, drag)
+    }
+}
+
+@Composable
+private fun FrostMark(ink: Color) {
+    Canvas(Modifier.size(24.dp)) {
+        val r = size.minDimension * .45f
+        repeat(6) { i ->
+            val theta = i * Math.PI / 3
+            val v = Offset(kotlin.math.sin(theta).toFloat(), kotlin.math.cos(theta).toFloat())
+            val branch = Offset(v.y, -v.x) * (.21f * r)
+            fun line(a: Offset, b: Offset) = drawLine(ink,a,b,1.55.dp.toPx(), StrokeCap.Round)
+            line(center, center + v * r)
+            val elbow = center + v * (r * .54f)
+            line(elbow, center + v * (r * .77f) + branch)
+            line(elbow, center + v * (r * .77f) - branch)
+        }
+    }
 }
 
 @Composable
 private fun ShelfUnit(
     stock: List<StockItem>, selected: Set<Long>, today: Long, editMode: Boolean,
     onAdd: (Int) -> Unit, onEdit: (StockItem) -> Unit, onPick: (StockItem) -> Unit,
-    products: List<FoodProduct>, cabinet: Boolean,
+    products: List<FoodProduct>, unit: Int, drag: ShelfDrag?,
 ) {
+    val cabinet = unit == Kitchen.CABINET
+    val freezer = unit == Kitchen.FREEZER
+    val range = when {
+        freezer -> Kitchen.FREEZER..Kitchen.shelves.lastIndex
+        cabinet -> Kitchen.CABINET until Kitchen.FREEZER
+        else -> 0 until Kitchen.CABINET
+    }
     val columns = Kitchen.SLOTS
     val scaleFactor = LocalConfiguration.current.fontScale
     val dark = LocalExtra.current.dark
-    val ink = if (cabinet) (if (dark) Color(0xFFFFEFDA) else Color(0xFF432C19))
+    val ink = if (freezer) (if (dark) Color(0xFFECFAFF) else Color(0xFF103858))
+        else if (cabinet) (if (dark) Color(0xFFFFEFDA) else Color(0xFF432C19))
         else if (dark) Color(0xFFEAF7FF) else Color(0xFF173344)
-    val rail = if (cabinet) (if (dark) Color(0xFF815E43) else Color(0xFFC79462))
+    val rail = if (freezer) (if (dark) Color(0xFF4898CB) else Color(0xFF6EAEDE))
+        else if (cabinet) (if (dark) Color(0xFF815E43) else Color(0xFFC79462))
         else if (dark) Color(0xFF6D8493) else Color(0xFFA1B7C4)
-    val wall = if (cabinet) (if (dark) Color(0xFF38281F) else Color(0xFFF0D8B9))
+    val wall = if (freezer) (if (dark) Color(0xFF102C49) else Color(0xFFC8E7FF))
+        else if (cabinet) (if (dark) Color(0xFF38281F) else Color(0xFFF0D8B9))
         else if (dark) Color(0xFF243542) else Color(0xFFE5F0F5)
-    val glow = if (cabinet) (if (dark) Color(0xFF684831) else Color(0xFFFFF1D9))
+    val glow = if (freezer) (if (dark) Color(0xFF275A83) else Color(0xFFF4FDFF))
+        else if (cabinet) (if (dark) Color(0xFF684831) else Color(0xFFFFF1D9))
         else if (dark) Color(0xFF3B5867) else Color(0xFFF9FCFD)
     val rim = Brush.horizontalGradient(listOf(rail,glow,rail,wall,glow,rail))
     val shell = RoundedCornerShape(24.dp)
@@ -64,20 +101,26 @@ private fun ShelfUnit(
         }) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp,vertical = 11.dp),
             verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
-            if (cabinet) Text("Шкафчик", fontWeight = FontWeight.SemiBold, fontSize = 16.sp, color = ink)
+            if (freezer) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FrostMark(ink)
+                Text("Морозильник", fontWeight = FontWeight.SemiBold, fontSize = 16.sp, color = ink)
+            }
+            else if (cabinet) Text("Шкафчик", fontWeight = FontWeight.SemiBold, fontSize = 16.sp, color = ink)
             else Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                 repeat(7) { Box(Modifier.size(3.dp,12.dp).clip(RoundedCornerShape(2.dp)).background(ink.copy(.25f))) }
             }
-            if (!cabinet) Box(Modifier.fillMaxWidth(.56f).height(7.dp).clip(RoundedCornerShape(7.dp))
+            if (!cabinet && !freezer) Box(Modifier.fillMaxWidth(.56f).height(7.dp).clip(RoundedCornerShape(7.dp))
                 .background(Brush.verticalGradient(listOf(Color(0xFFA6DAED),Color.White,Color(0xFFE1FAFF)))))
             Text("${stock.size} поз.",fontSize=11.sp,fontWeight=FontWeight.Medium,color=ink)
         }
         Kitchen.shelves.forEachIndexed { index, title ->
-            if ((index >= Kitchen.CABINET) != cabinet) return@forEachIndexed
+            if (index !in range) return@forEachIndexed
             val rows = stock.filter { (it.shelf.takeIf { shelf -> shelf in Kitchen.shelves.indices } ?: 3) == index }
-            val emptySlots = Kitchen.capacity(index, rows.size) - rows.size
-            val slots: List<StockItem?> = rows + List(emptySlots) { null }
-            Column(Modifier.fillMaxWidth().drawBehind {
+            val slots = remember(index, rows) { Kitchen.slots(index, rows) }
+            val panel = if (freezer) Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
+                .clip(RoundedCornerShape(14.dp)).background(glow.copy(.42f))
+                .border(1.dp, Color.White.copy(.42f), RoundedCornerShape(14.dp)) else Modifier
+            Column(Modifier.fillMaxWidth().then(panel).drawBehind {
                 drawRect(Brush.verticalGradient(listOf(glow,Color.Transparent),endY=62.dp.toPx()))
                 drawRect(Brush.horizontalGradient(0f to Color.Black.copy(.12f),.08f to Color.Transparent,
                     .92f to Color.Transparent,1f to Color.Black.copy(.12f)))
@@ -90,13 +133,19 @@ private fun ShelfUnit(
                             .padding(horizontal=10.dp, vertical=8.dp), color=ink, fontWeight=FontWeight.SemiBold,fontSize=13.sp)
                     }
                 }
-                slots.chunked(columns).forEach { row ->
+                slots.chunked(columns).forEachIndexed { rowIndex, row ->
                     BoxWithConstraints(Modifier.fillMaxWidth()) {
                         val rowWidth = maxOf(maxWidth, (columns * maxOf(54f, 50f * scaleFactor) + 24f).dp)
                         Row(Modifier.horizontalScroll(rememberScrollState()).width(rowWidth)
                             .padding(horizontal=8.dp), horizontalArrangement=Arrangement.spacedBy(2.dp)) {
-                            row.forEach { item ->
-                                Box(Modifier.weight(1f),contentAlignment=Alignment.Center) {
+                            row.forEachIndexed { column, item ->
+                                val place = ShelfPlace(index, rowIndex * columns + column)
+                                DisposableEffect(drag, place) { onDispose { drag?.forget(place) } }
+                                val highlighted = drag?.target == place
+                                Box(Modifier.weight(1f).onGloballyPositioned { drag?.register(place, it, item) }
+                                    .graphicsLayer { alpha = if (item != null && drag?.lifted?.id == item.id) .34f else 1f }
+                                    .background(if (highlighted) ink.copy(.18f) else Color.Transparent, RoundedCornerShape(12.dp)),
+                                    contentAlignment=Alignment.Center) {
                                     if (item == null) {
                                         Box(Modifier.fillMaxWidth().height(83.dp).semantics { contentDescription = "Добавить на полку «$title»" }
                                             .clip(RoundedCornerShape(10.dp)).clickable { onAdd(index) },contentAlignment=Alignment.Center) {
@@ -122,9 +171,12 @@ private fun ShelfUnit(
                                         Column(Modifier.fillMaxWidth().heightIn(min=83.dp).clip(RoundedCornerShape(12.dp))
                                             .background(if(mark) focus.copy(.13f) else Color.Transparent)
                                             .border(1.dp, if(mark || expired) edge.copy(.66f) else Color.Transparent, RoundedCornerShape(12.dp))
-                                            .semantics { this.selected = mark; contentDescription = "${item.name}, $label" }
-                                            .combinedClickable(
-                                                onLongClickLabel = "Изменить", onLongClick = {onEdit(item)},
+                                            .semantics {
+                                                this.selected = mark
+                                                contentDescription = "${item.name}, $label"
+                                                onLongClick("Изменить") { onEdit(item); true }
+                                            }
+                                            .clickable(
                                                 onClickLabel=if(editMode || expired) "Изменить" else "Выбрать для блюда",
                                                 onClick = { if(editMode || expired) onEdit(item) else onPick(item) })
                                             .padding(horizontal=3.dp,vertical=3.dp),
@@ -148,7 +200,14 @@ private fun ShelfUnit(
                             }
                         }
                     }
-                    Canvas(Modifier.fillMaxWidth().height(12.dp)) {
+                    if (freezer) {
+                        Box(Modifier.fillMaxWidth().height(15.dp)
+                            .background(Brush.verticalGradient(listOf(Color.White.copy(.06f),rail.copy(.36f),glow))),
+                            contentAlignment = Alignment.Center) {
+                            Box(Modifier.fillMaxWidth(.26f).height(4.dp).clip(RoundedCornerShape(3.dp))
+                                .background(ink.copy(.34f)))
+                        }
+                    } else Canvas(Modifier.fillMaxWidth().height(12.dp)) {
                         val h=size.height
                         val w=size.width
                         val deck=Path().apply { moveTo(w*.055f,0f); lineTo(w*.945f,0f);lineTo(w,h*.5f);lineTo(0f,h*.5f);close() }

@@ -26,9 +26,34 @@ class KitchenTest {
         assertEquals(6, Kitchen.shelf("Мука рисовая"))
         assertEquals(6, Kitchen.shelf("Оливковое масло"))
         assertEquals(0, Kitchen.shelf("Сливочное масло"))
-        assertEquals(3, Kitchen.shelf("Перец замороженный"))
+        assertEquals(9, Kitchen.shelf("Перец замороженный"))
         assertEquals(5, Kitchen.legacyShelf("Паприка", "Бакалея"))
         assertEquals(3, Kitchen.shelf("Тофу"))
+    }
+
+    @Test fun freezerTakesPreparedFoodsAndFrozenPurchases() {
+        assertEquals(7, Kitchen.shelf("Фарш куриный", "Мясо"))
+        assertEquals(7, Kitchen.shelf("Говяжий фарш"))
+        assertEquals(8, Kitchen.shelf("Блины с фаршем"))
+        assertEquals(8, Kitchen.shelf("Пельмени домашние"))
+        assertEquals(9, Kitchen.shelf("Ягоды", "Заморозка"))
+        assertEquals(9, Kitchen.shelf("Заготовки"))
+        assertEquals(1, Kitchen.shelf("Филе индейки"))
+        assertEquals(7, Kitchen.movedToFreezer("Фарш", "Мясо", 1))
+        assertEquals(4, Kitchen.movedToFreezer("Фарш", "Мясо", 4))
+    }
+
+    @Test fun dragCanReachSecondRowAndDoesNotReplaceOtherStock() {
+        val batch = StockItem(1, "Тофу", 120.0, "г", 3, 42L)
+        val rows = listOf(batch, StockItem(2, "Корица", shelf = 5))
+        val moved = Kitchen.placement(rows, 1, 3, 8)!!
+        assertEquals(batch.copy(position = 8), moved)
+        assertEquals(moved, Kitchen.slots(3, listOf(moved))[8])
+        assertEquals(batch.copy(position = 1, shelf = 5), Kitchen.placement(rows, 1, 5, 0))
+        assertNull(Kitchen.placement(rows, 1, -1, 0))
+        assertNull(Kitchen.placement(rows, 1, 8, 5))
+        val full = List(5) { StockItem(10L+it, "Ягоды", shelf=9) }
+        assertEquals(5, Kitchen.placement(full + batch, 1, 9, 0)?.position)
     }
 
     @Test fun fiveSlotsAndExtraShelf() {

@@ -101,24 +101,28 @@ import com.dasein.poryadok.ui.theme.Palette
 import java.time.YearMonth
 
 @Composable
-fun CalendarScreen(nav: NavHostController, initialTab: Int, onBack: (() -> Unit)? = null) {
+fun CalendarScreen(nav: NavHostController, initialTab: Int, startDay: Long = -1, onBack: (() -> Unit)? = null) {
     var tab by rememberSaveable(initialTab) { mutableStateOf(initialTab) }
     var addMenu by remember { mutableStateOf(false) }
     var newVacation by remember { mutableStateOf(false) }
     var editReminder by remember { mutableStateOf<Reminder?>(null) }
     var quickTask by remember { mutableStateOf(false) }
     var newDay by remember { mutableStateOf<String?>(null) }
-    var selected by rememberSaveable { mutableStateOf(Dates.today()) }
+    var selected by rememberSaveable(startDay) { mutableStateOf(startDay.takeIf { it >= 0 } ?: Dates.today()) }
+    var scheduleMenu by remember { mutableStateOf(false) }
+    val sections = rememberSectionPages(listOf(0, 1, 3, 4, 2, 5), tab, { tab = it })
     Screen(
         title = "Календарь",
         onBack = onBack,
         actions = {
-            IconButton(onClick = { nav.navigate(com.dasein.poryadok.ui.more.LIKES_ROUTE) }) { Text(btnLabel("♥"), fontSize = 20.sp, color = com.dasein.poryadok.ui.common.LikeGreen) }
+            IconButton(onClick = { nav.navigate(com.dasein.poryadok.ui.more.LIKES_ROUTE) }) { Text(btnLabel("♥"), fontSize = 20.sp, color =
+                com.dasein.poryadok.ui.theme.Look.readable(MaterialTheme.colorScheme.primary,
+                    MaterialTheme.colorScheme.background, 4.5f)) }
             IconButton(onClick = { selected = Dates.today() }) { Icon(Icons.Default.Today, "Сегодня") }
         },
         fab = {
             Box {
-                FloatingActionButton(elevation = com.dasein.poryadok.ui.common.fabElevation(), onClick = { addMenu = true }, containerColor = com.dasein.poryadok.ui.common.fabColor()) {
+                FloatingActionButton(elevation = com.dasein.poryadok.ui.common.fabElevation(), onClick = { if (sections.visible == 5) scheduleMenu = true else addMenu = true }, containerColor = com.dasein.poryadok.ui.common.fabColor()) {
                     Icon(Icons.Default.Add, "Добавить")
                 }
                 DropdownMenu(expanded = addMenu, onDismissRequest = { addMenu = false }) {
@@ -136,17 +140,23 @@ fun CalendarScreen(nav: NavHostController, initialTab: Int, onBack: (() -> Unit)
         },
     ) { pad ->
         Column(Modifier.padding(pad)) {
-            val sections = rememberSectionPages(listOf(0, 2, 3, 4, 1), tab, { tab = it })
             androidx.compose.material3.ScrollableTabRow(
                 selectedTabIndex = sections.index,
                 indicator = { TabMark(it, sections.pager) },
                 containerColor = MaterialTheme.colorScheme.background, edgePadding = 8.dp,
             ) {
-                Tab(sections.visible == 0, onClick = { sections.onTap(0) }, text = { Text(btnLabel("Месяц"), fontSize = 13.sp, maxLines = 1) })
-                Tab(sections.visible == 2, onClick = { sections.onTap(2) }, text = { Text(btnLabel("Праздники"), fontSize = 13.sp, maxLines = 1) })
-                Tab(sections.visible == 3, onClick = { sections.onTap(3) }, text = { Text(btnLabel("История"), fontSize = 13.sp, maxLines = 1) })
-                Tab(sections.visible == 4, onClick = { sections.onTap(4) }, text = { Text(btnLabel("Культура"), fontSize = 13.sp, maxLines = 1) })
-                Tab(sections.visible == 1, onClick = { sections.onTap(1) }, text = { Text(btnLabel("Напоминалки"), fontSize = 13.sp, maxLines = 1, softWrap = false) })
+                sections.values.forEach { id ->
+                    val label = when (id) {
+                        0 -> "Месяц"
+                        1 -> "Напоминалки"
+                        2 -> "Праздники"
+                        3 -> "История"
+                        4 -> "Культура"
+                        else -> "Расписание"
+                    }
+                    Tab(sections.visible == id, onClick = { sections.onTap(id) },
+                        text = { Text(btnLabel(label), fontSize = 13.sp, maxLines = 1, softWrap = false) })
+                }
             }
             SectionPager(sections) { page ->
                 when (page) {
@@ -154,6 +164,7 @@ fun CalendarScreen(nav: NavHostController, initialTab: Int, onBack: (() -> Unit)
                     2 -> HolidaysTab(nav, selected, onSelect = { selected = it })
                     3 -> HistoryTab(selected)
                     4 -> CultureTab(selected)
+                    5 -> com.dasein.poryadok.ui.schedule.SchedulePage(nav, selected, { selected = it }, scheduleMenu) { scheduleMenu = false }
                     else -> RemindersList(onEdit = { editReminder = it })
                 }
             }

@@ -18,17 +18,56 @@ data class StockItem(
     val unit: String = "",
     val shelf: Int = 0,
     val expires: Long? = null,
+    val position: Int? = null,
 ) {
     fun expired(today: Long) = expires != null && expires < today
 }
 
 object Kitchen {
     const val CABINET = 4
+    const val FREEZER = 7
     const val SLOTS = 5
     val shelves = listOf("Молочное и яйца", "Мясо и рыба", "Овощи и фрукты", "Прочее",
-        "Крупы и макароны", "Специи и приправы", "Бакалея")
+        "Крупы и макароны", "Специи и приправы", "Бакалея",
+        "Фарш и мясо", "Блины и полуфабрикаты", "Другие заготовки")
 
     fun capacity(index: Int, count: Int) = maxOf(if (index == 3) 2 else 1, (count + SLOTS - 1) / SLOTS) * SLOTS
+
+    /** A manually placed batch keeps its slot even when other batches are consumed. */
+    fun slots(index: Int, rows: List<StockItem>): List<StockItem?> {
+        val count = capacity(index, rows.size)
+        val slots = MutableList<StockItem?>(count) { null }
+        val loose = mutableListOf<StockItem>()
+        for (row in rows.sortedBy { it.id }) {
+            val p = row.position
+            if (p != null && p in slots.indices && slots[p] == null) slots[p] = row
+            else loose += row
+        }
+        val rest = loose.iterator()
+        for (i in slots.indices) if (slots[i] == null && rest.hasNext()) slots[i] = rest.next()
+        return slots
+    }
+
+    fun placement(stock: List<StockItem>, id: Long, shelf: Int, position: Int): StockItem? {
+        val item = stock.firstOrNull { it.id == id } ?: return null
+        if (shelf !in shelves.indices) return null
+        val target = slots(shelf, stock.filter { it.shelf == shelf })
+        if (position !in target.indices || target[position]?.id == id) return null
+        val slot = if (target[position] == null) position else target.indices
+            .filter { target[it] == null }
+            .minByOrNull { kotlin.math.abs(it / SLOTS - position / SLOTS) * SLOTS + kotlin.math.abs(it % SLOTS - position % SLOTS) }
+            ?: if (item.shelf != shelf) target.size else return null
+        return item.copy(shelf = shelf, position = slot)
+    }
+
+    suspend fun move(id: Long, shelf: Int, position: Int) = Graph.extraDb.withTransaction {
+        val db = Graph.extra
+        placement(db.stockNow(), id, shelf, position)?.let { db.upsertStock(it) }
+        Unit
+    }
+
+    private val frozenMeat = Regex("""(?:^|[^а-я])фарш(?:$|[ауы]|[^а-я])""")
+    private val prepared = Regex("""(?:^|[^а-я])(блин(?:ы|чики|чик|ца|а|ов)?|пельмен[ьи]|вареник[и]?|манты|сырники|котлет[аы]|тефтел[ьи]|фрикадельк[аи]|голубц[ыа])(?:$|[^а-я])""")
 
     private val spices = Regex("""специ[ияй]|приправ|паприк|лавров|ванилин|куркум|кориандр|хмели|молот[аыо]я? (перец|специ)|перец молот|кориц|мускатн|орегано|карри|душист|сушен[а-я]* (чеснок|укроп|базилик|петрушка)|зира|кумин|шафран|розмарин|перец (черн|горош)|черный перец|^соль( |$)""")
     private val grains = Regex("""^(рис( |$)|греч|овсян|пшен[ои]|круп|булгур|киноа|перлов|кускус|макарон|спагетти|вермишел|лапша|чечевиц|манка|ячнев|хлопья)""")
@@ -51,7 +90,12 @@ object Kitchen {
     }
 
     fun shelf(name: String, category: String = ""): Int {
+        val n = Fridge.norm(name)
+        if (prepared.containsMatchIn(n)) return FREEZER + 1
+        if (frozenMeat.containsMatchIn(n)) return FREEZER
         val inferred = Kitchen.category(name)
+        if (category == "Заморозка" || inferred == "Заморозка" || "заготовк" in n || "полуфабрикат" in n)
+            return if (categories.first { it.first == "Мясо" }.second.containsMatchIn(n) && "заготовк" !in n) FREEZER else FREEZER + 2
         return when (category.takeUnless { it.isBlank() || it == "Другое" } ?: inferred) {
             "Молочные продукты" -> 0
             "Мясо", "Рыба" -> 1
@@ -65,6 +109,11 @@ object Kitchen {
             }
             else -> 3
         }
+    }
+
+    fun movedToFreezer(name: String, category: String, previous: Int): Int {
+        val destination = shelf(name, category)
+        return if (previous in 0..3 && destination >= FREEZER) destination else previous
     }
 
     fun legacyShelf(name: String, category: String): Int =
@@ -108,7 +157,7 @@ object Kitchen {
                     category = if (old.category != saved.category) saved.category else it.category))
             }
             db.stockNow().filter { same(it.name) }.forEach {
-                db.upsertStock(it.copy(name = name, shelf = if (it.shelf == shelf(old.name, old.category))
+                db.upsertStock(it.copy(name = name, shelf = if (it.position == null && it.shelf == shelf(old.name, old.category))
                     shelf(name, saved.category) else it.shelf))
             }
         }
@@ -154,7 +203,8 @@ object Kitchen {
                     (stock.amount + item.amount - current.amount).coerceAtLeast(0.0) else item.amount
                 if (remaining <= 0.0 && item.amount > 0) db.deleteStock(stock)
                 else db.upsertStock(updated.copy(id = stock.id, amount = remaining, expires = stock.expires,
-                    shelf = if (current.category == item.category && current.name == item.name) stock.shelf else updated.shelf))
+                    shelf = if (stock.position != null || current.category == item.category && current.name == item.name) stock.shelf else updated.shelf,
+                    position = stock.position))
             }
             db.upsertShopping(item.copy(bought = current.bought, stockId = current.stockId))
         }

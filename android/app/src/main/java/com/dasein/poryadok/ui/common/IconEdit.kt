@@ -71,6 +71,7 @@ val LocalIconEditable = compositionLocalOf { true }
 fun Modifier.iconLongPress(key: String): Modifier = pointerInput(key) {
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false)
+        if (!com.dasein.poryadok.data.UiTexts.editorMode.value) return@awaitEachGesture
         val slop = viewConfiguration.touchSlop
         val released = withTimeoutOrNull((viewConfiguration.longPressTimeoutMillis * 0.85).toLong()) {
             while (true) {

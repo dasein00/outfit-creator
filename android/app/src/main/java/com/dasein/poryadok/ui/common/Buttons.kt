@@ -1,6 +1,12 @@
 package com.dasein.poryadok.ui.common
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.animation.core.*
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.*
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -43,14 +49,21 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.abs
 
 /**
- * Кнопки приложения: удержание любой кнопки открывает правку — сменить иконку (если она есть) и название.
+ * Кнопки приложения: удержание в режиме редактора открывает правку — сменить иконку (если она есть) и название.
  * Название хранится в CustomNames под ключом «btn:<исходный текст>» и меняется везде, где стоит такая надпись.
  */
-class LabelHolder {
+class LabelHolder(val action: Boolean = false, val defaultLight: Boolean = false) {
     /** Исходная надпись кнопки (первый текст внутри). */
-    var label: String? = null
+    var label: String? by mutableStateOf(null)
     /** Иконка кнопки (исходный ключ, до замены). */
-    var icon: String? = null
+    var icon: String? by mutableStateOf(null)
+    var symbol: String? by mutableStateOf(null)
+    val lightKey: String? get() = if (!action) null else when {
+        label != null -> "halo:label:$label"
+        icon != null -> "halo:icon:$icon"
+        symbol != null -> "halo:action:$symbol"
+        else -> null
+    }
 }
 
 /** Кнопка, внутри которой рисуется содержимое: надпись и иконка сообщают ей о себе. */
@@ -66,10 +79,10 @@ fun btnLabel(text: String): String {
 }
 
 object LabelEdit {
-    data class Target(val label: String?, val icon: String?)
+    data class Target(val label: String?, val icon: String?, val lightKey: String?, val defaultLight: Boolean)
     val target = mutableStateOf<Target?>(null)
     /** Касание, которое уже взял самый внутренний редактируемый элемент (кнопка внутри карточки) — карточка его не трогает. */
-    internal var claimed: androidx.compose.ui.input.pointer.PointerId? = null
+    internal var claimed: Pair<androidx.compose.ui.input.pointer.PointerId, Long>? = null
 }
 
 /**
@@ -119,11 +132,10 @@ fun Modifier.labelLongPress(holder: LabelHolder): Modifier = pointerInput(holder
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false)
         // Внутренний элемент получает касание раньше внешнего: если он уже взял его, внешний молчит.
-        if (holder.label == null && holder.icon == null) return@awaitEachGesture
-        // В режиме редактора текстов удержание — правка текста (3 секунды), окно кнопки не мешает.
-        if (UiTexts.editorMode.value) return@awaitEachGesture
-        if (LabelEdit.claimed == down.id) return@awaitEachGesture
-        LabelEdit.claimed = down.id
+        if (!UiTexts.editorMode.value || holder.label == null && holder.icon == null && holder.lightKey == null) return@awaitEachGesture
+        val touch = down.id to down.uptimeMillis
+        if (LabelEdit.claimed == touch) return@awaitEachGesture
+        LabelEdit.claimed = touch
         val slop = viewConfiguration.touchSlop
         val released = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
             while (true) {
@@ -133,8 +145,8 @@ fun Modifier.labelLongPress(holder: LabelHolder): Modifier = pointerInput(holder
                 if (abs(c.position.x - down.position.x) > slop || abs(c.position.y - down.position.y) > slop) return@withTimeoutOrNull true
             }
         }
-        if (released == null && (holder.label != null || holder.icon != null)) {
-            LabelEdit.target.value = LabelEdit.Target(holder.label, holder.icon)
+        if (released == null && UiTexts.editorMode.value) {
+            LabelEdit.target.value = LabelEdit.Target(holder.label, holder.icon, holder.lightKey, holder.defaultLight)
             while (true) {
                 val ev = awaitPointerEvent(PointerEventPass.Initial)
                 ev.changes.forEach { it.consume() }
@@ -145,10 +157,12 @@ fun Modifier.labelLongPress(holder: LabelHolder): Modifier = pointerInput(holder
 }
 
 @Composable
-private fun rememberHolderModifier(modifier: Modifier, enabled: Boolean): Pair<LabelHolder, Modifier> {
-    val holder = remember { LabelHolder() }
+internal fun rememberHolderModifier(modifier: Modifier, enabled: Boolean, shape: Shape = CircleShape,
+    defaultLight: Boolean = false, drawLight: Boolean = true): Pair<LabelHolder, Modifier> {
+    val holder = remember(defaultLight) { LabelHolder(action = true, defaultLight = defaultLight) }
     val editable = LocalIconEditable.current
-    return holder to if (editable && enabled) modifier.labelLongPress(holder) else modifier
+    val style = if (enabled && drawLight) modifier.buttonLight(holder, shape) else modifier
+    return holder to if (editable && enabled) style.labelLongPress(holder) else style
 }
 
 @Composable
@@ -167,7 +181,7 @@ fun Button(
     @OptIn(ExperimentalMaterial3Api::class)
     CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 40.dp) {
         val source = interactionSource ?: remember { MutableInteractionSource() }
-        val (holder, m) = rememberHolderModifier(if (enabled) modifier.pressFeedback(source) else modifier, enabled)
+        val (holder, m) = rememberHolderModifier(if (enabled) modifier.pressFeedback(source) else modifier, enabled, shape)
         val finish = m.eclipseFinish(shape, solid = true, enabled = enabled, base = colors.containerColor)
         val paint = if (isEclipse) colors.copy(containerColor = Color.Transparent) else colors
         androidx.compose.material3.Button(onClick = onClick, modifier = finish, enabled = enabled, shape = shape, colors = paint, elevation = elevation, border = border, contentPadding = contentPadding, interactionSource = source) {
@@ -195,7 +209,7 @@ fun OutlinedButton(
     @OptIn(ExperimentalMaterial3Api::class)
     CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 40.dp) {
         val source = interactionSource ?: remember { MutableInteractionSource() }
-        val (holder, m) = rememberHolderModifier(if (enabled) modifier.pressFeedback(source) else modifier, enabled)
+        val (holder, m) = rememberHolderModifier(if (enabled) modifier.pressFeedback(source) else modifier, enabled, shape)
         val inner: @Composable RowScope.() -> Unit = {
             ButtonContent(holder, this, content)
         }
@@ -227,7 +241,7 @@ fun TextButton(
     @OptIn(ExperimentalMaterial3Api::class)
     CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 40.dp) {
         val source = interactionSource ?: remember { MutableInteractionSource() }
-        val (holder, m) = rememberHolderModifier(if (enabled) modifier.pressFeedback(source) else modifier, enabled)
+        val (holder, m) = rememberHolderModifier(if (enabled) modifier.pressFeedback(source) else modifier, enabled, shape)
         androidx.compose.material3.TextButton(onClick = onClick, modifier = m.eclipseFinish(shape, enabled = enabled, subtle = true), enabled = enabled, shape = shape, colors = colors, elevation = elevation, border = border, contentPadding = contentPadding, interactionSource = source) {
             ButtonContent(holder, this, content)
         }
@@ -243,6 +257,7 @@ fun LabelEditHost() {
         val label = t.label
         var name by remember(t) { mutableStateOf(label?.let { UiTexts.tr(it) }.orEmpty()) }
         val renamed = label != null && UiTexts.tr(label) != label
+        var glowing by remember(t) { mutableStateOf(lightEnabled(t.lightKey, t.defaultLight)) }
         AlertDialog(
             onDismissRequest = { LabelEdit.target.value = null },
             title = { Text("Кнопка") },
@@ -260,19 +275,28 @@ fun LabelEditHost() {
                     if (label != null) {
                         TextInput(name, { name = it.take(40) }, "Название кнопки")
                         Text("Исходное: «$label». Новое название появится везде, где стоит такая надпись.", fontSize = 12.sp, color = extra.dim, modifier = Modifier.padding(top = 6.dp))
-                    } else Text("У этой кнопки нет постоянной надписи — можно поменять только иконку.", fontSize = 13.sp, color = extra.dim)
+                    }
+                    if (t.lightKey != null) {
+                        Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text("Мерцающий контур", Modifier.weight(1f), fontSize = 15.sp)
+                            Switch(glowing, { glowing = it })
+                        }
+                        Text(if (label != null) "Для кнопок с такой же исходной надписью."
+                            else "Для кнопок с таким же значком.", fontSize = 12.sp, color = extra.dim)
+                    }
                 }
             },
             confirmButton = {
                 androidx.compose.material3.TextButton(onClick = {
-                    if (label != null) {
+                    if (label != null && name != UiTexts.tr(label)) {
                         val v = name.trim()
                         // Совпало с вариантом по умолчанию — своя правка не нужна.
                         CustomNames.set("btn:$label", null)
                         if (v.isNotEmpty() && v != UiTexts.tr(label)) CustomNames.set("btn:$label", v)
                     }
+                    t.lightKey?.let { CustomNames.set(it, glowing.toString()) }
                     LabelEdit.target.value = null
-                }) { Text(if (label != null) "Сохранить" else "Закрыть") }
+                }) { Text("Сохранить") }
             },
             dismissButton = {
                 if (renamed) androidx.compose.material3.TextButton(onClick = { CustomNames.set("btn:$label", label); LabelEdit.target.value = null }) { Text("Вернуть исходное") }
@@ -289,3 +313,37 @@ fun fabColor(): androidx.compose.ui.graphics.Color = androidx.compose.material3.
 /** Без тени: у полупрозрачной кнопки тень просвечивала бы квадратом. */
 @androidx.compose.runtime.Composable
 fun fabElevation() = androidx.compose.material3.FloatingActionButtonDefaults.elevation(0.dp, 0.dp, 0.dp, 0.dp)
+
+private fun lightEnabled(key: String?, default: Boolean) =
+    if (key == null) default else CustomNames.get(key, default.toString()).toBoolean()
+
+/** Animate the distance along the real outline, including non-circular FAB corners. */
+@Composable
+internal fun Modifier.buttonLight(holder: LabelHolder, shape: Shape): Modifier {
+    if (!LocalMotion.current || !lightEnabled(holder.lightKey, holder.defaultLight)) return this
+    val progress = rememberInfiniteTransition(label = "Блик").animateFloat(0f,1f,
+        infiniteRepeatable(tween(3700, easing = LinearEasing)), label = "По контуру")
+    val tint = if (LocalExtra.current.dark) Color.White else androidx.compose.material3.MaterialTheme.colorScheme.onSurface
+    return drawWithCache {
+        val width = 1.25.dp.toPx()
+        val path = Path().apply {
+            when (val outline = shape.createOutline(size, layoutDirection, this@drawWithCache)) {
+                is Outline.Rectangle -> addRect(outline.rect.deflate(width / 2))
+                is Outline.Rounded -> addRoundRect(outline.roundRect)
+                is Outline.Generic -> addPath(outline.path)
+            }
+        }
+        val track = PathMeasure().apply { setPath(path, true) }
+        val stroke = Stroke(width * 1.5f)
+        val halo = Stroke(4.dp.toPx())
+        onDrawWithContent {
+            drawContent()
+            if (track.length > 0) {
+                val center = track.getPosition((1f - progress.value) * track.length)
+                val brush = Brush.radialGradient(listOf(tint, tint.copy(.64f), tint.copy(0f)), center, size.minDimension * 1.1f)
+                drawPath(path, brush, alpha = .12f, style = halo)
+                drawPath(path, brush, style = stroke)
+            }
+        }
+    }
+}

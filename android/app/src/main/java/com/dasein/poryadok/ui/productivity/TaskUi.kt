@@ -177,12 +177,12 @@ fun QuickAddSheet(onDismiss: () -> Unit, defaultDay: Long? = null, defaultProjec
                 modifier = Modifier.padding(top = 8.dp),
             ) {
                 val day = parsed.dueDay ?: defaultDay
-                if (day != null) AssistChip(onClick = {}, label = { Text(Dates.label(day, today)) }, leadingIcon = { Glyph("cal/00", 14.dp, badge = false) })
-                parsed.dueMin?.let { AssistChip(onClick = {}, label = { Text(Dates.time(it)) }, leadingIcon = { Glyph("cal/13", 14.dp, badge = false) }) }
-                if (parsed.priority > 0) AssistChip(onClick = {}, label = { Text(btnLabel("⚑ ") + listOf("", "низкий", "средний", "высокий")[parsed.priority]) })
-                parsed.project?.let { AssistChip(onClick = {}, label = { Text("# $it") }) }
-                parsed.tags.forEach { AssistChip(onClick = {}, label = { Text("@$it") }) }
-                if (parsed.repeat != Repeat.NONE) AssistChip(onClick = {}, label = { Text(parsed.repeat.label) }, leadingIcon = { Glyph(Glyphs.REPEAT, 14.dp, badge = false) })
+                if (day != null) AssistChip(onClick = {}, border = null, label = { Text(Dates.label(day, today)) }, leadingIcon = { Glyph("cal/00", 14.dp, badge = false) })
+                parsed.dueMin?.let { AssistChip(onClick = {}, border = null, label = { Text(Dates.time(it)) }, leadingIcon = { Glyph("cal/13", 14.dp, badge = false) }) }
+                if (parsed.priority > 0) AssistChip(onClick = {}, border = null, label = { Text(btnLabel("⚑ ") + listOf("", "низкий", "средний", "высокий")[parsed.priority]) })
+                parsed.project?.let { AssistChip(onClick = {}, border = null, label = { Text("# $it") }) }
+                parsed.tags.forEach { AssistChip(onClick = {}, border = null, label = { Text("@$it") }) }
+                if (parsed.repeat != Repeat.NONE) AssistChip(onClick = {}, border = null, label = { Text(parsed.repeat.label) }, leadingIcon = { Glyph(Glyphs.REPEAT, 14.dp, badge = false) })
             }
             Text(
                 "Enter — добавить и продолжить",

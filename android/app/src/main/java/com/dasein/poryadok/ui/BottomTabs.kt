@@ -91,7 +91,7 @@ private fun ThumbTabs(tabs: List<Tab>, index: Int, modifier: Modifier, onSelect:
                     val look = rememberSection(tab.route, tab.label, tab.icon)
                     Column(Modifier.weight(1f).heightIn(min = 50.dp).clip(CircleShape)
                         .semantics { selected = i == index }
-                        .combinedClickable(role = Role.Tab, onClick = { onSelect(i) }, onLongClick = { onEdit(i) },
+                        .combinedClickable(role = Role.Tab, onClick = { onSelect(i) }, onLongClick = if (com.dasein.poryadok.data.UiTexts.editorMode.value) ({ onEdit(i) }) else null,
                             onLongClickLabel = "Изменить раздел").padding(horizontal = 2.dp, vertical = 4.dp),
                         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                         Glyph(look.icon, 21.dp, badge = false)

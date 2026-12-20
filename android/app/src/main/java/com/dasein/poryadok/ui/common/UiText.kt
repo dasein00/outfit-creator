@@ -99,6 +99,11 @@ fun Text(
     style: TextStyle = LocalTextStyle.current,
 ) {
     UiTexts.version.intValue
+    val action = LocalLabelHolder.current?.takeIf { it.action }
+    if (action != null && action.label == null && text.isNotBlank()) {
+        if (text.any { it.isLetter() }) action.label = text
+        else if (text.none { it.isDigit() }) action.symbol = text
+    }
     var shown = UiTexts.tr(text)
     var decoration = textDecoration
     if (com.dasein.poryadok.data.UiTextEngine.isHide(shown)) {
@@ -112,7 +117,7 @@ fun Text(
     // переносятся как обычно — по словам.
     val singleLine = LocalFieldCaption.current || maxLines == Int.MAX_VALUE && softWrap && shown.length in 2..24 && shown.none { it.isWhitespace() } && shown.any { it.isLetter() }
     androidx.compose.material3.Text(
-        text = shown, modifier = if (UiTexts.editorMode.value) modifier.textEditPress(text) else modifier, color = readableColor(color), fontSize = fontSize, fontStyle = fontStyle,
+        text = shown, modifier = if (UiTexts.editorMode.value && action == null) modifier.textEditPress(text) else modifier, color = readableColor(color), fontSize = fontSize, fontStyle = fontStyle,
         fontWeight = fontWeight, fontFamily = fontFamily, letterSpacing = letterSpacing, textDecoration = decoration,
         textAlign = textAlign, lineHeight = lineHeight,
         overflow = if (singleLine && overflow == TextOverflow.Clip) TextOverflow.Ellipsis else overflow,
@@ -147,7 +152,7 @@ fun Text(
     val plain = text.spanStyles.isEmpty() && text.paragraphStyles.isEmpty()
     val shown = if (plain) AnnotatedString(UiTexts.tr(text.text)) else text
     androidx.compose.material3.Text(
-        text = shown, modifier = if (plain && UiTexts.editorMode.value) modifier.textEditPress(text.text) else modifier, color = color, fontSize = fontSize, fontStyle = fontStyle,
+        text = shown, modifier = if (plain && UiTexts.editorMode.value && LocalLabelHolder.current?.action != true) modifier.textEditPress(text.text) else modifier, color = color, fontSize = fontSize, fontStyle = fontStyle,
         fontWeight = fontWeight, fontFamily = fontFamily, letterSpacing = letterSpacing, textDecoration = textDecoration,
         textAlign = textAlign, lineHeight = lineHeight, overflow = overflow, softWrap = softWrap, maxLines = maxLines,
         minLines = minLines, inlineContent = inlineContent, onTextLayout = onTextLayout, style = style,
