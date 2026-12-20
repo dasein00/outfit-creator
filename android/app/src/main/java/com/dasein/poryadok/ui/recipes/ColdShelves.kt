@@ -2,47 +2,39 @@
 
 package com.dasein.poryadok.ui.recipes
 
-import android.widget.Toast
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.*
 import androidx.compose.ui.graphics.*
-import androidx.compose.ui.layout.*
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.navigation.NavHostController
-import com.dasein.poryadok.Graph
 import com.dasein.poryadok.data.*
 import com.dasein.poryadok.logic.Cooking
-import com.dasein.poryadok.logic.Dates
-import com.dasein.poryadok.logic.Fridge
-import com.dasein.poryadok.ui.Routes
 import com.dasein.poryadok.ui.common.*
 import com.dasein.poryadok.ui.theme.LocalExtra
-import kotlinx.coroutines.launch
-
-
 
 @Composable
 internal fun ColdShelves(
     stock: List<StockItem>, selected: Set<Long>, today: Long, editMode: Boolean,
     onAdd: (Int) -> Unit, onEdit: (StockItem) -> Unit, onPick: (StockItem) -> Unit,
 ) {
+    val config = LocalConfiguration.current
+    val columns = when {
+        config.screenWidthDp / config.fontScale < 275f -> 2
+        config.screenWidthDp / config.fontScale < 355f -> 3
+        else -> 4
+    }
     val dark = LocalExtra.current.dark
     val ink = if (dark) Color(0xFFEAF7FF) else Color(0xFF173344)
     val rail = if (dark) Color(0xFF6D8493) else Color(0xFFA1B7C4)
@@ -68,7 +60,8 @@ internal fun ColdShelves(
         }
         Kitchen.shelves.forEachIndexed { index, title ->
             val rows = stock.filter { it.shelf == index }
-            val slots: List<StockItem?> = rows + List(if (rows.isEmpty()) 4 else (4 - rows.size % 4) % 4) { null }
+            val emptySlots = if (rows.isEmpty()) columns else (columns - rows.size % columns) % columns
+            val slots: List<StockItem?> = rows + List(emptySlots) { null }
             Column(Modifier.fillMaxWidth().drawBehind {
                 drawRect(Brush.verticalGradient(listOf(glow,Color.Transparent),endY=62.dp.toPx()))
                 drawRect(Brush.horizontalGradient(0f to Color.Black.copy(.12f),.08f to Color.Transparent,
@@ -82,7 +75,7 @@ internal fun ColdShelves(
                             .padding(horizontal=10.dp, vertical=8.dp), color=ink, fontWeight=FontWeight.SemiBold,fontSize=13.sp)
                     }
                 }
-                slots.chunked(4).forEach { row ->
+                slots.chunked(columns).forEach { row ->
                     Row(Modifier.fillMaxWidth().padding(horizontal=10.dp),horizontalArrangement=Arrangement.spacedBy(4.dp)) {
                         row.forEach { item ->
                             Box(Modifier.weight(1f),contentAlignment=Alignment.Center) {

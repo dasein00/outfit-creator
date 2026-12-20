@@ -10,12 +10,14 @@ import androidx.compose.ui.graphics.drawscope.*
 import com.dasein.poryadok.data.Kitchen
 import com.dasein.poryadok.logic.Fridge
 
-private enum class ProductArt { MILK, CURD, EGG, CHEESE, FISH, STEAK, BIRD, APPLE, CITRUS, TOMATO, CARROT, CUCUMBER, GREENS, BANANA, POTATO, BREAD, RICE, BAG }
+private enum class ProductArt { MILK, CURD, EGG, CHEESE, FISH, STEAK, BIRD, APPLE, CITRUS, TOMATO, CARROT, CUCUMBER, GREENS, BANANA, POTATO, BREAD, RICE, BERRIES, PEAS, BAG }
 
 private fun productArt(name: String): ProductArt {
     val n = Fridge.norm(name)
     fun has(vararg words: String) = words.any { it in n }
     return when {
+        has("ягод","смородин","черник","малин","ежевик","голубик") -> ProductArt.BERRIES
+        has("горошек") -> ProductArt.PEAS
         has("хлеб", "батон", "багет") -> ProductArt.BREAD
         n == "рис" || n.startsWith("рис ") -> ProductArt.RICE
         has("яйц","яичн") -> ProductArt.EGG
@@ -149,6 +151,20 @@ private fun DrawScope.drawFood(type: ProductArt) {
         }
         ProductArt.BANANA -> shape(grad(0xFFF886,0xE79912)){
             moveTo(10f,65f);quadraticTo(72f,81f,77f,10f);lineTo(86f,10f);cubicTo(110f,75f,41f,116f,10f,65f)
+        }
+        ProductArt.BERRIES -> {
+            leaf(43f, 27f)
+            repeat(3) { row ->
+                repeat(3 - row) { col ->
+                    ball(23f+row*13+col*26, 36f+20*row, 16f, 0xA093DB, 0x302362)
+                }
+            }
+        }
+        ProductArt.PEAS -> rotate(-32f, Offset(50f,50f)) {
+            shape(grad(0xBEED63,0x20874C)) {
+                moveTo(2f,43f); quadraticTo(50f,7f,98f,43f);quadraticTo(54f,107f,2f,43f)
+            }
+            repeat(3){ball(24f+it*25,44f+it%2*4,13f,0xDEFD83,0x328127)}
         }
         ProductArt.BREAD -> rotate(-16f,Offset(50f,50f)) {
             drawRoundRect(grad(0xFFD579, 0x9E4616), Offset(5f,24f), Size(90f,58f), CornerRadius(27f))

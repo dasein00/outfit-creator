@@ -9,7 +9,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -17,18 +16,15 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.*
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.layout.*
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavHostController
 import com.dasein.poryadok.Graph
 import com.dasein.poryadok.data.*
 import com.dasein.poryadok.logic.Cooking
-import com.dasein.poryadok.logic.Dates
-import com.dasein.poryadok.logic.Fridge
 import com.dasein.poryadok.ui.Routes
 import com.dasein.poryadok.ui.common.*
 import com.dasein.poryadok.ui.theme.LocalExtra
@@ -86,8 +82,14 @@ fun ShoppingScreen(nav: NavHostController) {
     var generate by remember { mutableStateOf(false) }
     var clear by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
+    val config = LocalConfiguration.current
+    val compact = config.screenWidthDp / config.fontScale < 360f
+    fun openFridge() {
+        if (!nav.popBackStack(Routes.FRIDGE, false)) nav.navigate(Routes.FRIDGE)
+    }
     Screen("Покупки", onBack = { nav.popBackStack() }, actions = {
-        TextButton(onClick = { if (!nav.popBackStack(Routes.FRIDGE, false)) nav.navigate(Routes.FRIDGE) }) { Text(btnLabel("Холодильник")) }
+        if (compact) IconAction("ui:salad", "Холодильник") { openFridge() }
+        else TextButton(onClick = { openFridge() }) { Text(btnLabel("Холодильник")) }
         if (items.orEmpty().any { it.bought }) IconAction(Ic.trash,"Убрать купленное") { clear = true }
     }) { pad ->
         ShoppingList(items, Modifier.padding(pad), busy, onEdit = { edit = it }, onGenerate = { generate = true },
@@ -96,9 +98,7 @@ fun ShoppingScreen(nav: NavHostController) {
                 if (!busy) scope.launch {
                     busy = true
                     try {
-                        if (Kitchen.checkout() > 0) {
-                            if (!nav.popBackStack(Routes.FRIDGE, false)) nav.navigate(Routes.FRIDGE)
-                        }
+                        if (Kitchen.checkout() > 0) openFridge()
                     } finally { busy = false }
                 }
             })
@@ -168,20 +168,20 @@ internal fun ShoppingList(items: List<ShoppingItem>?, modifier: Modifier, busy: 
                 }
             }
             Gap(10.dp)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button({onEdit(ShoppingItem(name=""))},Modifier.weight(1f)) { Text(btnLabel("+ Добавить")) }
-                OutlinedButton(onGenerate,Modifier.weight(1f)) { Text(btnLabel("Из меню")) }
+            Row(Modifier.evenRow(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button({onEdit(ShoppingItem(name=""))},Modifier.weight(1f).evenCell()) { Text(btnLabel("+ Добавить")) }
+                OutlinedButton(onGenerate,Modifier.weight(1f).evenCell()) { Text(btnLabel("Из меню")) }
             }
             LazyColumn(Modifier.fillMaxWidth().weight(1f),contentPadding=PaddingValues(bottom=46.dp)) {
                 if (items == null) return@LazyColumn
                 if (list.isEmpty()) item {
                     SectionTitle("Часто покупают")
                     listOf("Молоко","Яйца","Куриное филе","Творог","Помидоры","Яблоки").chunked(3).forEach { group ->
-                        Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                        Row(Modifier.evenRow(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                             group.forEach { name ->
-                                Tile(Modifier.weight(1f), onClick = { onEdit(ShoppingItem(name=name)) }, padding=7.dp,caps=false) {
+                                Tile(Modifier.weight(1f).evenCell(), onClick = { onEdit(ShoppingItem(name=name)) }, padding=7.dp,caps=false) {
                                     GroceryArt(name, Modifier.size(50.dp).align(Alignment.CenterHorizontally))
-                                    FitText(name,Modifier.fillMaxWidth(),fontSize=13.sp,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
+                                    Text(name,Modifier.fillMaxWidth(),fontSize=12.sp,lineHeight=14.sp,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
                                 }
                             }
                         }
