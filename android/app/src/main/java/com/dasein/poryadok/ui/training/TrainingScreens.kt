@@ -123,6 +123,7 @@ private fun mmss(sec: Long) = "%d:%02d".format(sec / 60, sec % 60)
 @Composable
 fun TrainingScreen(nav: NavHostController, initialTab: Int = 0) {
     val t = Graph.training
+    val gymManeCard = rememberGymManeCompanion()
     val extra = LocalExtra.current
     var tab by rememberSaveable(initialTab) { mutableStateOf(initialTab) }
     val plans by observe(emptyList()) { t.plans() }
@@ -248,6 +249,7 @@ fun TrainingScreen(nav: NavHostController, initialTab: Int = 0) {
                         item {
                             OutlinedButton(onClick = { startPlan(null) }, Modifier.fillMaxWidth()) { Text(btnLabel("Свободная тренировка без программы")) }
                         }
+                        item(key = "gymmane-companion") { gymManeCard() }
                         if (plans.isEmpty()) item {
                             Tile {
                                 Text(btnLabel("Программ пока нет"), fontWeight = FontWeight.SemiBold)
