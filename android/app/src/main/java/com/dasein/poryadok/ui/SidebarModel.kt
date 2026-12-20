@@ -17,13 +17,20 @@ internal object SidebarLinks {
         val found = routes.distinct().mapNotNull(byRoute::get)
         return found.ifEmpty { available.take(1) }
     }
-    fun read(context: Context) = resolve(
-        context.getSharedPreferences("ui_state", Context.MODE_PRIVATE).getString(KEY, null),
-        choices, NavTabs.state.value,
-    )
+    fun read(context: Context): List<Tab> {
+        val prefs = context.getSharedPreferences("ui_state", Context.MODE_PRIVATE)
+        val saved = prefs.getString(KEY, null)
+        val links = resolve(saved, choices, NavTabs.state.value)
+        if (saved != null && prefs.getBoolean("sidebar_kitchen_added", false)) return links
+        val kitchen = choices.filter { (it.route == Routes.SHOPPING || it.route == Routes.FRIDGE) && it !in links }
+        val updated = links.take(1) + kitchen + links.drop(1)
+        if (saved != null) save(context, updated)
+        return updated
+    }
 
     fun save(context: Context, items: List<Tab>) {
         context.getSharedPreferences("ui_state", Context.MODE_PRIVATE).edit()
+            .putBoolean("sidebar_kitchen_added", true)
             .putString(KEY, items.joinToString(";") { it.route }).apply()
     }
 }

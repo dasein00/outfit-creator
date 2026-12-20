@@ -60,25 +60,34 @@ internal object NavTabs {
         ).distinctBy { it.route }
 
     /** Кнопки, которые нельзя заменить: без них не попасть на главный экран и ко всем разделам. */
-    fun fixed(i: Int) = i == 0 || i == DEFAULT.lastIndex
+    fun fixed(i: Int) = i == 0 || i == state.value.lastIndex
 
     private fun sp() = runCatching { Graph.app.getSharedPreferences("ui_state", Context.MODE_PRIVATE) }.getOrNull()
 
     private fun load(): List<Tab> {
         val saved = sp()?.getString(KEY, null)?.split(';')?.filter { it.isNotBlank() } ?: return DEFAULT
-        if (saved.size != DEFAULT.size) return DEFAULT
-        return saved.mapIndexed { i, r -> if (fixed(i)) DEFAULT[i] else (DEFAULT + CHOICES).firstOrNull { it.route == r } ?: DEFAULT[i] }
+        return resolve(saved)
+    }
+
+    fun resolve(saved: List<String>): List<Tab> {
+        if (saved.size !in 3..DEFAULT.size || saved.first() != DEFAULT.first().route ||
+            saved.last() != DEFAULT.last().route || saved.distinct().size != saved.size) return DEFAULT
+        val middle = saved.drop(1).dropLast(1).map { route ->
+            CHOICES.firstOrNull { it.route == route } ?: return DEFAULT
+        }
+        return listOf(DEFAULT.first()) + middle + DEFAULT.last()
     }
 
     val state = mutableStateOf(load())
 
-    private fun save(l: List<Tab>) {
+    fun save(l: List<Tab>) {
         state.value = l
         sp()?.edit()?.putString(KEY, l.joinToString(";") { it.route })?.apply()
     }
 
     /** Поставить раздел [t] на место [i]. Если он уже есть в панели — кнопки меняются местами. */
     fun replace(i: Int, t: Tab) {
+        if (fixed(i) || i !in state.value.indices || t !in CHOICES) return
         val l = state.value.toMutableList()
         val j = l.indexOfFirst { it.route == t.route }
         if (j >= 0 && !fixed(j)) l[j] = l[i]
@@ -92,23 +101,32 @@ internal object NavTabs {
 
 /** Меню по долгому нажатию на кнопку нижней панели: заменить раздел, переименовать, вернуть как было. */
 @Composable
-internal fun TabMenu(nav: NavHostController, index: Int, tab: Tab, onDismiss: () -> Unit) {
+internal fun TabMenu(nav: NavHostController?, index: Int, tab: Tab, beforeChange: () -> Unit = {}, adding: Boolean = false, onDismiss: () -> Unit) {
     val extra = LocalExtra.current
-    var mode by remember { mutableStateOf(0) }
+    var mode by remember { mutableStateOf(if (adding) 1 else 0) }
     when (mode) {
         2 -> SectionEditDialog(tab.route, tab.label, tab.icon, onDismiss = onDismiss)
         1 -> AlertDialog(
             onDismissRequest = onDismiss,
-            title = { Text("Вместо «${tab.label}»") },
+            title = { Text(if (adding) "Добавить вкладку" else "Вместо «${tab.label}»") },
             text = {
                 LazyColumn(Modifier.heightIn(max = 460.dp)) {
-                    items(NavTabs.CHOICES, key = { it.route }) { c ->
+                    val choices = if (adding) NavTabs.CHOICES.filterNot { it in NavTabs.state.value } else NavTabs.CHOICES
+                    items(choices, key = { it.route }) { c ->
                         val look = rememberSection(c.route, c.label, c.icon)
                         val inBar = NavTabs.state.value.any { it.route == c.route }
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
-                                .clickable { NavTabs.replace(index, c); onDismiss(); nav.openTab(c.route) }
+                                .clickable {
+                                    beforeChange()
+                                    if (adding) {
+                                        val tabs = NavTabs.state.value
+                                        NavTabs.save(tabs.dropLast(1) + c + tabs.last())
+                                    } else NavTabs.replace(index, c)
+                                    onDismiss()
+                                    nav?.openTab(c.route)
+                                }
                                 .padding(vertical = 8.dp, horizontal = 4.dp),
                         ) {
                             Glyph(look.icon, 28.dp, badge = false)
@@ -129,11 +147,18 @@ internal fun TabMenu(nav: NavHostController, index: Int, tab: Tab, onDismiss: ()
                 Column {
                     if (!NavTabs.fixed(index)) TextButton(onClick = { mode = 1 }, Modifier.fillMaxWidth()) { Text(btnLabel("Заменить на другой раздел")) }
                     TextButton(onClick = { mode = 2 }, Modifier.fillMaxWidth()) { Text(btnLabel("Изменить название и иконку")) }
-                    if (!NavTabs.isDefault) TextButton(onClick = { NavTabs.reset(); onDismiss() }, Modifier.fillMaxWidth()) {
+                    if (nav == null && !NavTabs.fixed(index) && NavTabs.state.value.size > 3) {
+                        TextButton(onClick = {
+                            beforeChange()
+                            NavTabs.save(NavTabs.state.value.filterIndexed { i, _ -> i != index })
+                            onDismiss()
+                        }, Modifier.fillMaxWidth()) { Text(btnLabel("Убрать с панели")) }
+                    }
+                    if (!NavTabs.isDefault) TextButton(onClick = { beforeChange(); NavTabs.reset(); onDismiss() }, Modifier.fillMaxWidth()) {
                         Text(btnLabel("Вернуть нижнюю панель как было"))
                     }
                     Text(
-                        "«Главное» и «Ещё» всегда на месте, остальные четыре кнопки можно заменить любым разделом.",
+                        "«Главное» и «Ещё» всегда на месте, остальные кнопки можно заменить любым разделом.",
                         fontSize = 12.sp, color = extra.dim, modifier = Modifier.padding(top = 6.dp),
                     )
                 }

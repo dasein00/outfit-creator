@@ -350,7 +350,8 @@ object RecipeRepo {
                 val products = x.productsNow().associate { it.name to it.gramsPerUnit }
                 Kitchen.forRecipe(all, x.stockNow(), Dates.today(), products).missing
             } else Cooking.mergeShopping(all)
-            val bought = x.shoppingNow().filter { it.fromMenu && it.bought }.map { it.key }.toSet()
+            // При учёте запасов купленные партии уже вычтены в forRecipe.
+            val bought = if (useStock) emptySet() else x.shoppingNow().filter { it.fromMenu && it.bought }.map { it.key }.toSet()
             val pending = lines.filterNot { it.key in bought }
             x.clearMenuShopping()
             pending.forEach {

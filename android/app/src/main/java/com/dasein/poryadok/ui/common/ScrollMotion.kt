@@ -45,10 +45,23 @@ internal fun Modifier.titleMotion(scroll: TitleScroll): Modifier {
 }
 
 /** Наблюдает за списком, не отбирая прокрутку у него или у горизонтального пейджера. */
-internal class BottomBarScroll : NestedScrollConnection {
+internal class BottomBarScroll(private val threshold: Float = 24f) : NestedScrollConnection {
     var hidden by mutableStateOf(false)
         private set
     private var distance = 0f
+
+    // Обратный жест должен вернуть панель даже там, где прокрутку перехватил вложенный экран.
+    private var reverse = 0f
+    override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+        if (source == NestedScrollSource.UserInput && hidden) {
+            reverse = if (available.y > kotlin.math.abs(available.x)) reverse + available.y else 0f
+            if (reverse >= threshold) {
+                hidden = false
+                distance = 0f
+            }
+        } else reverse = 0f
+        return Offset.Zero
+    }
 
     override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
         val dy = consumed.y
@@ -57,8 +70,8 @@ internal class BottomBarScroll : NestedScrollConnection {
             distance = 0f
         } else if (dy != 0f) {
             distance = if (distance * dy < 0f) dy else distance + dy
-            if (distance < -24f) hidden = true
-            if (distance > 24f) hidden = false
+            if (distance < -threshold) hidden = true
+            if (distance > threshold) hidden = false
         }
         return Offset.Zero
     }
@@ -68,10 +81,10 @@ internal class BottomBarScroll : NestedScrollConnection {
 @Composable
 internal fun Modifier.slidingBottomBar(scroll: BottomBarScroll): Modifier {
     val shift by animateFloatAsState(if (scroll.hidden) 1f else 0f,
-        Motion.ease(if (LocalMotion.current) Motion.Control else 0), label = "bar")
+        if (LocalMotion.current) Motion.release() else androidx.compose.animation.core.snap(), label = "bar")
     return clipToBounds().layout { measurable, constraints ->
         val row = measurable.measure(constraints)
-        val height = (row.height * (1f - shift)).roundToInt()
+        val height = (row.height * (1f - shift.coerceIn(0f, 1f))).roundToInt()
         layout(row.width, height) { row.placeWithLayer(0, 0) }
     }
 }

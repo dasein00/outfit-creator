@@ -72,7 +72,6 @@ import com.dasein.poryadok.ui.common.SearchField
 import kotlinx.coroutines.launch
 import com.dasein.poryadok.logic.Fridge
 import com.dasein.poryadok.logic.RecipeFacets
-import com.dasein.poryadok.ui.common.FilterButton
 import com.dasein.poryadok.ui.common.FilterOption
 import com.dasein.poryadok.ui.common.FilterRow
 import com.dasein.poryadok.ui.common.FilterSheet
@@ -376,25 +375,11 @@ private fun Catalog(nav: NavHostController, book: RecipeBook, only: String = ALL
         }
         item {
             SortFilterBar(sortNow.label, { sheet = CatalogSheet.SORT }, active) { sheet = CatalogSheet.ALL }
-            // Все группы фильтров видны сразу, без карусели: нажали — снизу список вариантов с числом блюд.
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterButton("Из холодильника", if (fridgeOn) fridgeLabel(fridge) else null) { sheet = CatalogSheet.FRIDGE }
-                FilterButton("Мясо", baseLabel) { sheet = CatalogSheet.BASE }
-                FilterButton("Белок", proteinLabel) { sheet = CatalogSheet.PROTEIN }
-                FilterButton("Приём пищи", mealLabel) { sheet = CatalogSheet.MEAL }
-                FilterButton("Категория", cat.takeIf { it != ALL }) { sheet = CatalogSheet.CATEGORY }
-                FilterButton("Время", TIME_OPTIONS.firstOrNull { it.first == time }?.second) { sheet = CatalogSheet.TIME }
-                FilterButton("Калории", KCAL_OPTIONS.firstOrNull { it.first == kcal }?.second) { sheet = CatalogSheet.KCAL }
-                FilterButton("Сложность", diffLabel) { sheet = CatalogSheet.DIFFICULTY }
-                FilterButton("Кухня", cuisine.ifEmpty { null }) { sheet = CatalogSheet.CUISINE }
-                FilterButton("Особенности", featuresLabel(filters)) { sheet = CatalogSheet.FEATURES }
-            }
-            // В «Заготовках» — способ: заморозка полуфабрикатов, засолка, копчение, вяление.
             if (cat == PREP_CATEGORY) {
-                Gap(8.dp)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Pill("Все", prep.isEmpty()) { prep = "" }
-                    PREP_KINDS.forEach { (k, label, _) -> Pill(label, prep == k) { prep = if (prep == k) "" else k } }
+                Gap(6.dp)
+                KitchenPick("Способ", PREP_KINDS.firstOrNull { it.first == prep }?.second ?: "Все",
+                    listOf("Все") + PREP_KINDS.map { it.second }) { choice ->
+                    prep = PREP_KINDS.firstOrNull { it.second == choice }?.first.orEmpty()
                 }
             }
             PageInfo(list.size, p, size, { size = it; page = 0 }, "рецептов")

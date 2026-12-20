@@ -185,6 +185,7 @@ data class ShoppingItem(
     val fromMenu: Boolean = false,
     val key: String = "",
     val note: String = "",
+    val stockId: Long? = null,
 )
 
 /** Что и когда приготовлено. Значения — снимок на момент готовки. */
@@ -466,7 +467,9 @@ interface ExtraDao {
     @Upsert suspend fun upsertStock(item: StockItem): Long
     @Delete suspend fun deleteStock(item: StockItem)
     @Query("DELETE FROM kitchen_stock") suspend fun wipeStock()
-    @Query("UPDATE shopping SET bought = :bought WHERE id = :id") suspend fun setBought(id: Long, bought: Boolean)
+    @Query("SELECT * FROM shopping WHERE id = :id") suspend fun shoppingById(id: Long): ShoppingItem?
+    @Query("SELECT * FROM kitchen_stock WHERE id = :id") suspend fun stockById(id: Long): StockItem?
+    @Query("DELETE FROM kitchen_stock WHERE id = :id") suspend fun removeBatch(id: Long)
 
     // Покупки
     @Query("SELECT * FROM shopping ORDER BY bought, category, name COLLATE NOCASE") fun shopping(): Flow<List<ShoppingItem>>
@@ -596,7 +599,7 @@ interface ExtraDao {
         MediaList::class, MediaListItem::class, Page::class, PageBlock::class, Exercise::class, WorkoutPlan::class,
         PlanExercise::class, WorkoutSession::class, SetLog::class, CustomDay::class, HolidayMark::class, ScheduleItem::class,
     ],
-    version = 17,
+    version = 18,
     exportSchema = false,
 )
 abstract class ExtraDb : RoomDatabase() {
@@ -813,9 +816,24 @@ abstract class ExtraDb : RoomDatabase() {
             }
         }
 
+        val MIGRATION_17_18 = object : Migration(17, 18) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE shopping ADD COLUMN stockId INTEGER")
+                // До версии 18 в корзине оставались только покупки, ещё не перенесённые на полки.
+                db.query("SELECT id,name,amount,unit,category FROM shopping WHERE bought=1").use { rows ->
+                    while (rows.moveToNext()) {
+                        val name = rows.getString(1)
+                        db.execSQL("INSERT INTO kitchen_stock(name,amount,unit,shelf) VALUES(?,?,?,?)",
+                            arrayOf(name, rows.getDouble(2), rows.getString(3), Kitchen.shelf(name, rows.getString(4))))
+                        db.execSQL("UPDATE shopping SET stockId=last_insert_rowid() WHERE id=?", arrayOf(rows.getLong(0)))
+                    }
+                }
+            }
+        }
+
         fun create(context: Context): ExtraDb =
             Room.databaseBuilder(context, ExtraDb::class.java, "dasein_extra.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17).build()
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18).build()
     }
 }
 
@@ -878,6 +896,9 @@ suspend fun ExtraDb.importExtra(b: ExtraBackup) {
         d.wipeRepeats(); d.putRepeats(b.repeats)
         d.wipeShopping(); d.putShopping(b.shopping)
         d.wipeStock(); b.stock.forEach { d.upsertStock(it) }
+        b.shopping.filter { it.bought && it.stockId == null }.forEach { old ->
+            d.upsertShopping(old.copy(stockId = d.upsertStock(Kitchen.batch(old))))
+        }
         d.wipeHistory(); d.putHistory(b.history)
         d.wipeFinanceNotes(); d.putFinanceNotes(b.financeNotes)
         d.wipeImportRecords(); d.putImportRecords(b.importRecords)

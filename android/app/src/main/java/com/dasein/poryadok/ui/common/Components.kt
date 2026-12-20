@@ -356,26 +356,29 @@ fun Pill(text: String, selected: Boolean, glyph: String? = null, onClick: () -> 
     holder.label = text.takeIf { t -> t.none { it.isDigit() } }
     val source = remember { MutableInteractionSource() }
     val shownText = text
-    Surface(
-        onClick = onClick, interactionSource = source,
-        modifier = (if (LocalIconEditable.current) Modifier.labelLongPress(holder) else Modifier).pressFeedback(source).heightIn(min = 36.dp).eclipseFinish(solid = selected),
-        shape = RoundedCornerShape(50),
-        color = if (isEclipse) Color.Transparent else motionColor(if (selected) scheme.onSurface else scheme.onSurface.copy(alpha = 0f)),
-        border = if (isEclipse || selected) null else BorderStroke(1.dp, scheme.outline),
-    ) {
-        Row(
-            Modifier.padding(start = if (glyph != null) 10.dp else 14.dp, end = 14.dp, top = if (glyph != null) 6.dp else 8.dp, bottom = if (glyph != null) 6.dp else 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
+    @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalMinimumInteractiveComponentSize provides 38.dp) {
+        Surface(
+            onClick = onClick, interactionSource = source,
+            modifier = (if (LocalIconEditable.current) Modifier.labelLongPress(holder) else Modifier).pressFeedback(source).heightIn(min = 36.dp).eclipseFinish(solid = selected),
+            shape = RoundedCornerShape(50),
+            color = if (isEclipse) Color.Transparent else motionColor(if (selected) scheme.onSurface else scheme.onSurface.copy(alpha = 0f)),
+            border = if (isEclipse || selected) null else BorderStroke(1.dp, scheme.outline),
         ) {
-            androidx.compose.runtime.CompositionLocalProvider(LocalLabelHolder provides holder) {
-                if (glyph != null) { Glyph(glyph, 18.dp); Spacer(Modifier.width(6.dp)) }
+            Row(
+                Modifier.padding(start = if (glyph != null) 8.dp else 11.dp, end = 11.dp, top = 5.dp, bottom = 5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                androidx.compose.runtime.CompositionLocalProvider(LocalLabelHolder provides holder) {
+                    if (glyph != null) { Glyph(glyph, 18.dp); Spacer(Modifier.width(6.dp)) }
+                }
+                // Подпись в одну строку: слово не должно переноситься по слогам («Последн-яя»).
+                Text(
+                    shownText, fontSize = 13.sp, maxLines = 1, softWrap = false,
+                    color = motionColor(if (selected) scheme.surface else scheme.onSurface.copy(alpha = .8f)),
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                )
             }
-            // Подпись в одну строку: слово не должно переноситься по слогам («Последн-яя»).
-            Text(
-                shownText, fontSize = 14.sp, maxLines = 1, softWrap = false,
-                color = motionColor(if (selected) scheme.surface else scheme.onSurface.copy(alpha = .8f)),
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-            )
         }
     }
 }

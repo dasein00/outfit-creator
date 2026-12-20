@@ -324,7 +324,9 @@ fun RecipeDetailScreen(nav: NavHostController, id: Long) {
                             .clickable { have[i] = !got }.padding(vertical = 6.dp, horizontal = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(if (got) "✓ " else "", color = green, fontWeight = FontWeight.Bold)
+                        GroceryArt(ing.name, Modifier.size(30.dp))
+                        HGap(8.dp)
+                        if (got) Text("✓ ", color = green, fontWeight = FontWeight.Bold)
                         Text(ing.name, Modifier.weight(1f), color = if (swaps.containsKey(i)) extra.warn else MaterialTheme.colorScheme.onSurface)
                         Text(Cooking.label(ing), color = extra.dim, fontSize = 14.sp)
                         if (hasSwap) Text(

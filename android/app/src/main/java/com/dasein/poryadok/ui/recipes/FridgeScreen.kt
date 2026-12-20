@@ -181,17 +181,10 @@ private fun StockDialog(initial: StockItem, products: List<FoodProduct>, close: 
                         options.take(5).forEach { p -> Pill(p.name, false) { item = item.copy(name = p.name) } }
                     }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    NumberField(amount, { amount = it }, "Количество", Modifier.weight(1.5f))
-                    TextInput(item.unit, { item = item.copy(unit = it) }, "Ед.", Modifier.weight(1f))
-                }
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    listOf("г", "кг", "шт", "мл", "л").forEach { u -> Pill(u, item.unit == u) { item = item.copy(unit = u) } }
-                }
+                KitchenAmount(amount, item.unit, { amount = it }, { item = item.copy(unit = it) })
                 FieldButton("Годен до", item.expires?.let { Dates.short(it) } ?: "Не указано", Modifier.fillMaxWidth()) { date = true }
-                Text("Полка", fontWeight = FontWeight.Medium, fontSize = 14.sp)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Kitchen.shelves.forEachIndexed { i, label -> Pill(label, item.shelf == i) { item = item.copy(shelf = i) } }
+                KitchenPick("Полка", Kitchen.shelves[item.shelf], Kitchen.shelves) {
+                    item = item.copy(shelf = Kitchen.shelves.indexOf(it))
                 }
             }
         },

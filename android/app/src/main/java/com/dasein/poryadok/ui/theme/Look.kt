@@ -32,6 +32,7 @@ data class LookSettings(
     /** Сочетание цветов иконок (режим 4): номер в [Look.DEEP_BACKGROUNDS], -1 — подбирается к фону и плашкам. */
     val iconPalette: Int = -1,
     val eclipse: EclipseMode = EclipseMode.Off,
+    val thumbBar: Boolean = false,
 )
 
 /**
@@ -197,6 +198,7 @@ object Look {
                 bgStyle = p.getInt("look_bg_style", -1).coerceIn(-1, DEEP_BACKGROUNDS.lastIndex),
                 cardStyle = p.getInt("look_card_style", -1).coerceIn(-2, CARDS.lastIndex), cardRgb = p.getInt("look_card_rgb", 0),
                 bgFx = p.getInt("look_bg_fx", -1).coerceIn(-1, BG_FX.lastIndex), cardFx = p.getInt("look_card_fx", -1).coerceIn(-1, CARD_FX.lastIndex),
+                thumbBar = p.getBoolean("look_thumb_bar", false),
                 eclipse = EclipseMode.parse(p.getString("look_eclipse", null)),
                 iconPalette = p.getInt("look_icon_palette", -1).coerceIn(-1, DEEP_BACKGROUNDS.lastIndex),
             ).let { if (it.icons > ICON_MODES.lastIndex) it.copy(icons = 0) else it }.let { migrate(p, it) }
@@ -230,6 +232,7 @@ object Look {
             .putInt("look_bg_style", s.bgStyle).putInt("look_card_style", s.cardStyle).putInt("look_card_rgb", s.cardRgb)
             .putInt("look_bg_fx", s.bgFx).putInt("look_card_fx", s.cardFx).putInt("look_icon_palette", s.iconPalette)
             .putString("look_eclipse", s.eclipse.name)
+            .putBoolean("look_thumb_bar", s.thumbBar)
             .apply()
     }
 
@@ -336,6 +339,7 @@ object LookPresets {
         put("icons", s.icons); put("iconRgb", s.iconRgb); put("contrast", s.contrast); put("cardRound", s.cardRound)
         put("bgStyle", s.bgStyle); put("cardStyle", s.cardStyle); put("cardRgb", s.cardRgb); put("bgFx", s.bgFx); put("cardFx", s.cardFx); put("iconPalette", s.iconPalette)
         put("eclipse", s.eclipse.name)
+        put("thumbBar", s.thumbBar)
     }
 
     private fun fromJson(o: org.json.JSONObject): LookPreset {
@@ -346,6 +350,7 @@ object LookPresets {
             iconRgb = o.optInt("iconRgb", 0), contrast = o.optBoolean("contrast", false), cardRound = o.optInt("cardRound", d.cardRound).coerceIn(0, 40),
             bgStyle = o.optInt("bgStyle", -1).coerceIn(-1, Look.DEEP_BACKGROUNDS.lastIndex), cardStyle = o.optInt("cardStyle", -1).coerceIn(-2, Look.CARDS.lastIndex),
             cardRgb = o.optInt("cardRgb", 0), bgFx = o.optInt("bgFx", -1).coerceIn(-1, Look.BG_FX.lastIndex),
+            thumbBar = o.optBoolean("thumbBar", false),
             eclipse = EclipseMode.parse(o.optString("eclipse")),
             cardFx = o.optInt("cardFx", -1).coerceIn(-1, Look.CARD_FX.lastIndex), iconPalette = o.optInt("iconPalette", -1).coerceIn(-1, Look.DEEP_BACKGROUNDS.lastIndex),
         )

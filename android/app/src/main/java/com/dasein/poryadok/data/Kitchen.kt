@@ -27,7 +27,7 @@ object Kitchen {
     private val categories = listOf(
         "Молочные продукты" to Regex("молок|творог|йогурт|сыр|сметан|кефир|яйц|сливк|ряжен|моцарел|рикотт|сливочное|сулугуни|маскарпоне|пармезан|брынза|яичн"),
         "Рыба" to Regex("рыб|минтай|треск|лосос|хек|форел|семг|кревет|тунец|тунц|скумбр|кальмар|селед"),
-        "Мясо" to Regex("кури|курят|фарш|мяс|говяж|говяд|свин|индей|баран|теля|бекон|колбас|сосиск|грудк|стейк|окорок|филе"),
+        "Мясо" to Regex("ребрыш|ребра|ребер|корейк|вырезк|кури|курят|фарш|мяс|говяж|говяд|свин|индей|баран|теля|бекон|колбас|сосиск|грудк|стейк|окорок|филе"),
         "Фрукты" to Regex("яблок|груш|банан|лимон|ягод|смородин|черник|малин|ежевик|голубик|клубник|манго|апельсин|киви|виноград|персик|мандарин|слива|вишн|арбуз"),
         "Овощи" to Regex("помидор|томат|горошек|морков|огур|карто|лук|зелень|укроп|петруш|салат|брокколи|капуст|кабач|перец|свекл|авокад|гриб|шампин|чеснок|шпинат|баклаж"),
         "Крупы" to Regex("рис|греч|овсян|пшено|крупа|булгур|киноа"),
@@ -56,13 +56,39 @@ object Kitchen {
 
     private fun factor(unit: String) = if (unit == "л" || unit == "кг") 1000.0 else 1.0
 
-    fun unpack(item: ShoppingItem, existing: List<StockItem>): StockItem {
-        val found = existing.firstOrNull {
-            it.expires == null && Cooking.key(it.name, unit(it.unit)) == Cooking.key(item.name, unit(item.unit)) &&
-                (it.amount > 0) == (item.amount > 0)
+    // Покупки разделены по партиям, чтобы отмена не затрагивала прежние запасы.
+    fun batch(item: ShoppingItem) = StockItem(name = item.name, amount = item.amount,
+        unit = unit(item.unit), shelf = shelf(item.name, item.category))
+
+    suspend fun markBought(id: Long, bought: Boolean) = Graph.extraDb.withTransaction {
+        val db = Graph.extra
+        val row = db.shoppingById(id) ?: return@withTransaction
+        if (row.bought == bought) return@withTransaction
+        val stockId = if (bought) db.upsertStock(batch(row)) else {
+            row.stockId?.let { db.removeBatch(it) }
+            null
         }
-        return found?.copy(amount = found.amount + item.amount * factor(unit(item.unit)) / factor(unit(found.unit)))
-            ?: StockItem(name = item.name, amount = item.amount, unit = unit(item.unit), shelf = shelf(item.name, item.category))
+        db.upsertShopping(row.copy(bought = bought, stockId = stockId))
+        Unit
+    }
+
+    suspend fun saveItem(item: ShoppingItem) = Graph.extraDb.withTransaction {
+        val db = Graph.extra
+        if (item.id == 0L) db.upsertShopping(item)
+        else {
+            val current = db.shoppingById(item.id) ?: return@withTransaction
+            current.stockId?.let { db.stockById(it) }?.let { stock ->
+                val updated = batch(item)
+                val sameMeasure = stock.unit == unit(current.unit) && updated.unit == stock.unit
+                val remaining = if (sameMeasure && current.amount > 0 && item.amount > 0)
+                    (stock.amount + item.amount - current.amount).coerceAtLeast(0.0) else item.amount
+                if (remaining <= 0.0 && item.amount > 0) db.deleteStock(stock)
+                else db.upsertStock(updated.copy(id = stock.id, amount = remaining, expires = stock.expires,
+                    shelf = if (current.category == item.category) stock.shelf else updated.shelf))
+            }
+            db.upsertShopping(item.copy(bought = current.bought, stockId = current.stockId))
+        }
+        Unit
     }
 
     data class Allocation(val missing: List<Cooking.ShopLine>, val changes: List<StockItem>)
@@ -171,23 +197,9 @@ object Kitchen {
             .thenBy { it.recipe.prepMin + it.recipe.cookMin })
     }
 
-    suspend fun checkout() = Graph.extraDb.withTransaction {
-        val db = Graph.extra
-        val bought = db.shoppingNow().filter { it.bought }
-        val stock = db.stockNow().toMutableList()
-        bought.forEach { item ->
-            val batch = unpack(item, stock)
-            val id = db.upsertStock(batch)
-            if (batch.id == 0L) stock += batch.copy(id = id)
-            else stock[stock.indexOfFirst { it.id == batch.id }] = batch
-            db.deleteShopping(item)
-        }
-        bought.size
-    }
-
     suspend fun addMissing(lines: List<Cooking.ShopLine>, note: String) = Graph.extraDb.withTransaction {
         val db = Graph.extra
-        val existing = db.shoppingNow().map { Cooking.key(it.name, it.unit) }.toMutableSet()
+        val existing = db.shoppingNow().filterNot { it.bought }.map { Cooking.key(it.name, it.unit) }.toMutableSet()
         var count = 0
         for (line in lines) if (existing.add(line.key)) {
             db.upsertShopping(ShoppingItem(name = line.name, amount = line.amount, unit = line.unit,

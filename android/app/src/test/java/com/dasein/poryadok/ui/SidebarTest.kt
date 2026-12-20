@@ -6,6 +6,15 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class SidebarTest {
+    @Test fun kitchenDestinationsCanBePinnedInEitherBar() {
+        val selection = listOf(Routes.TODAY, Routes.FRIDGE, Routes.SHOPPING, Routes.MORE)
+        assertEquals(selection, NavTabs.resolve(selection).map { it.route })
+        assertTrue(SidebarLinks.choices.map { it.route }.containsAll(selection))
+        assertEquals(NavTabs.DEFAULT, NavTabs.resolve(selection.dropLast(1)))
+        assertEquals(NavTabs.DEFAULT, NavTabs.resolve(listOf(Routes.TODAY, "removed", Routes.MORE)))
+        assertEquals(NavTabs.DEFAULT, NavTabs.resolve(listOf(Routes.TODAY, Routes.FRIDGE, Routes.FRIDGE, Routes.MORE)))
+    }
+
     @Test fun keepOrderAndDistinctSubsections() {
         val sections = listOf(Tab("main", "Главное", ""), Tab("health?tab=1", "Вес", ""), Tab("health?tab=2", "Замеры", ""))
         assertEquals(sections.reversed(), SidebarLinks.resolve("health?tab=2;old;health?tab=1;main;main", sections, emptyList()))

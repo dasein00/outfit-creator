@@ -54,6 +54,7 @@ import com.dasein.poryadok.data.MealRepeat
 import com.dasein.poryadok.data.PlanStatus
 import com.dasein.poryadok.data.RecipeRepo
 import com.dasein.poryadok.data.ShoppingItem
+import com.dasein.poryadok.data.Kitchen
 import com.dasein.poryadok.logic.Cooking
 import com.dasein.poryadok.logic.Dates
 import com.dasein.poryadok.logic.MealType
@@ -363,41 +364,33 @@ internal fun GenerateShoppingDialog(onDismiss: () -> Unit, onGo: (Long, Long, Bo
 internal fun ShoppingItemDialog(s0: ShoppingItem, onDismiss: () -> Unit) {
     var s by remember { mutableStateOf(s0) }
     var amount by remember { mutableStateOf(if (s0.amount > 0) Cooking.amount(s0.amount) else "") }
+    var auto by remember { mutableStateOf(s0.category == "Другое" || s0.category == Kitchen.category(s0.name)) }
+    val category = if (auto) Kitchen.category(s.name) else s.category
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (s0.id == 0L) "Новая позиция" else "Позиция") },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 TextInput(s.name, { s = s.copy(name = it) }, "Что купить")
-                Gap(6.dp)
-                Row {
-                    NumberField(amount, { amount = it }, "Количество", Modifier.weight(1f))
-                    HGap(6.dp)
-                    TextInput(s.unit, { s = s.copy(unit = it) }, "Ед.", Modifier.weight(0.7f))
-                }
-                Gap(6.dp)
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    listOf("г", "кг", "шт", "мл", "л").forEach { u -> Pill(u, s.unit == u) { s = s.copy(unit = u) } }
-                }
-                Gap(10.dp)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    SHOP_CATEGORIES.forEach { c -> Pill(c, c == s.category) { s = s.copy(category = c) } }
+                KitchenAmount(amount, s.unit, { amount = it }, { s = s.copy(unit = it) })
+                KitchenPick("Категория", category, listOf("Автоматически") + SHOP_CATEGORIES) {
+                    auto = it == "Автоматически"
+                    if (!auto) s = s.copy(category = it)
                 }
             }
         },
         confirmButton = {
-            TextButton(onClick = {
-                val n = s.name.trim()
-                val u = com.dasein.poryadok.data.Kitchen.unit(s.unit)
-                val cat = if (s.category == "Другое") com.dasein.poryadok.data.Kitchen.category(n) else s.category
-                io { Graph.extra.upsertShopping(s.copy(name = n, unit = u, category = cat, amount = amount.num() ?: 0.0, key = Cooking.key(n, u))) }
-                onDismiss()
-            }, enabled = s.name.isNotBlank() && (amount.isBlank() || amount.num()?.let { it > 0 && it.isFinite() } == true)) { Text(btnLabel("Сохранить")) }
-        },
-        dismissButton = {
-            com.dasein.poryadok.ui.common.ButtonsRow {
-                if (s0.id != 0L) TextButton(onClick = { io { Graph.extra.deleteShopping(s0) }; onDismiss() }) { Text(btnLabel("Удалить"), color = LocalExtra.current.danger) }
+            com.dasein.poryadok.ui.common.ButtonsRow(Modifier.fillMaxWidth()) {
+                if (s0.id != 0L) TextButton(onClick = { io { Graph.extra.deleteShopping(s0) }; onDismiss() }) {
+                    Text(btnLabel("Удалить"), color = LocalExtra.current.danger)
+                }
                 TextButton(onClick = onDismiss) { Text(btnLabel("Отмена")) }
+                TextButton(onClick = {
+                    val n = s.name.trim()
+                    val u = Kitchen.unit(s.unit)
+                    io { Kitchen.saveItem(s.copy(name = n, unit = u, category = category, amount = amount.num() ?: 0.0, key = Cooking.key(n, u))) }
+                    onDismiss()
+                }, enabled = s.name.isNotBlank() && (amount.isBlank() || amount.num()?.let { it > 0 && it.isFinite() } == true)) { Text(btnLabel("Сохранить")) }
             }
         },
     )

@@ -81,7 +81,6 @@ fun ShoppingScreen(nav: NavHostController) {
     var edit by remember { mutableStateOf<ShoppingItem?>(null) }
     var generate by remember { mutableStateOf(false) }
     var clear by remember { mutableStateOf(false) }
-    var busy by remember { mutableStateOf(false) }
     val config = LocalConfiguration.current
     val compact = config.screenWidthDp / config.fontScale < 360f
     fun openFridge() {
@@ -92,19 +91,12 @@ fun ShoppingScreen(nav: NavHostController) {
         else TextButton(onClick = { openFridge() }) { Text(btnLabel("Холодильник")) }
         if (items.orEmpty().any { it.bought }) IconAction(Ic.trash,"Убрать купленное") { clear = true }
     }) { pad ->
-        ShoppingList(items, Modifier.padding(pad), busy, onEdit = { edit = it }, onGenerate = { generate = true },
-            onToggle = { item -> io { Graph.extra.setBought(item.id, !item.bought) } },
-            onCheckout = {
-                if (!busy) scope.launch {
-                    busy = true
-                    try {
-                        if (Kitchen.checkout() > 0) openFridge()
-                    } finally { busy = false }
-                }
-            })
+        ShoppingList(items, Modifier.padding(pad), onEdit = { edit = it }, onGenerate = { generate = true },
+            onToggle = { item -> io { Kitchen.markBought(item.id, !item.bought) } },
+            onOpenFridge = { openFridge() })
     }
     if (clear) AlertDialog(onDismissRequest = { clear = false }, title = { Text("Убрать купленное?") },
-        text = { Text("Отмеченные позиции исчезнут из списка и не попадут в холодильник.") },
+        text = { Text("Из списка исчезнут только купленные позиции. Запасы в холодильнике сохранятся.") },
         confirmButton = { TextButton(onClick = { io { Graph.extra.clearBought() }; clear=false }) { Text(btnLabel("Убрать")) } },
         dismissButton = { TextButton(onClick = { clear=false }) { Text(btnLabel("Отмена")) } })
     if (generate) GenerateShoppingDialog({ generate = false }) { from, to, useStock ->
@@ -117,9 +109,9 @@ fun ShoppingScreen(nav: NavHostController) {
 }
 
 @Composable
-internal fun ShoppingList(items: List<ShoppingItem>?, modifier: Modifier, busy: Boolean,
+internal fun ShoppingList(items: List<ShoppingItem>?, modifier: Modifier,
     onEdit: (ShoppingItem) -> Unit, onGenerate: () -> Unit,
-    onToggle: (ShoppingItem) -> Unit, onCheckout: () -> Unit) {
+    onToggle: (ShoppingItem) -> Unit, onOpenFridge: () -> Unit) {
     val extra = LocalExtra.current
     val motion = LocalMotion.current
     val scope = rememberCoroutineScope()
@@ -130,7 +122,6 @@ internal fun ShoppingList(items: List<ShoppingItem>?, modifier: Modifier, busy: 
     val list = items.orEmpty()
     val bought = list.filter { it.bought }
     fun toggle(item: ShoppingItem, source: Offset) {
-        if (busy) return
         val old = flights.firstOrNull { it.item.id == item.id }
         if (old != null) {
             if (!item.bought) return
@@ -163,7 +154,7 @@ internal fun ShoppingList(items: List<ShoppingItem>?, modifier: Modifier, busy: 
                         Bar(bought.size.toFloat()/list.size.coerceAtLeast(1),extra.ok,height=5.dp)
                         if (bought.isEmpty()) Text("Нажмите на продукт, чтобы купить",color=extra.dim,fontSize=12.sp,
                             modifier=Modifier.padding(top=6.dp))
-                        else TextButton(onClick=onCheckout,enabled=!busy && flights.isEmpty()) { Text(btnLabel("В холодильник")) }
+                        else TextButton(onClick = onOpenFridge) { Text(btnLabel("На полках  ›")) }
                     }
                 }
             }
@@ -192,27 +183,33 @@ internal fun ShoppingList(items: List<ShoppingItem>?, modifier: Modifier, busy: 
                     .toList().sortedBy { it.first == "Другое" }
                 (groups + listOf("В корзине" to bought)).forEach { (category, rows) ->
                     if (rows.isEmpty()) return@forEach
-                    item(key="section$category") { SectionTitle("$category · ${rows.size}") }
-                    items(rows,key={it.id}) { s ->
-                        var center by remember { mutableStateOf(Offset.Zero) }
-                        Row((if (s.bought) Modifier else listMotion()).fillMaxWidth().heightIn(min = 60.dp),verticalAlignment=Alignment.CenterVertically) {
-                            Row(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).clickable(
-                                onClickLabel=if(s.bought) "Вернуть в список" else "Положить в корзину"
-                            ){ toggle(s,center) }.padding(vertical=7.dp),verticalAlignment=Alignment.CenterVertically) {
-                                GroceryArt(s.name,Modifier.size(44.dp).onGloballyPositioned { center = it.midpoint() }
-                                    .graphicsLayer { alpha=if(s.bought) .56f else 1f })
-                                Column(Modifier.weight(1f).padding(horizontal=10.dp)) {
-                                    Text(s.name, fontSize=15.sp,fontWeight=FontWeight.Medium,
-                                        color=if(s.bought)extra.dim else MaterialTheme.colorScheme.onSurface)
-                                    val info = listOfNotNull(if(s.amount>0) "${Cooking.amount(s.amount)} ${s.unit}".trim() else null,
-                                        if (s.fromMenu) "Из меню" else s.note.takeIf { it.isNotBlank() }).joinToString(" · ")
-                                    if (info.isNotBlank()) Text(info,color=extra.dim,fontSize=12.sp,maxLines=2)
-                                }
-                                CheckDot(s.bought,extra.ok,{toggle(s,center)},24.dp)
-                            }
-                            IconAction(Ic.sliders,"Изменить ${s.name}"){ onEdit(s) }
+                    item(key="section$category") {
+                        Box(if (motion) Modifier.animateItem(null, Motion.placement, null) else Modifier) {
+                            SectionTitle("$category · ${rows.size}")
                         }
-                        Box(Modifier.fillMaxWidth().height(1.dp).background(extra.line.copy(.25f)))
+                    }
+                    items(rows, key = { "${it.id}:${it.bought}" }) { s ->
+                        var center by remember { mutableStateOf(Offset.Zero) }
+                        Column(if (motion) Modifier.animateItem(null, Motion.placement, null) else Modifier) {
+                            Row(Modifier.fillMaxWidth().heightIn(min = 60.dp),verticalAlignment=Alignment.CenterVertically) {
+                                Row(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).clickable(
+                                    onClickLabel=if(s.bought) "Вернуть в список" else "Положить в корзину"
+                                ){ toggle(s,center) }.padding(vertical=7.dp),verticalAlignment=Alignment.CenterVertically) {
+                                    GroceryArt(s.name,Modifier.size(44.dp).onGloballyPositioned { center = it.midpoint() }
+                                        .graphicsLayer { alpha=if(s.bought) .56f else 1f })
+                                    Column(Modifier.weight(1f).padding(horizontal=10.dp)) {
+                                        Text(s.name, fontSize=15.sp,fontWeight=FontWeight.Medium,
+                                            color=if(s.bought)extra.dim else MaterialTheme.colorScheme.onSurface)
+                                        val info = listOfNotNull(if(s.amount>0) "${Cooking.amount(s.amount)} ${s.unit}".trim() else null,
+                                            if (s.fromMenu) "Из меню" else s.note.takeIf { it.isNotBlank() }).joinToString(" · ")
+                                        if (info.isNotBlank()) Text(info,color=extra.dim,fontSize=12.sp,maxLines=2)
+                                    }
+                                    CheckDot(s.bought,extra.ok,{toggle(s,center)},24.dp)
+                                }
+                                IconAction(Ic.sliders,"Изменить ${s.name}"){ onEdit(s) }
+                            }
+                            Box(Modifier.fillMaxWidth().height(1.dp).background(extra.line.copy(.25f)))
+                        }
                     }
                 }
                 item { HowTo("shopping") }

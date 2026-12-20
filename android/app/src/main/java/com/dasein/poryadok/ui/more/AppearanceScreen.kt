@@ -53,6 +53,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavHostController
+import com.dasein.poryadok.ui.NavTabs
+import com.dasein.poryadok.ui.Tab
 import com.dasein.poryadok.Graph
 import com.dasein.poryadok.data.Settings
 import com.dasein.poryadok.data.UiTexts
@@ -100,7 +102,7 @@ fun AppearanceScreen(nav: NavHostController, settings: Settings, sec: String? = 
     // История правок оформления: кнопки «назад» и «вперёд» всегда сверху.
     val past = remember { androidx.compose.runtime.mutableStateListOf<LookSnap>() }
     val future = remember { androidx.compose.runtime.mutableStateListOf<LookSnap>() }
-    fun snap() = LookSnap(Look.state.value, settings.accent, settings.theme)
+    fun snap() = LookSnap(Look.state.value, settings.accent, settings.theme, NavTabs.state.value)
     // Правки не сохраняются сразу: пока не нажато «Сохранить изменения», при выходе всё откатывается к исходному состоянию.
     var baseline by remember { mutableStateOf<LookSnap?>(null) }
     var askLeave by remember { mutableStateOf(false) }
@@ -113,6 +115,7 @@ fun AppearanceScreen(nav: NavHostController, settings: Settings, sec: String? = 
     fun histPrefs(block: suspend kotlinx.coroutines.CoroutineScope.() -> Unit) { push(); io(block) }
     fun restore(sn: LookSnap) {
         Look.save(ctx, sn.look)
+        if (NavTabs.state.value != sn.tabs) NavTabs.save(sn.tabs)
         io { Graph.prefs.update { it.copy(accent = sn.accent, theme = sn.theme) } }
     }
     fun undo() { if (past.isNotEmpty()) { future.add(snap()); restore(past.removeAt(past.lastIndex)) } }
@@ -179,7 +182,7 @@ fun AppearanceScreen(nav: NavHostController, settings: Settings, sec: String? = 
                         Text(btnLabel("Выключить минимализм"))
                     }
                 }
-                if (elems == null) Preview()
+                if (elems == null && sec != "bottom") Preview()
             }
 
             if (sec == "presets") {
@@ -308,6 +311,9 @@ fun AppearanceScreen(nav: NavHostController, settings: Settings, sec: String? = 
             }
             }
 
+            }
+            if (sec == "bottom") {
+                com.dasein.poryadok.ui.BarEditor(look.thumbBar, { useThumb -> set { it.copy(thumbBar = useThumb) } }, ::push)
             }
             if (sec == "motion") {
             SectionTitle("Анимация", action = if (!com.dasein.poryadok.ui.common.TabAnim.enabled.value) "Как в теме" else null, onAction = { com.dasein.poryadok.ui.common.TabAnim.setEnabled(true) })
@@ -936,6 +942,7 @@ internal val LOOK_SECTIONS = listOf(
     LookSection("cards", "Плашки", "Цвет, стекло, градиент, контур и скругление"),
     LookSection("icons", "Иконки", "Цветные, контрастные, в цвет акцента или сочетание к фону"),
     LookSection("font", "Шрифт и размер", "Гарнитура и размер текста"),
+    LookSection("bottom", "Нижняя панель", "Стиль, порядок и выбор разделов"),
     LookSection("motion", "Анимация", "Плавная смена подразделов"),
     LookSection("texts", "Тексты интерфейса", "Названия кнопок и плашек, режим редактора"),
     LookSection("profile", "Файл оформления", "Экспорт, импорт и сброс к стандартному"),
@@ -973,6 +980,10 @@ private fun AppearanceHub(nav: NavHostController, settings: Settings) {
             "cards" -> Box(Modifier.size(width = 44.dp, height = 26.dp).clip(RoundedCornerShape(minOf(look.cardRound, 12).dp)).cardFill(RoundedCornerShape(minOf(look.cardRound, 12).dp)))
             "icons" -> Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { listOf("d01/00", "d12/00", "d06/00").forEach { Glyph(it, 26.dp, badge = false) } }
             "font" -> Text("Аа", fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
+            "bottom" -> Row(Modifier.clip(CircleShape).background(extra.cardHigh).padding(5.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                repeat(4) { Box(Modifier.size(12.dp).clip(CircleShape).background(if (it == 1) cs.onSurface else extra.dim.copy(.35f))) }
+            }
             "motion" -> Text(if (com.dasein.poryadok.ui.common.TabAnim.enabled.value) "вкл" else "выкл", fontWeight = FontWeight.SemiBold, color = cs.primary)
             "texts" -> Text("Т", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = cs.primary)
             else -> Text("⇅", fontSize = 22.sp, color = cs.primary)
@@ -1006,7 +1017,7 @@ private fun AppearanceHub(nav: NavHostController, settings: Settings) {
 }
 
 /** Состояние оформления для кнопок «назад» и «вперёд». */
-private data class LookSnap(val look: LookSettings, val accent: Int, val theme: String)
+private data class LookSnap(val look: LookSettings, val accent: Int, val theme: String, val tabs: List<Tab>)
 
 /** Выбор редактируемого элемента из выпадающего списка. */
 @Composable

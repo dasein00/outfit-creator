@@ -229,7 +229,12 @@ fun AppRoot(settings: Settings, deepLink: MutableState<String?>) {
     val entry by nav.currentBackStackEntryAsState()
     val current = entry?.destination?.route?.substringBefore('?')
     val barTabs by NavTabs.state
-    val showBar = barTabs.any { it.base == current }
+    val activeIndex = barTabs.indexOfFirst { tab ->
+        tab.base == current && '?' in tab.route && tab.route.substringAfter('?').split('&').all { part ->
+            entry?.arguments?.get(part.substringBefore('='))?.toString() == part.substringAfter('=')
+        }
+    }.takeIf { it >= 0 } ?: barTabs.indexOfFirst { it.base == current }
+    val showBar = activeIndex >= 0
 
     LaunchedEffect(deepLink.value) {
         val link = deepLink.value ?: return@LaunchedEffect
@@ -271,7 +276,8 @@ fun AppRoot(settings: Settings, deepLink: MutableState<String?>) {
     }
     // Нижняя панель прячется при прокрутке вниз и возвращается при прокрутке вверх (как в YouTube).
     // Полоса над кнопками Android остаётся — содержимое не заходит под системные кнопки.
-    val barScroll = remember(current) { BottomBarScroll() }
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val barScroll = remember(entry, density) { BottomBarScroll(with(density) { 8.dp.toPx() }) }
     val motion = LocalMotion.current
     fun direction(from: NavBackStackEntry, to: NavBackStackEntry): Int {
         val a = barTabs.indexOfFirst { it.base == from.destination.route?.substringBefore('?') }
@@ -521,35 +527,12 @@ fun AppRoot(settings: Settings, deepLink: MutableState<String?>) {
         }
         if (showBar) {
             var editTab by remember { mutableStateOf<Pair<Int, Tab>?>(null) }
-            // В нижней панели долгое нажатие — своё меню вкладки (там же меняется иконка раздела).
-            androidx.compose.runtime.CompositionLocalProvider(com.dasein.poryadok.ui.common.LocalIconEditable provides false) {
-                // Своя панель ниже стандартной (80 dp) — 54 dp: сразу над кнопками Android, без лишнего зазора сверху.
-                // В новогоднем режиме панель — глубокий бархатный красный: светлее сверху, к низу темнее.
-                // В Хэллоуин — ночной фиолетовый бархат вместо красного.
-                val spooky = com.dasein.poryadok.ui.theme.Halloween.active
-                val holiday = com.dasein.poryadok.ui.theme.Holiday.active || spooky
-                val velvet = androidx.compose.ui.graphics.Brush.verticalGradient(
-                    if (spooky) listOf(androidx.compose.ui.graphics.Color(0xFF4A2A6E), androidx.compose.ui.graphics.Color(0xFF2A1838), androidx.compose.ui.graphics.Color(0xFF140B1E))
-                    else listOf(androidx.compose.ui.graphics.Color(0xFF9A1E31), androidx.compose.ui.graphics.Color(0xFF6A1020), androidx.compose.ui.graphics.Color(0xFF3A0711)),
-                )
-                Column(
-                    Modifier.fillMaxWidth().let { if (holiday) it.background(velvet) else it.background(MaterialTheme.colorScheme.background) },
-                ) {
-                Row(
-                    Modifier.fillMaxWidth().slidingBottomBar(barScroll).padding(horizontal = 4.dp).height(54.dp).tabTrack(
-                        barTabs.indexOfFirst { it.base == current }, barTabs.size,
-                        if (holiday) Color.White.copy(alpha = .14f) else MaterialTheme.colorScheme.primaryContainer,
-                    ),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    com.dasein.poryadok.ui.theme.OnBackground(if (spooky) androidx.compose.ui.graphics.Color(0xFF2A1838) else if (holiday) androidx.compose.ui.graphics.Color(0xFF6A1020) else androidx.compose.ui.graphics.Color.Unspecified) {
-                        barTabs.forEachIndexed { i, t ->
-                            TabButton(t, current == t.base, { nav.openTab(t.route) }) { editTab = i to t }
-                        }
-                    }
-                }
+            Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background)) {
+                BottomTabs(barTabs, activeIndex, com.dasein.poryadok.ui.theme.LocalLook.current.thumbBar,
+                    Modifier.slidingBottomBar(barScroll),
+                    onSelect = { nav.openTab(barTabs[it].route) },
+                    onEdit = { editTab = it to barTabs[it] })
                 androidx.compose.foundation.layout.Spacer(Modifier.fillMaxWidth().windowInsetsBottomHeight(androidx.compose.foundation.layout.WindowInsets.navigationBars))
-                }
             }
             editTab?.let { (i, t) -> TabMenu(nav, i, t) { editTab = null } }
         }
@@ -606,7 +589,7 @@ private fun EditorModeStrip() {
 /** Кнопка нижней панели: нажатие — открыть раздел, долгое нажатие — сменить название и иконку. */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun RowScope.TabButton(t: Tab, selected: Boolean, onClick: () -> Unit, onLongClick: () -> Unit) {
+internal fun RowScope.TabButton(t: Tab, selected: Boolean, onClick: () -> Unit, onLongClick: () -> Unit) {
     val look = com.dasein.poryadok.ui.common.rememberSection(t.route, t.label, t.icon)
     val spooky = com.dasein.poryadok.ui.theme.Halloween.active
     val holiday = com.dasein.poryadok.ui.theme.Holiday.active || spooky
@@ -624,8 +607,9 @@ private fun RowScope.TabButton(t: Tab, selected: Boolean, onClick: () -> Unit, o
                 .padding(horizontal = 14.dp, vertical = 2.dp),
             contentAlignment = Alignment.Center,
         ) { Glyph(look.icon, 24.dp, dimmed = !selected) }
-        Text(
-            look.name, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        com.dasein.poryadok.ui.common.FitText(
+            look.name, fontSize = 11.sp, minFontSize = 8.sp,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             fontWeight = if (selected) androidx.compose.ui.text.font.FontWeight.SemiBold else androidx.compose.ui.text.font.FontWeight.Medium,
             color = motionColor(if (selected) primary else if (holiday) Color.White.copy(alpha = .78f) else com.dasein.poryadok.ui.theme.LocalExtra.current.dim), modifier = Modifier.padding(top = 1.dp),
         )

@@ -29,6 +29,15 @@ class MotionTest {
         assertEquals(false, bar.hidden)
     }
 
+    @Test fun reverseGestureRevealsBarBeforeNestedChildConsumesIt() {
+        val bar = BottomBarScroll(12f)
+        bar.onPostScroll(Offset(0f, -20f), Offset.Zero, NestedScrollSource.UserInput)
+        bar.onPreScroll(Offset(200f, 20f), NestedScrollSource.UserInput)
+        assertEquals(true, bar.hidden)
+        assertEquals(Offset.Zero, bar.onPreScroll(Offset(0f, 14f), NestedScrollSource.UserInput))
+        assertEquals(false, bar.hidden)
+    }
+
     @Test fun reducedMotionDoesNotMovePages() {
         for (back in listOf(true, false)) for (direction in -1..1) {
             assertEquals(EnterTransition.None, pageEnter(false, back, direction))

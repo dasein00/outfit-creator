@@ -132,7 +132,7 @@ fun IconButton(
     val source = interactionSource ?: remember { MutableInteractionSource() }
     androidx.compose.material3.IconButton(onClick, modifier, enabled, colors, source) {
         if (isEclipse) {
-            Box(Modifier.size(38.dp).pressFeedback(source, .95f)
+            Box(Modifier.size(34.dp).pressFeedback(source, .95f)
                 .eclipseFinish(enabled = enabled, subtle = true), contentAlignment = androidx.compose.ui.Alignment.Center) {
                 content()
             }
@@ -152,7 +152,7 @@ fun FloatingActionButton(
     val source = interactionSource ?: remember { MutableInteractionSource() }
     val minimal = isEclipse
     val style = if (minimal) modifier.pressFeedback(source).eclipseFinish(shape, solid = true) else modifier
-    androidx.compose.material3.FloatingActionButton(onClick, style, shape,
+    androidx.compose.material3.FloatingActionButton(onClick, style.size(48.dp), shape,
         if (minimal) Color.Transparent else containerColor,
         if (minimal) MaterialTheme.colorScheme.onPrimary else contentColor, elevation, source, content)
 }

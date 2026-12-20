@@ -20,15 +20,13 @@ class KitchenTest {
         assertEquals(3, Kitchen.shelf("Рис"))
     }
 
-    @Test fun checkoutMergesOnlyCompatibleUndatedBatches() {
-        val old = StockItem(3, "Молоко", 0.3, "л")
-        val milk = ShoppingItem(name = "молоко", amount = 400.0, unit = "МЛ")
-        val same = Kitchen.unpack(milk, listOf(old))
-        assertEquals(3L, same.id)
-        assertEquals(0.7, same.amount, 1e-8)
-        assertEquals(0L, Kitchen.unpack(milk, listOf(old.copy(expires = today))).id)
-        assertEquals(0L, Kitchen.unpack(milk, listOf(old.copy(unit = "г"))).id)
-        assertEquals(0L, Kitchen.unpack(milk, listOf(old.copy(amount = 0.0))).id)
+    @Test fun purchaseCreatesIndependentBatchWithNormalisedUnit() {
+        val row = ShoppingItem(name = "Рёбрышки", amount = 1.0, unit = "КГ")
+        val batch = Kitchen.batch(row)
+        assertEquals(1, batch.shelf)
+        assertEquals(0L, batch.id)
+        assertEquals(1.0, batch.amount, 0.0)
+        assertEquals("кг", batch.unit)
     }
 
     @Test fun synonymsAndVariantsAreRecognised() {
@@ -100,6 +98,14 @@ class KitchenTest {
         assertEquals(1.0, variants[1].missing.single().amount, 0.0)
         assertEquals(variants, suggest(true, emptySet()))
         assertTrue(Kitchen.suggest(recipes, rows, emptyList(), emptySet(), true, today).isEmpty())
+    }
+
+    @Test fun purchaseLinkSurvivesBackupAndOldRecordsHaveNoLink() {
+        val old = Json.decodeFromString(ShoppingItem.serializer(), """{"name":"Творог","bought":true}""")
+        assertNull(old.stockId)
+        val bought = old.copy(stockId = 32L)
+        val data = Json.encodeToString(ShoppingItem.serializer(), bought)
+        assertEquals(bought, Json.decodeFromString(ShoppingItem.serializer(), data))
     }
 
     @Test fun backupsBeforeStockAndCurrentStockRoundTrip() {

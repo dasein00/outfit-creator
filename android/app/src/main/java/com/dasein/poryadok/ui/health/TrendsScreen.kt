@@ -404,8 +404,8 @@ fun TrendsScreen(nav: NavHostController) {
                         TrendLineChart(points, window, m, Modifier.fillMaxWidth().height(250.dp), target = target, zoom = zoom)
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text("Ведите пальцем по графику. Два пальца — масштаб и сдвиг", Modifier.weight(1f), fontSize = 11.sp, color = extra.dim)
-                            TextButton(onClick = { zoomBy(1 / 1.6f) }) { Text("−", fontSize = 20.sp) }
-                            TextButton(onClick = { zoomBy(1.6f) }) { Text("+", fontSize = 20.sp) }
+                            TextButton(modifier = Modifier.size(42.dp), onClick = { zoomBy(1 / 1.6f) }) { Text("−", fontSize = 17.sp) }
+                            TextButton(modifier = Modifier.size(42.dp), onClick = { zoomBy(1.6f) }) { Text("+", fontSize = 17.sp) }
                         }
                     }
                 }

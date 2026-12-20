@@ -15,7 +15,7 @@ enum class EclipseMode {
 
 // Проекция для отрисовки. В настройках и пресетах остаётся полное пользовательское оформление.
 internal fun LookSettings.forDisplay() = if (eclipse == EclipseMode.Off) this else LookSettings(
-    scale = scale, contrast = contrast, icons = 1, cardRound = 20, eclipse = eclipse,
+    scale = scale, contrast = contrast, icons = 1, cardRound = 20, eclipse = eclipse, thumbBar = thumbBar,
 )
 
 private val pearl = Extra(
