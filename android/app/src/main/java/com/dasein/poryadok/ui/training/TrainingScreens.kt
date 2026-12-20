@@ -57,6 +57,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -79,6 +80,7 @@ import com.dasein.poryadok.data.PlanExercise
 import com.dasein.poryadok.data.ProgressNote
 import com.dasein.poryadok.data.SetLog
 import com.dasein.poryadok.data.TrainingRepo
+import com.dasein.poryadok.data.TrainingGear
 import com.dasein.poryadok.data.WorkoutPlan
 import com.dasein.poryadok.data.WorkoutSession
 import com.dasein.poryadok.logic.Dates
@@ -109,8 +111,10 @@ import com.dasein.poryadok.ui.common.observe
 import com.dasein.poryadok.ui.common.rememberMediaPicker
 import com.dasein.poryadok.ui.health.Sparkline
 import com.dasein.poryadok.ui.theme.LocalExtra
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private val WD = listOf("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс")
@@ -123,7 +127,8 @@ private fun mmss(sec: Long) = "%d:%02d".format(sec / 60, sec % 60)
 @Composable
 fun TrainingScreen(nav: NavHostController, initialTab: Int = 0) {
     val t = Graph.training
-    val gymManeCard = rememberGymManeCompanion()
+    val historyImport = rememberGymManeHistoryImport()
+    val scope = rememberCoroutineScope()
     val extra = LocalExtra.current
     var tab by rememberSaveable(initialTab) { mutableStateOf(initialTab) }
     val plans by observe(emptyList()) { t.plans() }
@@ -135,6 +140,25 @@ fun TrainingScreen(nav: NavHostController, initialTab: Int = 0) {
     val archivedPlans by observe(emptyList()) { t.archivedPlans() }
     val archivedSessions = com.dasein.poryadok.data.TrainingArchive.sessions.value
     LaunchedEffect(Unit) { runCatching { TrainingRepo.seed() } }
+    var startingFree by remember { mutableStateOf(false) }
+    var startError by rememberSaveable { mutableStateOf(false) }
+    fun openFreeWorkout() {
+        if (startingFree) return
+        startingFree = true
+        startError = false
+        scope.launch {
+            try {
+                val id = withContext(Dispatchers.IO) { TrainingRepo.startFreeOrResume() }
+                nav.navigate(Routes.session(id))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                startError = true
+            } finally {
+                startingFree = false
+            }
+        }
+    }
     // Меню по удержанию карточки и архив: программы и проведённые тренировки сначала уходят в архив, оттуда — удаляются.
     var planMenu by remember { mutableStateOf<WorkoutPlan?>(null) }
     var sessionMenu by remember { mutableStateOf<WorkoutSession?>(null) }
@@ -237,6 +261,25 @@ fun TrainingScreen(nav: NavHostController, initialTab: Int = 0) {
             SectionPager(sections) { page ->
                 when (page) {
                     0 -> LazyColumn(contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 96.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        item(key = "native-workout") {
+                            Tile {
+                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text("Дневник тренировок", fontWeight = FontWeight.SemiBold, fontSize = 19.sp)
+                                    Text(
+                                        "Добавляйте упражнения, записывайте вес и повторы. Подходы и прогресс сохраняются в DASEIN.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = extra.dim,
+                                    )
+                                    if (active == null) Button(
+                                        onClick = ::openFreeWorkout,
+                                        enabled = !startingFree,
+                                        modifier = Modifier.fillMaxWidth(),
+                                    ) { Text(btnLabel(if (startingFree) "Открываю тренировку…" else "Начать тренировку без программы")) }
+                                    if (startError) Text("Не удалось открыть тренировку. Попробуйте ещё раз.", color = extra.danger)
+                                    TextButton(onClick = { sections.onTap(2) }) { Text(btnLabel("История тренировок")) }
+                                }
+                            }
+                        }
                         item {
                             Hint(
                                 "training_intro",
@@ -246,10 +289,6 @@ fun TrainingScreen(nav: NavHostController, initialTab: Int = 0) {
                                 title = "Как работает прогрессия",
                             )
                         }
-                        item {
-                            OutlinedButton(onClick = { startPlan(null) }, Modifier.fillMaxWidth()) { Text(btnLabel("Свободная тренировка без программы")) }
-                        }
-                        item(key = "gymmane-companion") { gymManeCard() }
                         if (plans.isEmpty()) item {
                             Tile {
                                 Text(btnLabel("Программ пока нет"), fontWeight = FontWeight.SemiBold)
@@ -312,6 +351,7 @@ fun TrainingScreen(nav: NavHostController, initialTab: Int = 0) {
                         item {
                             OutlinedButton(onClick = { tab = 4 }, Modifier.fillMaxWidth()) { Text(btnLabel("Бег, йога, прогулки — быстрая запись")) }
                         }
+                        item(key = "history-import") { historyImport() }
                         val done = sessions.filter { it.finishedAt != null && it.id !in archivedSessions }
                         val archived = sessions.filter { it.finishedAt != null && it.id in archivedSessions }
                         if (done.isEmpty()) item { Text(btnLabel("Завершённых тренировок пока нет."), color = extra.dim, modifier = Modifier.padding(8.dp)) }
@@ -1042,6 +1082,7 @@ fun SessionScreen(nav: NavHostController, id: Long) {
     var finishing by remember { mutableStateOf(false) }
     var summary by remember { mutableStateOf<com.dasein.poryadok.data.FinishResult?>(null) }
     var adding by remember { mutableStateOf(false) }
+    var editGear by rememberSaveable(id) { mutableStateOf(false) }
     var discard by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         while (true) {
@@ -1081,6 +1122,20 @@ fun SessionScreen(nav: NavHostController, id: Long) {
                 Text("подходов $done из ${sets.size} · тоннаж ${w(sets.filter { it.done }.sumOf { it.weight * it.reps })} кг", fontSize = 13.sp, color = extra.dim)
             }
             LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(16.dp, 4.dp, 16.dp, 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (!finished && order.isEmpty()) item(key = "first-exercise") {
+                    Tile {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("С чего начнём?", fontWeight = FontWeight.SemiBold)
+                            Text("Выберите упражнение из своей библиотеки. Затем отметьте сделанные подходы.", color = extra.dim)
+                            Button(onClick = { adding = true }, modifier = Modifier.fillMaxWidth()) {
+                                Text(btnLabel("Добавить первое упражнение"))
+                            }
+                            TextButton(onClick = { nav.navigate(Routes.exercise(0)) }) {
+                                Text(btnLabel("Создать своё упражнение"))
+                            }
+                        }
+                    }
+                }
                 items(order, key = { it.key }) { (exId, list) ->
                     val e = byId[exId]
                     val kind = e?.kind ?: ExKind.WEIGHT
@@ -1169,8 +1224,11 @@ fun SessionScreen(nav: NavHostController, id: Long) {
                         }
                     }
                 }
-                if (!finished) item {
+                if (!finished && order.isNotEmpty()) item {
                     OutlinedButton(onClick = { adding = true }, Modifier.fillMaxWidth()) { Text(btnLabel("+ Упражнение в эту тренировку")) }
+                }
+                if (!finished) item(key = "session-gear") {
+                    TextButton(onClick = { editGear = true }) { Text(btnLabel("Вес инвентаря для расчёта калорий")) }
                 }
                 if (finished && s.note.isNotBlank()) item { Text(s.note, color = extra.dim, modifier = Modifier.padding(8.dp)) }
                 if (finished) item {
@@ -1193,6 +1251,12 @@ fun SessionScreen(nav: NavHostController, id: Long) {
     }
 
     if (adding) ExercisePickerDialog(exercises, { adding = false }) { e -> io { TrainingRepo.addExercise(id, e.id) } }
+    if (editGear && s != null && !finished) {
+        GearDialog(onDismiss = { editGear = false }, initial = TrainingGear.of(id), action = "Сохранить") {
+            TrainingGear.save(id, it)
+            editGear = false
+        }
+    }
     if (finishing) {
         var feel by remember { mutableStateOf(4) }
         var note by remember { mutableStateOf("") }
@@ -1259,9 +1323,14 @@ fun SessionScreen(nav: NavHostController, id: Long) {
  * По ним считаются калории упражнений с гантелями (если вес в подходе не указан) и всех упражнений в утяжелителях.
  */
 @Composable
-private fun GearDialog(onDismiss: () -> Unit, onStart: (com.dasein.poryadok.logic.ExerciseEnergy.Gear) -> Unit) {
+private fun GearDialog(
+    onDismiss: () -> Unit,
+    initial: com.dasein.poryadok.logic.ExerciseEnergy.Gear? = null,
+    action: String = "Начать",
+    onStart: (com.dasein.poryadok.logic.ExerciseEnergy.Gear) -> Unit,
+) {
     val extra = LocalExtra.current
-    val last = remember { com.dasein.poryadok.data.TrainingGear.last() }
+    val last = remember(initial) { initial ?: TrainingGear.last() }
     var dumbbell by remember { mutableStateOf(w(last.dumbbellKg)) }
     var wear by remember { mutableStateOf(w(last.wearKg)) }
     fun num(v: String) = v.replace(',', '.').toDoubleOrNull()?.coerceIn(0.0, 100.0) ?: 0.0
@@ -1277,7 +1346,7 @@ private fun GearDialog(onDismiss: () -> Unit, onStart: (com.dasein.poryadok.logi
                 StepField(wear, { wear = it }, "Утяжелители, всего кг", 0.5, decimal = true)
             }
         },
-        confirmButton = { TextButton(onClick = { onStart(com.dasein.poryadok.logic.ExerciseEnergy.Gear(num(dumbbell), num(wear))) }) { Text(btnLabel("Начать")) } },
+        confirmButton = { TextButton(onClick = { onStart(com.dasein.poryadok.logic.ExerciseEnergy.Gear(num(dumbbell), num(wear))) }) { Text(btnLabel(action)) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(btnLabel("Отмена")) } },
     )
 }

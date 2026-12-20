@@ -310,6 +310,11 @@ object TrainingRepo {
 
     fun target(p: PlanExercise, kind: Int) = Target(kind, p.sets, p.reps, p.weight, p.seconds, p.repMin, p.repMax, p.weightStep, p.maxSets)
 
+    /** Быстрый старт из дневника: незавершённую сессию продолжаем, а не дублируем. */
+    suspend fun startFreeOrResume(): Long = Graph.extraDb.withTransaction {
+        Graph.training.activeSessionNow()?.id ?: start(planId = null, gear = TrainingGear.last())
+    }
+
     /** Создаёт тренировку по программе: подходы заполнены целями. Возвращает id тренировки. */
     suspend fun start(planId: Long?, gear: ExerciseEnergy.Gear? = null): Long {
         val t = Graph.training

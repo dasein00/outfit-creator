@@ -145,6 +145,7 @@ interface TrainingDao {
     @Query("SELECT * FROM workout_sessions WHERE id = :id") fun session(id: Long): Flow<WorkoutSession?>
     @Query("SELECT * FROM workout_sessions WHERE id = :id") suspend fun sessionNow(id: Long): WorkoutSession?
     @Query("SELECT * FROM workout_sessions WHERE finishedAt IS NULL ORDER BY startedAt DESC LIMIT 1") fun activeSession(): Flow<WorkoutSession?>
+    @Query("SELECT * FROM workout_sessions WHERE finishedAt IS NULL ORDER BY startedAt DESC LIMIT 1") suspend fun activeSessionNow(): WorkoutSession?
     @Upsert suspend fun upsertSession(s: WorkoutSession): Long
     @Delete suspend fun deleteSession(s: WorkoutSession)
 
