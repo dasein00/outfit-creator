@@ -27,7 +27,9 @@ object HomeGear {
         if (e.isEmpty() || BODY.any { it in e }) return true
         val keys = gear.flatMap { KEYS[it].orEmpty() }
         return e.split(',', ';', '+').map { it.trim() }.filter { it.isNotEmpty() }.all { token ->
-            token.split(Regex("""\s+или\s+|/""")).any { alt -> keys.any { k -> k in alt } }
+            token.split(Regex("""\s+или\s+|/""")).any { alt ->
+                gear.any { it.lowercase().replace('ё', 'е') == alt } || keys.any { k -> k in alt }
+            }
         }
     }
 }

@@ -519,9 +519,6 @@ fun ProductPickerDialog(onDismiss: () -> Unit, onPick: ((FoodProduct) -> Unit)? 
         text = {
             Column {
                 TextInput(q, { q = it }, "Поиск продукта")
-                TextButton(onClick = { edit = FoodProduct(name = q.trim(), category = Kitchen.category(q), custom = true) }) {
-                    Text(btnLabel("+ Создать ингредиент"))
-                }
                 LazyColumn(Modifier.heightIn(max = 354.dp)) {
                     items(list, key = { it.id }) { p ->
                         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable {
@@ -539,7 +536,12 @@ fun ProductPickerDialog(onDismiss: () -> Unit, onPick: ((FoodProduct) -> Unit)? 
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(btnLabel("Закрыть")) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(btnLabel("Закрыть")) } },
+        confirmButton = {
+            TextButton(onClick = { edit = FoodProduct(name = q.trim(), category = Kitchen.category(q), custom = true) }) {
+                Text(btnLabel("Добавить элемент"))
+            }
+        },
     )
 }
 

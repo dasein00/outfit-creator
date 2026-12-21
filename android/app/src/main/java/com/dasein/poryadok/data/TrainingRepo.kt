@@ -171,11 +171,11 @@ object TrainingRepo {
 
     private val seedLock = kotlinx.coroutines.sync.Mutex()
 
-    /**
-     * Встроенных программ и упражнений больше нет — вы составляете их сами. Один раз убираются прежние встроенные:
-     * программы целиком, упражнения — если по ним нет подходов, они не стоят в ваших программах и вы не добавили к ним видео.
-     */
-    suspend fun seed() = seedLock.withLock { removeBuiltIns(); seedHome() }
+    suspend fun seed() = seedLock.withLock {
+        removeBuiltIns()
+        seedHome()
+        MoveKit.seed()
+    }
 
     /** Упражнения для дома: степпер, дорожка, велотренажёр, колесо для пресса, гантели, утяжелители, коврик, стул и свой вес. */
     private val HOME = listOf(
@@ -275,7 +275,7 @@ object TrainingRepo {
         if (ui.getBoolean("training_builtin_removed_v2", false)) return
         val t = Graph.training
         t.plansNow().filter { it.seedKey != null }.forEach { p -> t.deletePlanExercisesOf(p.id); t.deletePlan(p) }
-        val builtIn = t.exercisesNow().filter { !it.custom || it.seedKey != null }
+        val builtIn = t.exercisesNow().filter { (!it.custom || it.seedKey != null) && it.seedKey?.startsWith("movekit:") != true }
         val ids = builtIn.mapTo(HashSet()) { it.id }
         t.allPlanExercises().filter { it.exerciseId in ids }.forEach { t.deletePlanExercise(it) }
         val sets = t.allSets()

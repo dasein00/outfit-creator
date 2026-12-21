@@ -75,6 +75,8 @@ import androidx.navigation.NavHostController
 import com.dasein.poryadok.Graph
 import com.dasein.poryadok.data.ExKind
 import com.dasein.poryadok.data.Exercise
+import com.dasein.poryadok.data.MoveKit
+import com.dasein.poryadok.data.matchesSearch
 import com.dasein.poryadok.data.PlanExercise
 import com.dasein.poryadok.data.ProgressNote
 import com.dasein.poryadok.data.SetLog
@@ -379,7 +381,7 @@ private fun ExerciseLibrary(exercises: List<Exercise>, sets: List<SetLog>, onOpe
     val extra = LocalExtra.current
     var q by remember { mutableStateOf("") }
     var muscles by remember { mutableStateOf(emptySet<String>()) }
-    val list = exercises.filter { (muscles.isEmpty() || it.muscle in muscles) && (q.isBlank() || it.name.contains(q, true) || it.equipment.contains(q, true)) }
+    val list = exercises.filter { (muscles.isEmpty() || it.muscle in muscles) && it.matchesSearch(q) }
     LazyColumn(contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 96.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         item {
             OutlinedTextField(q, { q = it }, placeholder = { Text(btnLabel("Поиск упражнения")) }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp))
@@ -418,7 +420,7 @@ internal fun ExercisePickerDialog(exercises: List<Exercise>, onDismiss: () -> Un
                 OutlinedTextField(q, { q = it }, placeholder = { Text(btnLabel("Поиск")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 LazyColumn(Modifier.heightIn(max = 420.dp).padding(top = 8.dp)) {
                     val archivedIds = com.dasein.poryadok.data.ExercisePrefs.archived.value
-                    items(exercises.filter { it.id !in archivedIds && (q.isBlank() || it.name.contains(q, true) || it.muscle.contains(q, true)) }, key = { it.id }) { e ->
+                    items(exercises.filter { it.id !in archivedIds && it.matchesSearch(q) }, key = { it.id }) { e ->
                         Row(
                             Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { onPick(e); onDismiss() }.padding(vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -427,7 +429,7 @@ internal fun ExercisePickerDialog(exercises: List<Exercise>, onDismiss: () -> Un
                             HGap(10.dp)
                             Column {
                                 Text(e.name)
-                                Text(e.muscle, fontSize = 11.sp, color = extra.dim)
+                                Text(listOf(e.muscle, e.equipment).filter { it.isNotBlank() }.joinToString(" · "), fontSize = 12.sp, color = extra.dim)
                             }
                         }
                     }
@@ -811,6 +813,25 @@ private fun ExerciseViewBody(
                     if (ex.kind == ExKind.WEIGHT) "1ПМ, рекорд" else "рекорд", Modifier.weight(1f).evenCell(),
                 )
                 com.dasein.poryadok.ui.common.Stat(Dates.label(h.last().day), "последний раз", Modifier.weight(1f).evenCell())
+            }
+        }
+        MoveKit.catalog.find(ex)?.let { entry ->
+            val browser = androidx.compose.ui.platform.LocalUriHandler.current
+            fun open(url: String) {
+                runCatching { browser.openUri(url) }.onFailure {
+                    android.widget.Toast.makeText(ctx, "Не удалось открыть ссылку", android.widget.Toast.LENGTH_SHORT).show()
+                }
+            }
+            Gap(12.dp)
+            Tile {
+                Text(entry.english, fontWeight = FontWeight.SemiBold)
+                Text("Уровень — ${entry.level.lowercase()}", fontSize = 14.sp)
+                Text("Основная нагрузка — ${entry.primary.lowercase()}", fontSize = 14.sp)
+                entry.secondary?.let { Text("Также работают — ${it.lowercase()}", fontSize = 14.sp) }
+                TextButton(onClick = { open(entry.url) }) { Text(btnLabel("Открыть упражнение на MoveKit")) }
+                Text("Данные MoveKit · перевод и адаптация DASEIN · CC BY 4.0",
+                    Modifier.clickable { open("https://creativecommons.org/licenses/by/4.0/") }.padding(vertical = 6.dp),
+                    fontSize = 12.sp, color = extra.dim)
             }
         }
         if (ex.description.isNotBlank()) {

@@ -25,6 +25,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.Image
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -59,12 +61,17 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.dasein.poryadok.data.ExKind
 import com.dasein.poryadok.data.Exercise
+import com.dasein.poryadok.data.MoveKit
+import com.dasein.poryadok.data.matchesSearch
 import com.dasein.poryadok.data.SetLog
 import com.dasein.poryadok.ui.common.Glyph
 import com.dasein.poryadok.ui.common.Glyphs
 import com.dasein.poryadok.ui.common.Media
 import com.dasein.poryadok.ui.common.MediaView
 import com.dasein.poryadok.ui.common.Pill
+import com.dasein.poryadok.ui.common.Ic
+import com.dasein.poryadok.ui.common.IconAction
+import com.dasein.poryadok.ui.common.Tile
 import com.dasein.poryadok.ui.common.btnLabel
 import com.dasein.poryadok.ui.theme.LocalExtra
 import kotlinx.coroutines.Dispatchers
@@ -85,30 +92,33 @@ internal fun ExerciseShorts(exercises: List<Exercise>, sets: List<SetLog>, onAdd
     var q by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
     var muscles by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(emptySet<String>()) }
     var favOnly by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var baseOnly by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     // Фильтр «Архив»: вместо ленты — убранные в архив упражнения (вернуть или удалить насовсем).
     var archOnly by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     var favVer by remember { mutableIntStateOf(0) }
     fun fav(id: Long): Boolean { favVer; return favPrefs(ctx).getBoolean("ex_fav_$id", false) }
     val archivedIds = com.dasein.poryadok.data.ExercisePrefs.archived.value
-    val onlyMine = com.dasein.poryadok.data.ExercisePrefs.onlyMine.value
+    val onlyMine = !baseOnly && com.dasein.poryadok.data.ExercisePrefs.onlyMine.value
     val gear = com.dasein.poryadok.data.ExercisePrefs.myGear.value
     var gearEdit by remember { mutableStateOf(false) }
     var archiveOpen by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf<Exercise?>(null) }
     // Фильтры и подсчёты — один раз на изменение данных, а не на каждый кадр прокрутки.
-    val active = remember(exercises, archivedIds) { exercises.filter { it.id !in archivedIds } }
+    val active = remember(exercises, archivedIds, baseOnly) {
+        exercises.filter { it.id !in archivedIds && (!baseOnly || MoveKit.catalog.find(it) != null) }
+    }
     // «Мой инвентарь»: только упражнения с тем, что есть дома, и со своим весом.
     val fitting = remember(active, onlyMine, gear) { if (onlyMine) active.filter { com.dasein.poryadok.logic.HomeGear.fits(it.equipment, gear) } else active }
     val hiddenByGear = active.size - fitting.size
     val list = remember(fitting, muscles, favOnly, q, favVer) {
         fitting.filter {
             (muscles.isEmpty() || it.muscle in muscles) && (!favOnly || fav(it.id)) &&
-                (q.isBlank() || it.name.contains(q, true) || it.equipment.contains(q, true) || it.muscle.contains(q, true))
+                it.matchesSearch(q)
         }
     }
     val archivedList = remember(exercises, archivedIds) { exercises.filter { it.id in archivedIds } }
     val archShown = remember(archivedList, muscles, q) {
-        archivedList.filter { (muscles.isEmpty() || it.muscle in muscles) && (q.isBlank() || it.name.contains(q, true) || it.equipment.contains(q, true) || it.muscle.contains(q, true)) }
+        archivedList.filter { (muscles.isEmpty() || it.muscle in muscles) && it.matchesSearch(q) }
     }
     val shown = if (archOnly) emptyList() else list
     val doneSets = remember(sets) { sets.asSequence().filter { it.done }.groupingBy { it.exerciseId }.eachCount() }
@@ -159,12 +169,31 @@ internal fun ExerciseShorts(exercises: List<Exercise>, sets: List<SetLog>, onAdd
             OutlinedTextField(q, { q = it }, placeholder = { Text(btnLabel("Поиск упражнения")) }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp))
             Column(Modifier.padding(top = 8.dp)) {
                 MuscleFilter(muscles, fitting, { muscles = it }) {
-                    Pill("Все", muscles.isEmpty() && !favOnly && !archOnly) { muscles = emptySet(); favOnly = false; archOnly = false }
+                    Pill("Все", muscles.isEmpty() && !favOnly && !archOnly && !baseOnly) {
+                        muscles = emptySet()
+                        favOnly = false
+                        archOnly = false
+                        baseOnly = false
+                    }
+                    Pill("Базовые", baseOnly) {
+                        baseOnly = !baseOnly
+                        archOnly = false
+                        favOnly = false
+                    }
                     Pill("Избранное", favOnly, glyph = Glyphs.FAV_ON) { favOnly = !favOnly; if (favOnly) archOnly = false }
-                    Pill("Архив" + if (archivedList.isNotEmpty()) " (${archivedList.size})" else "", archOnly) { archOnly = !archOnly; if (archOnly) favOnly = false }
+                    Pill("Архив" + if (archivedList.isNotEmpty()) " (${archivedList.size})" else "", archOnly) {
+                        archOnly = !archOnly
+                        if (archOnly) {
+                            favOnly = false
+                            baseOnly = false
+                        }
+                    }
                 }
                 Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Pill(if (onlyMine) "Мой инвентарь ✓" else "Мой инвентарь", onlyMine) { com.dasein.poryadok.data.ExercisePrefs.setOnlyMine(!onlyMine) }
+                    Pill(if (onlyMine) "Мой инвентарь ✓" else "Мой инвентарь", onlyMine) {
+                        com.dasein.poryadok.data.ExercisePrefs.setOnlyMine(!onlyMine)
+                        baseOnly = false
+                    }
                     Text(
                         btnLabel("Изменить"), color = MaterialTheme.colorScheme.primary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.padding(start = 6.dp).clip(RoundedCornerShape(10.dp)).clickable { gearEdit = true }.padding(8.dp),
@@ -173,6 +202,7 @@ internal fun ExerciseShorts(exercises: List<Exercise>, sets: List<SetLog>, onAdd
                 if (onlyMine && hiddenByGear > 0) Text(
                     "Скрыто $hiddenByGear упр. с другим инвентарём", fontSize = 12.sp, color = extra.dim, modifier = Modifier.padding(top = 2.dp, start = 4.dp),
                 )
+                if (baseOnly) Text("MoveKit · найдено ${list.size}", fontSize = 13.sp, color = extra.dim)
             }
         }
         if (exercises.isEmpty()) item {
@@ -229,10 +259,11 @@ private fun GearSetDialog(onDismiss: () -> Unit) {
         onDismissRequest = onDismiss,
         title = { Text(btnLabel("Мой инвентарь")) },
         text = {
-            Column {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text("Отметьте, что есть дома. Упражнения со своим весом показываются всегда.", fontSize = 13.sp, color = LocalExtra.current.dim)
                 FlowRow(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    com.dasein.poryadok.data.ExercisePrefs.ALL_GEAR.forEach { g -> Pill(g, g in pick) { pick = if (g in pick) pick - g else pick + g } }
+                    val gear = com.dasein.poryadok.data.ExercisePrefs.ALL_GEAR + MoveKit.catalog.equipment
+                    gear.distinct().forEach { g -> Pill(g, g in pick) { pick = if (g in pick) pick - g else pick + g } }
                 }
             }
         },
@@ -253,6 +284,25 @@ private val SCRIM = Brush.verticalGradient(0f to Color.Black.copy(alpha = .45f),
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ShortCard(e: Exercise, media: String?, play: Boolean, index: Int, total: Int, doneSets: Int, fav: Boolean, onFav: () -> Unit, onArchive: () -> Unit, onOpen: () -> Unit) {
+    val entry = if (media == null) MoveKit.catalog.find(e) else null
+    if (entry != null) {
+        Tile(onClick = onOpen, padding = 12.dp) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Glyph(e.glyph, 36.dp, badge = false)
+                Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
+                    Text(e.name, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                    Text(listOf(e.muscle, e.equipment, entry.level).filter { it.isNotBlank() }.joinToString(" · "),
+                        fontSize = 13.sp, color = LocalExtra.current.dim)
+                    if (doneSets > 0) Text("Выполнено подходов — $doneSets", fontSize = 12.sp)
+                }
+                Column {
+                    IconAction(if (fav) Glyphs.FAV_ON else Glyphs.FAV_OFF, "Избранное", onFav)
+                    IconAction(Ic.archive, "В архив", onArchive)
+                }
+            }
+        }
+        return
+    }
     val accent = MaterialTheme.colorScheme.primary
     Box(
         Modifier.fillMaxWidth().aspectRatio(1.45f).clip(RoundedCornerShape(22.dp)).background(Color(0xFF1B1813)).clickable(onClick = onOpen),

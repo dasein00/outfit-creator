@@ -1,0 +1,39 @@
+package com.dasein.poryadok.data
+
+import com.dasein.poryadok.logic.HomeGear
+import java.io.File
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class MoveKitTest {
+    private val catalog = File("src/main/assets/movekit.tsv").useLines { MoveKitCatalog(it) }
+    private val exercises = catalog.missing(emptyList(), emptySet(), 1L)
+
+    @Test fun allEntriesWorkInTrainingAndSearch() {
+        assertEquals(697, exercises.size)
+        assertEquals(697, exercises.map { it.seedKey }.distinct().size)
+        assertEquals(697, exercises.map { it.name }.distinct().size)
+        assertTrue(exercises.all { !it.custom && it.seedKey!!.startsWith("movekit:") })
+        val bench = exercises.single { it.name == "Жим штанги лёжа" }
+        assertEquals(ExKind.WEIGHT, bench.kind)
+        assertTrue(catalog.matches(bench, "жим лежа"))
+        assertTrue(catalog.matches(bench, "BB Bench Press"))
+        assertTrue(catalog.matches(bench, "трицепс"))
+        assertFalse(HomeGear.fits(bench.equipment, setOf("Штанга")))
+        assertTrue(HomeGear.fits(bench.equipment, setOf("Штанга", "Скамья")))
+        assertEquals(ExKind.TIME, exercises.single { it.name == "Планка на предплечьях" }.kind)
+        assertEquals(ExKind.REPS, exercises.single { it.name == "Отжимания" }.kind)
+    }
+
+    @Test fun existingEditedAndRemovedExercisesAreNotDuplicated() {
+        val home = Exercise(id = 3, name = "Отжимания", description = "Моя техника")
+        val edited = exercises.first().copy(name = "Моё название")
+        val deleted = exercises.last().seedKey!!
+        val additions = catalog.missing(listOf(home, edited), setOf(deleted), 2L)
+        assertEquals(694, additions.size)
+        assertTrue(catalog.matches(home, "Push Up"))
+        assertTrue(catalog.missing(additions + home + edited, setOf(deleted), 3L).isEmpty())
+    }
+}

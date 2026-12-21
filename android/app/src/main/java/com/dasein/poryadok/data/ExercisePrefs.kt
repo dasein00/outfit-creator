@@ -68,6 +68,7 @@ object ExercisePrefs {
     /** Удалить упражнение насовсем (из архива, в том числе встроенное): из программ тоже; прошлые подходы остаются в истории. */
     suspend fun deleteForever(e: Exercise) {
         val t = Graph.training
+        MoveKit.rememberRemoval(e)
         t.allPlanExercises().filter { it.exerciseId == e.id }.forEach { t.deletePlanExercise(it) }
         t.deleteExercise(e)
         restore(e.id)
