@@ -78,11 +78,11 @@ private fun TabbedHost(options: List<Pair<Int, String>>, tab: Int, onTab: (Int) 
 
 /** «График»: календарь, задачи и заметки (цели — в разделе «Ещё»). */
 @Composable
-fun PlanScreen(nav: NavHostController, initialTab: Int) {
+fun PlanScreen(nav: NavHostController, initialTab: Int, startDay: Long? = null) {
     var tab by rememberSaveable(initialTab) { mutableStateOf(initialTab) }
     TabbedHost(listOf(0 to "Календарь", 1 to "Задачи", 2 to "Заметки"), tab, { tab = it }) { t ->
         when (t) {
-            0 -> CalendarScreen(nav, 0)
+            0 -> CalendarScreen(nav, 0, startDay)
             1 -> TasksScreen(nav)
             else -> com.dasein.poryadok.ui.notes.PagesHome(nav, embedded = true)
         }

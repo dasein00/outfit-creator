@@ -25,13 +25,14 @@ data class StockItem(
 
 object Kitchen {
     const val CABINET = 4
+    const val SPICES = 5
     const val FREEZER = 7
     const val SLOTS = 5
     val shelves = listOf("Молочное и яйца", "Мясо и рыба", "Овощи и фрукты", "Прочее",
         "Крупы и макароны", "Специи и приправы", "Бакалея",
         "Фарш и мясо", "Блины и полуфабрикаты", "Другие заготовки")
 
-    fun capacity(index: Int, count: Int) = maxOf(if (index == 3) 2 else 1, (count + SLOTS - 1) / SLOTS) * SLOTS
+    fun capacity(index: Int, count: Int) = maxOf(if (index == 3 || index == SPICES) 2 else 1, (count + SLOTS - 1) / SLOTS) * SLOTS
 
     /** A manually placed batch keeps its slot even when other batches are consumed. */
     fun slots(index: Int, rows: List<StockItem>): List<StockItem?> {
@@ -101,9 +102,9 @@ object Kitchen {
             "Мясо", "Рыба" -> 1
             "Овощи", "Фрукты" -> 2
             "Крупы" -> 4
-            "Специи и приправы" -> 5
+            "Специи и приправы" -> SPICES
             "Бакалея" -> when (inferred) {
-                "Специи и приправы" -> 5
+                "Специи и приправы" -> SPICES
                 "Крупы" -> 4
                 else -> 6
             }

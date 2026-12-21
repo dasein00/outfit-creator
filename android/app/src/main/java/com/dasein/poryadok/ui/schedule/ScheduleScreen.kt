@@ -7,15 +7,11 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -24,12 +20,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.Cake
 import androidx.compose.material.icons.filled.Celebration
-import androidx.compose.material.icons.filled.ChevronLeft
-import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -42,16 +35,15 @@ import androidx.compose.material.icons.filled.TaskAlt
 import androidx.compose.material.icons.filled.Weekend
 import androidx.compose.material.icons.filled.Work
 import com.dasein.poryadok.ui.common.AlertDialog
-import com.dasein.poryadok.ui.common.FloatingActionButton
 import com.dasein.poryadok.ui.common.Icon
 import com.dasein.poryadok.ui.common.IconButton
 import androidx.compose.material3.MaterialTheme
 import com.dasein.poryadok.ui.common.Switch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -75,14 +67,11 @@ import com.dasein.poryadok.ui.Routes
 import com.dasein.poryadok.ui.calendar.CustomDayDialog
 import com.dasein.poryadok.ui.common.Button
 import com.dasein.poryadok.ui.common.CheckDot
-import com.dasein.poryadok.ui.common.DatePickDialog
 import com.dasein.poryadok.ui.common.FieldButton
 import com.dasein.poryadok.ui.common.Gap
 import com.dasein.poryadok.ui.common.Hint
 import com.dasein.poryadok.ui.common.OutlinedButton
 import com.dasein.poryadok.ui.common.Pill
-import com.dasein.poryadok.ui.common.Screen
-import com.dasein.poryadok.ui.common.Segments
 import com.dasein.poryadok.ui.common.Text
 import com.dasein.poryadok.ui.common.TextButton
 import com.dasein.poryadok.ui.common.TextInput
@@ -120,7 +109,7 @@ private fun daysText(mask: Int): String = when {
 
 /** Данные расписания на день — общие для плашки на главной и для экрана. */
 @Composable
-private fun planOf(day: Long): Pair<Schedule.DayPlan, List<ScheduleItem>> {
+private fun todayPlan(day: Long): Schedule.DayPlan {
     val routine by observe(emptyList()) { Graph.days.scheduleItems() }
     val events by observe(emptyList()) { Graph.dao.events() }
     val custom by observe(emptyList()) { Graph.days.customDays() }
@@ -129,7 +118,7 @@ private fun planOf(day: Long): Pair<Schedule.DayPlan, List<ScheduleItem>> {
     val plan = remember(day, routine, events, custom, tasks, goals) {
         Schedule.build(day, routine, events, custom, tasks) { id -> goals.firstOrNull { it.id == id }?.title }
     }
-    return plan to routine
+    return plan
 }
 
 private fun toggleTask(id: Long) = io {
@@ -196,7 +185,8 @@ private fun GroupTitle(text: String) {
 }
 
 @Composable
-private fun PlanRows(plan: Schedule.DayPlan, isToday: Boolean, onOpen: ((Schedule.Row) -> Unit)?) {
+private fun PlanRows(plan: Schedule.DayPlan, isToday: Boolean, onOpen: ((Schedule.Row) -> Unit)?,
+    taskRow: (@Composable (Schedule.Row) -> Unit)? = null) {
     val nowMin = remember { java.time.LocalTime.now().let { it.hour * 60 + it.minute } }
     fun now(r: Schedule.Row) = isToday && Schedule.isNow(r, nowMin)
     if (plan.allDay.isNotEmpty()) { GroupTitle("Весь день"); plan.allDay.forEach { SchedRow(it, false, onOpen?.let { f -> { f(it) } }) } }
@@ -204,7 +194,10 @@ private fun PlanRows(plan: Schedule.DayPlan, isToday: Boolean, onOpen: ((Schedul
     if (plan.wish.isNotEmpty()) { GroupTitle("Желательные"); plan.wish.forEach { SchedRow(it, now(it), onOpen?.let { f -> { f(it) } }) } }
     if (plan.tasks.isNotEmpty()) {
         GroupTitle("Задачи на день")
-        plan.tasks.forEach { SchedRow(it, false, onOpen?.let { f -> { f(it) } }, onCheck = { toggleTask(it.id) }) }
+        plan.tasks.forEach { row ->
+            if (taskRow != null) taskRow(row)
+            else SchedRow(row, false, onOpen?.let { f -> { f(row) } }, onCheck = { toggleTask(row.id) })
+        }
     }
 }
 
@@ -214,9 +207,9 @@ fun ScheduleHomeCard(nav: NavHostController) {
     val ctx = LocalContext.current
     val extra = LocalExtra.current
     val today = Dates.today()
-    val (plan, _) = planOf(today)
+    val plan = todayPlan(today)
     var open by remember { mutableStateOf(UiState.str(ctx, "schedule_home_open", "1") == "1") }
-    com.dasein.poryadok.ui.common.Tile(Modifier.padding(top = 14.dp), onClick = { nav.navigate(Routes.schedule(today)) }, padding = 12.dp) {
+    com.dasein.poryadok.ui.common.Tile(Modifier.padding(top = 14.dp), onClick = { nav.navigate(Routes.month(today)) }, padding = 12.dp) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             com.dasein.poryadok.ui.common.Glyph("cal/00", 22.dp, badge = false)
             Text("  Расписание", fontWeight = FontWeight.Bold, fontSize = 17.sp, modifier = Modifier.weight(1f))
@@ -226,76 +219,69 @@ fun ScheduleHomeCard(nav: NavHostController) {
             }
         }
         if (open) {
-            if (plan.isEmpty) Text("На сегодня пока пусто. Откройте раздел — там можно составить свой распорядок дня.", color = extra.dim, fontSize = 14.sp, modifier = Modifier.padding(vertical = 8.dp))
+            if (plan.isEmpty) Text("На сегодня пока пусто. Настроить распорядок можно в календаре.", color = extra.dim, fontSize = 14.sp, modifier = Modifier.padding(vertical = 8.dp))
             else PlanRows(plan, true, null)
         } else if (!plan.isEmpty) Text("Дел на сегодня: ${plan.size}", color = extra.dim, fontSize = 13.sp)
         Text("Открыть день →", color = MaterialTheme.colorScheme.primary, fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
     }
 }
 
-/** Раздел «Расписание»: день по группам (с событиями, днями рождения, праздниками и задачами) и «Распорядок» — свой шаблон дня. */
+/** Сводка в месяце и на главной использует один и тот же распорядок. */
 @Composable
-internal fun SchedulePage(nav: NavHostController, day: Long, onDay: (Long) -> Unit,
+internal fun MonthSchedule(day: Long, plan: Schedule.DayPlan, loading: Boolean, onSettings: () -> Unit,
+    onOpen: (Schedule.Row) -> Unit, taskRow: @Composable (Schedule.Row) -> Unit) {
+    com.dasein.poryadok.ui.common.Tile(Modifier.padding(bottom = 8.dp), padding = 12.dp) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Расписание", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                Text(Dates.full(day), fontSize = 12.sp, color = LocalExtra.current.dim)
+            }
+            TextButton(onClick = onSettings) { Text(btnLabel("Настроить")) }
+        }
+        if (plan.isEmpty) {
+            Text(if (loading) "Загружаем расписание…" else "На этот день пока ничего не запланировано.", fontSize = 13.sp,
+                color = LocalExtra.current.dim, modifier = Modifier.padding(top = 8.dp))
+        } else PlanRows(plan, day == Dates.today(), onOpen, taskRow)
+    }
+}
+
+@Composable
+internal fun SchedulePage(nav: NavHostController, day: Long, onMonth: () -> Unit,
     addMenu: Boolean, dismissMenu: () -> Unit) {
     val extra = LocalExtra.current
-    var tab by rememberSaveable { mutableStateOf(0) }
-    var pickDate by remember { mutableStateOf(false) }
     var editRoutine by remember { mutableStateOf<ScheduleItem?>(null) }
     var editDay by remember { mutableStateOf<CustomDay?>(null) }
-    val (plan, routine) = planOf(day)
-    val custom by observe(emptyList()) { Graph.days.customDays() }
+    val routine by observe(emptyList()) { Graph.days.scheduleItems() }
     val goals by observe(emptyList()) { Graph.dao.goals() }
-    val today = Dates.today()
     LazyColumn(Modifier.cardViewport(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp)) {
-        item(key = "tabs") { Gap(8.dp); Segments(listOf(0 to "День", 1 to "Распорядок"), tab, { tab = it }) }
-        if (tab == 0) {
-            item(key = "nav") {
-                Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = { onDay(day - 1) }) { Icon(Icons.Default.ChevronLeft, "Назад") }
-                    TextButton(onClick = { pickDate = true }, modifier = Modifier.weight(1f)) {
-                        Text("${Dates.weekdayShort(day)}, ${Dates.full(day)}" + if (day == today) " · сегодня" else "", fontWeight = FontWeight.SemiBold)
-                    }
-                    IconButton(onClick = { onDay(day + 1) }) { Icon(Icons.Default.ChevronRight, "Вперёд") }
-                }
-                if (day != today) TextButton(onClick = { onDay(today) }) { Text(btnLabel("К сегодняшнему дню")) }
-            }
-            item(key = "plan") {
-                if (plan.isEmpty) {
-                    Text("На этот день ничего нет. Составьте распорядок во вкладке «Распорядок» или добавьте событие, день рождения, праздник или задачу кнопкой «+».", color = extra.dim, modifier = Modifier.padding(vertical = 24.dp))
-                } else PlanRows(plan, day == today) { r ->
-                    when (r.source) {
-                        Schedule.Source.ROUTINE -> editRoutine = routine.firstOrNull { it.id == r.id }
-                        Schedule.Source.EVENT -> nav.navigate(Routes.event(r.id, day))
-                        Schedule.Source.DAY -> editDay = custom.firstOrNull { it.id == r.id }
-                        Schedule.Source.TASK -> nav.navigate(Routes.task(r.id, day))
-                    }
-                }
-            }
-            item(key = "hint") {
-                Hint("schedule_day", "В расписание попадают: ваш распорядок, события календаря, дни рождения и праздники, у которых включено «Показывать в расписании», и задачи со сроком на этот день. Задачу можно отметить прямо здесь.", Modifier.padding(top = 14.dp))
-            }
-        } else {
-            item(key = "routine") {
-                Gap(10.dp)
-                if (routine.isEmpty()) {
-                    Text("Распорядок дня — то, что повторяется каждую неделю: подъём, работа, обед, сон. Он показывается в расписании каждого подходящего дня.", color = extra.dim, fontSize = 14.sp)
-                    Gap(10.dp)
-                    Button(onClick = { io { Schedule.sample().forEach { Graph.days.upsertScheduleItem(it) } } }, modifier = Modifier.fillMaxWidth()) { Text(btnLabel("Заполнить примером")) }
-                    Gap(6.dp)
-                }
-                routine.sortedBy { it.startMin }.forEach { it ->
-                    val row = Schedule.Row(
-                        Schedule.Source.ROUTINE, it.id, it.title, it.startMin, it.endMin, it.must, it.kind, icon = it.icon, argb = if (it.color != 0) it.color else (Schedule.KIND_COLORS[it.kind] ?: 0xFF9A9A9A.toInt()), bgArgb = it.bg,
-                        subtitle = daysText(it.days) + (it.goalId?.let { g -> goals.firstOrNull { x -> x.id == g }?.title }?.let { t -> " · цель: $t" } ?: "") + if (!it.active) " · выключено" else "",
-                    )
-                    SchedRow(row, false, onClick = { editRoutine = it })
-                }
-                Gap(8.dp)
-                OutlinedButton(onClick = { editRoutine = ScheduleItem(title = "", startMin = 9 * 60, endMin = 10 * 60) }, modifier = Modifier.fillMaxWidth()) { Text(btnLabel("+ пункт распорядка")) }
+        item(key = "header") {
+            Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Распорядок дня", Modifier.weight(1f), fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                TextButton(onClick = onMonth) { Text("К дню · ${Dates.short(day)}") }
             }
         }
+        item(key = "routine") {
+            Gap(10.dp)
+            if (routine.isEmpty()) {
+                Text("Распорядок дня — то, что повторяется каждую неделю: подъём, работа, обед, сон. Он показывается в расписании каждого подходящего дня.", color = extra.dim, fontSize = 14.sp)
+                Gap(10.dp)
+                Button(onClick = { io { Schedule.sample().forEach { Graph.days.upsertScheduleItem(it) } } }, modifier = Modifier.fillMaxWidth()) { Text(btnLabel("Заполнить примером")) }
+                Gap(6.dp)
+            }
+            routine.sortedBy { it.startMin }.forEach { it ->
+                val row = Schedule.Row(
+                    Schedule.Source.ROUTINE, it.id, it.title, it.startMin, it.endMin, it.must, it.kind, icon = it.icon, argb = if (it.color != 0) it.color else (Schedule.KIND_COLORS[it.kind] ?: 0xFF9A9A9A.toInt()), bgArgb = it.bg,
+                    subtitle = daysText(it.days) + (it.goalId?.let { g -> goals.firstOrNull { x -> x.id == g }?.title }?.let { t -> " · цель: $t" } ?: "") + if (!it.active) " · выключено" else "",
+                )
+                SchedRow(row, false, onClick = { editRoutine = it })
+            }
+            Gap(8.dp)
+            OutlinedButton(onClick = { editRoutine = ScheduleItem(title = "", startMin = 9 * 60, endMin = 10 * 60) }, modifier = Modifier.fillMaxWidth()) { Text(btnLabel("+ пункт распорядка")) }
+        }
+        item(key = "hint") {
+            Hint("schedule_day", "План выбранного дня виден во вкладке «Месяц». К распорядку добавятся задачи со сроком на этот день, а также события и праздники с отметкой «Показывать в расписании».", Modifier.padding(top = 14.dp))
+        }
     }
-    if (pickDate) DatePickDialog(day, { pickDate = false }, { it?.let { d -> onDay(d) } }, allowClear = false)
     editRoutine?.let { RoutineDialog(it, goals) { editRoutine = null } }
     editDay?.let { CustomDayDialog(it) { editDay = null } }
     if (addMenu) {
@@ -304,7 +290,7 @@ internal fun SchedulePage(nav: NavHostController, day: Long, onDay: (Long) -> Un
             title = { Text("Добавить") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { dismissMenu(); tab = 1; editRoutine = ScheduleItem(title = "", startMin = 9 * 60, endMin = 10 * 60) }, modifier = Modifier.fillMaxWidth()) { Text(btnLabel("Пункт распорядка")) }
+                    OutlinedButton(onClick = { dismissMenu(); editRoutine = ScheduleItem(title = "", startMin = 9 * 60, endMin = 10 * 60) }, modifier = Modifier.fillMaxWidth()) { Text(btnLabel("Пункт распорядка")) }
                     OutlinedButton(onClick = { dismissMenu(); nav.navigate(Routes.event(0, day)) }, modifier = Modifier.fillMaxWidth()) { Text(btnLabel("Событие")) }
                     OutlinedButton(onClick = { dismissMenu(); val d = Dates.day(day); editDay = CustomDay(name = "", month = d.monthValue, day = d.dayOfMonth, kind = DayKindTag.BIRTHDAY, inSchedule = true) }, modifier = Modifier.fillMaxWidth()) { Text(btnLabel("День рождения")) }
                     OutlinedButton(onClick = { dismissMenu(); val d = Dates.day(day); editDay = CustomDay(name = "", month = d.monthValue, day = d.dayOfMonth, kind = DayKindTag.HOLIDAY, inSchedule = true) }, modifier = Modifier.fillMaxWidth()) { Text(btnLabel("Свой праздник")) }

@@ -56,6 +56,15 @@ class KitchenTest {
         assertEquals(5, Kitchen.placement(full + batch, 1, 9, 0)?.position)
     }
 
+    @Test fun spicesCanUseBothShelvesFromTheFirstItem() {
+        val shelf = Kitchen.shelf("Корица")
+        assertEquals(10, Kitchen.capacity(shelf, 0))
+        val row = StockItem(1, "Корица", shelf = shelf)
+        val moved = Kitchen.placement(listOf(row), row.id, shelf, 9)!!
+        assertEquals(moved, Kitchen.slots(shelf, listOf(moved))[9])
+        assertEquals(15, Kitchen.capacity(shelf, 11))
+    }
+
     @Test fun fiveSlotsAndExtraShelf() {
         assertEquals(5, Kitchen.capacity(1, 0))
         assertEquals(5, Kitchen.capacity(1, 5))

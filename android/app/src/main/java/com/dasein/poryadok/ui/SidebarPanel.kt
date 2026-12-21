@@ -126,6 +126,13 @@ internal fun SidebarPanel(current: String?, close: () -> Unit, navigate: (String
                             Column {
                                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                                     MiniMonth(navigate)
+                                    Row(Modifier.fillMaxWidth().padding(top = pad).heightIn(min = row)
+                                        .clip(rounding).background(scheme.onSurface.copy(alpha = .065f))
+                                        .clickable(role = Role.Button) { navigate(Routes.SEARCH) }
+                                        .padding(horizontal = inset), verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(Icons.Outlined.Search, null, Modifier.size(glyph), tint = extra.dim)
+                                        RowLabel("Поиск")
+                                    }
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Caption("Быстрый доступ", Modifier.weight(1f))
                                         Action(Icons.Outlined.Tune, "Изменить быстрый доступ") {
@@ -251,7 +258,7 @@ private fun MiniMonth(navigate: (String) -> Unit) {
                             val now = today == date
                             Box(Modifier.weight(1f).height(row - gap).clip(rounding)
                                 .semantics { contentDescription = Dates.full(date.toEpochDay()); selected = now }
-                                .clickable(role = Role.Button) { navigate(Routes.schedule(date.toEpochDay())) },
+                                .clickable(role = Role.Button) { navigate(Routes.month(date.toEpochDay())) },
                                 contentAlignment = Alignment.Center) {
                                 if (now) Box(Modifier.size(row - pad * 2).background(scheme.primary, CircleShape))
                                 Text(n.toString(), fontSize = 13.sp, fontWeight = if (now) FontWeight.Bold else FontWeight.Normal,

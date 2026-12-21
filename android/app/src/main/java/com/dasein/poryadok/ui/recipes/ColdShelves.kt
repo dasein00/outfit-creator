@@ -11,6 +11,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.drawscope.Stroke
+import kotlin.random.Random
 import androidx.compose.ui.geometry.*
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.platform.LocalConfiguration
@@ -28,7 +31,7 @@ import com.dasein.poryadok.ui.theme.LocalExtra
 @Composable
 internal fun ColdShelves(
     stock: List<StockItem>, selected: Set<Long>, today: Long, editMode: Boolean,
-    onAdd: (Int) -> Unit, onEdit: (StockItem) -> Unit, onPick: (StockItem) -> Unit,
+    onAdd: (Int, Int) -> Unit, onEdit: (StockItem) -> Unit, onPick: (StockItem) -> Unit,
     products: List<FoodProduct> = emptyList(), drag: ShelfDrag? = null,
 ) {
     val groups = remember(stock) { stock.groupBy {
@@ -65,7 +68,7 @@ private fun FrostMark(ink: Color) {
 @Composable
 private fun ShelfUnit(
     stock: List<StockItem>, selected: Set<Long>, today: Long, editMode: Boolean,
-    onAdd: (Int) -> Unit, onEdit: (StockItem) -> Unit, onPick: (StockItem) -> Unit,
+    onAdd: (Int, Int) -> Unit, onEdit: (StockItem) -> Unit, onPick: (StockItem) -> Unit,
     products: List<FoodProduct>, unit: Int, drag: ShelfDrag?,
 ) {
     val cabinet = unit == Kitchen.CABINET
@@ -124,12 +127,12 @@ private fun ShelfUnit(
                 drawRect(Brush.verticalGradient(listOf(glow,Color.Transparent),endY=62.dp.toPx()))
                 drawRect(Brush.horizontalGradient(0f to Color.Black.copy(.12f),.08f to Color.Transparent,
                     .92f to Color.Transparent,1f to Color.Black.copy(.12f)))
-            }) {
+            }.then(if (freezer) Modifier.drawerFrost(index, dark) else Modifier)) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(title, Modifier.weight(1f).padding(top=6.dp,bottom=3.dp),color=ink.copy(.8f),
                         fontWeight=FontWeight.Medium,fontSize=11.sp)
                     if (slots.size == rows.size) {
-                        Text("+ Ещё",Modifier.clip(RoundedCornerShape(8.dp)).clickable { onAdd(index) }
+                        Text("+ Ещё",Modifier.clip(RoundedCornerShape(8.dp)).clickable { onAdd(index, slots.size) }
                             .padding(horizontal=10.dp, vertical=8.dp), color=ink, fontWeight=FontWeight.SemiBold,fontSize=13.sp)
                     }
                 }
@@ -148,7 +151,7 @@ private fun ShelfUnit(
                                     contentAlignment=Alignment.Center) {
                                     if (item == null) {
                                         Box(Modifier.fillMaxWidth().height(83.dp).semantics { contentDescription = "Добавить на полку «$title»" }
-                                            .clip(RoundedCornerShape(10.dp)).clickable { onAdd(index) },contentAlignment=Alignment.Center) {
+                                            .clip(RoundedCornerShape(10.dp)).clickable { onAdd(index, place.index) },contentAlignment=Alignment.Center) {
                                             Box(Modifier.size(32.dp).clip(RoundedCornerShape(11.dp)).background(ink.copy(.055f))
                                                 .border(1.dp,ink.copy(.12f),RoundedCornerShape(11.dp)),contentAlignment=Alignment.Center) {
                                                 Text("+",fontSize=19.sp,color=ink.copy(.64f))
@@ -227,5 +230,73 @@ private fun ShelfUnit(
             contentAlignment=Alignment.Center) {
             Box(Modifier.fillMaxWidth(.32f).height(5.dp).clip(RoundedCornerShape(4.dp)).background(ink.copy(.25f)))
         }
+    }
+}
+
+/** Иней на стекле. Рисунок неизменен при прокрутке и переносе продуктов. */
+private fun Modifier.drawerFrost(index: Int, dark: Boolean) = drawWithCache {
+    val rng = Random(index)
+    val w = size.width
+    val h = size.height
+    val dp = 1.dp.toPx()
+    val ice = if (dark) Color(0xFFBFEAFF) else Color(0xFF74B8DD)
+    val mist = Brush.verticalGradient(listOf(ice.copy(.42f), ice.copy(0f)), endY = 16 * dp)
+    val drift = Brush.radialGradient(listOf(ice.copy(.55f), ice.copy(0f)), Offset(w, 0f), 76 * dp)
+    val crust = Path().apply {
+        moveTo(0f, 0f)
+        lineTo(w, 0f)
+        var x = w
+        while (x > 0) {
+            val edge = (1f - (w - x) / (94 * dp)).coerceAtLeast(0f)
+            lineTo(x, (1.2f + rng.nextFloat() * 2.4f + edge * (3 + rng.nextFloat() * 8)) * dp)
+            x -= (1 + rng.nextFloat() * 3) * dp
+        }
+        close()
+    }
+    val crystals = Path()
+    val shards = Path()
+    fun twig(base: Offset, dir: Offset, length: Float, depth: Int) {
+        val ray = dir * length
+        val normal = Offset(-dir.y, dir.x)
+        val tip = base + ray
+        crystals.moveTo(base.x, base.y)
+        crystals.lineTo(tip.x, tip.y)
+        if (depth == 0) return
+        for (i in 1..4) {
+            val at = base + ray * (i * .19f)
+            for (sign in listOf(-1f, 1f)) {
+                twig(at, dir * .55f + normal * (.835f * sign),
+                    length * (.41f - i * .052f) * (.8f + rng.nextFloat() * .4f), depth - 1)
+            }
+        }
+    }
+    repeat(5) { n ->
+        val x = w - (10 + 16 * n + rng.nextFloat() * 9) * dp
+        val len = (8 + rng.nextFloat() * 7 + (4 - n) * 3) * dp
+        twig(Offset(x, 2 * dp), Offset(-.46f, .89f), len, 2)
+        shards.moveTo(x - 3 * dp, 0f)
+        shards.lineTo(x - dp, len * .73f)
+        shards.lineTo(x + 2 * dp, 0f)
+        shards.close()
+    }
+    repeat(4) { n ->
+        twig(Offset(w - dp, (13 + n * 9) * dp), Offset(-.88f, .48f), (13 + rng.nextFloat() * 15) * dp, 2)
+        twig(Offset(0f, h - (2 + n * 2) * dp), Offset(.88f, -.47f), (7 + rng.nextFloat() * 9) * dp, 2)
+    }
+    val grains = List(160) {
+        val x = rng.nextFloat() * w
+        val y = rng.nextFloat().let { it * it } * (if (x > w * .72f) 48 else 9)
+        Offset(x, y * dp)
+    }
+    val bottom = Brush.verticalGradient(listOf(ice.copy(0f), ice.copy(.35f)), startY = h - 9 * dp, endY = h)
+    onDrawBehind {
+        drawRect(mist)
+        drawRect(drift)
+        drawRect(bottom)
+        drawPath(crust, Color.White.copy(if (dark) .55f else .88f))
+        drawPath(shards, Color.White.copy(.4f))
+        drawPath(crystals, ice.copy(.36f), style = Stroke(dp * 1.5f))
+        drawPath(crystals, Color.White.copy(if (dark) .73f else .98f), style = Stroke(dp * .62f))
+        drawPoints(grains, PointMode.Points, Color.White.copy(.84f), dp * 1.25f, StrokeCap.Round)
     }
 }

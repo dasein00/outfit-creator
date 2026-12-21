@@ -77,7 +77,9 @@ fun FridgeScreen(nav: NavHostController) {
                 item {
                     Text("Удержите и потяните на полку. Для правки держите дольше.",
                         fontSize = 12.sp, color = extra.dim, modifier = Modifier.padding(bottom = 8.dp))
-                    ColdShelves(rows, selected, today, editing, onAdd = { edit = StockItem(name = "", shelf = it) },
+                    ColdShelves(rows, selected, today, editing, onAdd = { shelf, position ->
+                        edit = StockItem(name = "", shelf = shelf, position = position)
+                    },
                         onEdit = { edit = it }, onPick = { item ->
                             selection = if (item.id in selected) selection - item.id else selection + item.id
                         }, products = products, drag = drag)
@@ -170,7 +172,7 @@ private fun StockDialog(initial: StockItem, products: List<FoodProduct>, close: 
     var item by remember { mutableStateOf(initial) }
     var amount by remember { mutableStateOf(if (item.amount == 0.0) "" else Cooking.amount(item.amount)) }
     var date by remember { mutableStateOf(false) }
-    var manualShelf by remember { mutableStateOf(initial.id != 0L || initial.shelf >= Kitchen.FREEZER) }
+    var manualShelf by remember { mutableStateOf(initial.id != 0L || initial.shelf == Kitchen.SPICES || initial.shelf >= Kitchen.FREEZER) }
     val valid = item.name.isNotBlank() && (amount.isBlank() || amount.num()?.let { it > 0 && it.isFinite() } == true)
     AlertDialog(
         onDismissRequest = close,
@@ -197,8 +199,10 @@ private fun StockDialog(initial: StockItem, products: List<FoodProduct>, close: 
             TextButton(onClick = {
                 val matched = products.firstOrNull { it.name.equals(item.name.trim(), true) }
                 val autoShelf = Kitchen.shelf(item.name, matched?.category.orEmpty())
-                val row = item.copy(name = item.name.trim(),
-                    shelf = if (!manualShelf && (matched != null || autoShelf != 3)) autoShelf else item.shelf, amount = amount.num() ?: 0.0, unit = Kitchen.unit(item.unit))
+                val shelf = if (!manualShelf && (matched != null || autoShelf != 3)) autoShelf else item.shelf
+                val row = item.copy(name = item.name.trim(), shelf = shelf,
+                    position = item.position.takeIf { shelf == initial.shelf },
+                    amount = amount.num() ?: 0.0, unit = Kitchen.unit(item.unit))
                 io { Graph.extra.upsertStock(row) }
                 close()
             }, enabled = valid) { Text(btnLabel("Сохранить")) }

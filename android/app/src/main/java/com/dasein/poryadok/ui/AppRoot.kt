@@ -175,6 +175,7 @@ object Routes {
     fun menuCreate(day: Long = 0) = "$MENU_CREATE?day=$day"
     fun preset(id: Long) = "preset/$id"
     fun plan(tab: Int) = "$PLAN?tab=$tab"
+    fun month(day: Long) = "$PLAN?tab=0&day=$day"
     fun topsHub(tab: Int) = "$TOPS_HUB?tab=$tab"
     fun media(id: Long, kind: Int = 0) = "media/$id?kind=$kind"
     fun craft(id: Long) = "craft/$id"
@@ -315,9 +316,12 @@ fun AppRoot(settings: Settings, deepLink: MutableState<String?>) {
                 arguments = listOf(navArgument("tab") { type = NavType.IntType; defaultValue = 0 }),
             ) { FinanceScreen(nav, settings, it.int("tab")) { nav.popBackStack() } }
             composable(
-                "${Routes.PLAN}?tab={tab}",
-                arguments = listOf(navArgument("tab") { type = NavType.IntType; defaultValue = 0 }),
-            ) { PlanScreen(nav, it.int("tab")) }
+                "${Routes.PLAN}?tab={tab}&day={day}",
+                arguments = listOf(
+                    navArgument("tab") { type = NavType.IntType; defaultValue = 0 },
+                    navArgument("day") { type = NavType.LongType; defaultValue = Long.MIN_VALUE },
+                ),
+            ) { PlanScreen(nav, it.int("tab"), it.long("day").takeUnless { d -> d == Long.MIN_VALUE }) }
             composable(Routes.HEALTH_HUB) { LinkedPage { HealthHubScreen(nav) } }
             composable(
                 "${Routes.TOPS_HUB}?tab={tab}",
@@ -360,7 +364,7 @@ fun AppRoot(settings: Settings, deepLink: MutableState<String?>) {
             composable(
                 "schedule?day={day}",
                 arguments = listOf(navArgument("day") { type = NavType.LongType; defaultValue = -1L }),
-            ) { CalendarScreen(nav, 5, it.long("day")) { nav.popBackStack() } }
+            ) { CalendarScreen(nav, if (it.long("day") == -1L) 5 else 0, it.long("day").takeUnless { d -> d == -1L }) { nav.popBackStack() } }
             composable(Routes.HABITS) { HabitsScreen(nav) }
             composable("habit/{id}", arguments = listOf(navArgument("id") { type = NavType.LongType })) {
                 HabitDetailScreen(nav, it.long("id"))
