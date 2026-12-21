@@ -12,9 +12,11 @@ class MoveKitTest {
     private val exercises = catalog.missing(emptyList(), emptySet(), 1L)
 
     @Test fun allEntriesWorkInTrainingAndSearch() {
-        assertEquals(697, exercises.size)
-        assertEquals(697, exercises.map { it.seedKey }.distinct().size)
-        assertEquals(697, exercises.map { it.name }.distinct().size)
+        assertEquals(321, exercises.size)
+        assertEquals(exercises.size, exercises.map { it.seedKey }.distinct().size)
+        assertEquals(exercises.size, exercises.map { it.name }.distinct().size)
+        val equipment = setOf("Гантели", "Штанга", "Турник", "Без инвентаря", "Велотренажёр", "Беговая дорожка", "Скамья")
+        assertEquals(equipment, exercises.flatMap { it.equipment.split(", ") }.toSet())
         assertTrue(exercises.all { !it.custom && it.seedKey!!.startsWith("movekit:") })
         val bench = exercises.single { it.name == "Жим штанги лёжа" }
         assertEquals(ExKind.WEIGHT, bench.kind)
@@ -32,7 +34,7 @@ class MoveKitTest {
         val edited = exercises.first().copy(name = "Моё название")
         val deleted = exercises.last().seedKey!!
         val additions = catalog.missing(listOf(home, edited), setOf(deleted), 2L)
-        assertEquals(694, additions.size)
+        assertEquals(exercises.size - 3, additions.size)
         assertTrue(catalog.matches(home, "Push Up"))
         assertTrue(catalog.missing(additions + home + edited, setOf(deleted), 3L).isEmpty())
     }
