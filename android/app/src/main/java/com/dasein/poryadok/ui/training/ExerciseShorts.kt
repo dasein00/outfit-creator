@@ -105,7 +105,8 @@ internal fun ExerciseShorts(exercises: List<Exercise>, sets: List<SetLog>, onAdd
     var deleting by remember { mutableStateOf<Exercise?>(null) }
     // Фильтры и подсчёты — один раз на изменение данных, а не на каждый кадр прокрутки.
     val active = remember(exercises, archivedIds, baseOnly) {
-        exercises.filter { it.id !in archivedIds && (!baseOnly || MoveKit.catalog.find(it) != null) }
+        val visible = exercises.filter { it.id !in archivedIds }
+        if (baseOnly) visible.mapNotNull { MoveKit.catalog.baseCard(it) } else visible
     }
     // «Мой инвентарь»: только упражнения с тем, что есть дома, и со своим весом.
     val fitting = remember(active, onlyMine, gear) { if (onlyMine) active.filter { com.dasein.poryadok.logic.HomeGear.fits(it.equipment, gear) } else active }

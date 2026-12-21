@@ -825,6 +825,7 @@ private fun ExerciseViewBody(
             Gap(12.dp)
             Tile {
                 Text(entry.english, fontWeight = FontWeight.SemiBold)
+                if (ex.equipment != entry.equipment) Text("Инвентарь MoveKit — ${entry.equipment.lowercase()}", fontSize = 14.sp)
                 Text("Уровень — ${entry.level.lowercase()}", fontSize = 14.sp)
                 Text("Основная нагрузка — ${entry.primary.lowercase()}", fontSize = 14.sp)
                 entry.secondary?.let { Text("Также работают — ${it.lowercase()}", fontSize = 14.sp) }

@@ -24,12 +24,17 @@ class MoveKitTest {
         assertTrue(catalog.matches(bench, "BB Bench Press"))
         assertTrue(catalog.matches(bench, "трицепс"))
         assertFalse(HomeGear.fits(bench.equipment, setOf("Штанга")))
+        assertFalse(HomeGear.fits(bench.equipment, setOf("Штанга", "Стул")))
         assertTrue(HomeGear.fits(bench.equipment, setOf("Штанга", "Скамья")))
         assertEquals(ExKind.TIME, exercises.single { it.name == "Планка на предплечьях" }.kind)
         assertEquals(ExKind.REPS, exercises.single { it.name == "Отжимания" }.kind)
     }
 
     @Test fun existingEditedAndRemovedExercisesAreNotDuplicated() {
+        val plank = Exercise(id = 9, name = "Планка на предплечьях", equipment = "Фитнес-коврик")
+        assertEquals(plank.copy(equipment = "Без инвентаря"), catalog.baseCard(plank))
+        assertTrue(catalog.matches(plank, "без инвентаря"))
+        assertEquals("Фитнес-коврик", plank.equipment)
         val home = Exercise(id = 3, name = "Отжимания", description = "Моя техника")
         val edited = exercises.first().copy(name = "Моё название")
         val deleted = exercises.last().seedKey!!

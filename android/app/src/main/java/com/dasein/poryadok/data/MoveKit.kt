@@ -23,7 +23,7 @@ internal class MoveKitEntry(columns: List<String>) {
     val level = columns[9]
     val primary = columns[10]
     val secondary = columns[11].takeUnless { it == "-" }
-    val terms = listOf(name, english, columns[4], primary, secondary.orEmpty(), level, "MoveKit")
+    val terms = listOf(name, english, columns[4], equipment, primary, secondary.orEmpty(), level, "MoveKit")
         .joinToString(" ").searchForm()
 }
 
@@ -39,6 +39,12 @@ internal class MoveKitCatalog(lines: Sequence<String>) {
     // У домашних и пользовательских упражнений уже могут быть подходы, медиа и ссылки из программ.
     fun find(exercise: Exercise): MoveKitEntry? =
         exercise.seedKey?.let(byKey::get) ?: byName[exercise.name.searchForm()]
+
+    // В «Базовых» показываем инвентарь источника, не меняя личную карточку и её историю.
+    fun baseCard(exercise: Exercise): Exercise? {
+        val source = find(exercise) ?: return null
+        return if (source.equipment == exercise.equipment) exercise else exercise.copy(equipment = source.equipment)
+    }
 
     fun matches(exercise: Exercise, query: String): Boolean {
         val text = listOf(exercise.name, exercise.muscle, exercise.equipment).joinToString(" ").searchForm()
