@@ -1,0 +1,179 @@
+package com.dasein.poryadok.ui.weather
+
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
+import com.dasein.poryadok.logic.LakeLight
+import com.dasein.poryadok.logic.Sky
+import com.dasein.poryadok.logic.WeatherNow
+import kotlin.math.*
+import kotlin.random.Random
+
+internal class LakeEffects {
+    private val random = Random(107)
+    private val x = FloatArray(200) { random.nextFloat() }
+    private val y = FloatArray(200) { random.nextFloat() }
+    private val depth = FloatArray(200) { random.nextFloat() }
+    private val wing = Path()
+    private fun wrap(value: Float) = value - floor(value)
+
+    fun DrawScope.paintLake(
+        now: WeatherNow, sky: Sky, light: LakeLight, clouds: ImageBitmap?,
+        time: Float, tap: Offset, age: Float, motion: Boolean,
+    ) {
+        val night = light == LakeLight.NIGHT
+        val dusk = light == LakeLight.DUSK
+        val open = sky == Sky.CLEAR || sky == Sky.PARTLY
+        val storm = sky == Sky.STORM
+        val wet = storm || sky == Sky.DRIZZLE || sky == Sky.RAIN
+        val wind = (now.windMs.toFloat() / 16f).coerceIn(0f, 1f)
+        val drift = -sin(now.windDir * PI / 180).toFloat() * wind
+        if (!open) drawRect(Color(0xFF132946).copy(alpha = when {
+            storm -> .55f
+            wet -> .36f
+            else -> .18f
+        }))
+        if (open && (night || dusk)) {
+            val brightness = (if (night) 1f else .5f) * (1f - now.cloud.coerceIn(0, 100) * .007f)
+            repeat(if (night) 95 else 28) { i ->
+                val center = Offset(size.width * x[i], size.height * (.01f + y[i] * .24f))
+                val pulse = .63f + .32f * sin(time * (1f + depth[i]) + x[i] * 100f)
+                val radius = (.28f + depth[i] * .65f).dp.toPx()
+                val color = Color.White.copy(alpha = brightness * pulse)
+                if (i % 7 == 0) drawCircle(color.copy(alpha = color.alpha * .16f), radius * 2.7f, center)
+                drawCircle(color, radius, center)
+            }
+            if (tap.y < .56f && age in 0f..1.1f) {
+                val end = Offset(size.width * (tap.x + .21f - .42f * age), size.height * (.03f + age * .19f))
+                val start = end + Offset(size.width * .15f, -size.height * .068f)
+                drawLine(Brush.linearGradient(listOf(Color.Transparent, Color.White), start, end), start, end,
+                    1.dp.toPx(), alpha = sin(age * PI.toFloat() / 1.1f).coerceIn(0f, 1f))
+            }
+        }
+        if (clouds != null) {
+            val shade = when {
+                night -> Color(0xFF405481)
+                storm -> Color(0xFF596179)
+                wet -> Color(0xFF8192A6)
+                dusk -> Color(0xFFDEABB2)
+                light == LakeLight.MORNING -> Color(0xFFFFE6CC)
+                open -> Color.White
+                else -> Color(0xFFBAC9D8)
+            }
+            val speed = (if (drift < 0) -1 else 1) * (.009f + .028f * wind)
+            val filter = ColorFilter.tint(shade, BlendMode.Modulate)
+            val count = if (open) (2 + now.cloud / 22).coerceIn(2, 6) else 10
+            // Each atlas contains two columns and three rows of separate silhouettes.
+            val cell = IntSize(clouds.width / 2, clouds.height / 3)
+            repeat(count) { i ->
+                val width = size.width * if (open) .22f + depth[i] * .17f else .53f + depth[i] * .27f
+                val height = width * if (open) .50f else .32f
+                val lane = wrap(i * .382f + .18f + time * speed * (.7f + depth[i]))
+                val left = lane * (size.width + width) - width
+                val top = if (open) (.005f + y[i] * .10f) * size.height else (.11f * y[i] - .095f) * size.height
+                drawImage(clouds, srcOffset = IntOffset(i % 2 * cell.width, i / 2 % 3 * cell.height), srcSize = cell,
+                    dstOffset = IntOffset(left.roundToInt(), top.roundToInt()),
+                    dstSize = IntSize(width.roundToInt(), height.roundToInt()), colorFilter = filter,
+                    alpha = if (open) .76f else .93f)
+            }
+        }
+        if (sky == Sky.FOG) {
+            drawRect(Color(0xFFC0D2DF).copy(alpha = if (night) .18f else .37f))
+            repeat(8) { i ->
+                val center = Offset((wrap(i * .38f + time * .018f) * 2f - .5f) * size.width,
+                    (.27f + y[i] * .38f) * size.height)
+                scale(1f, .22f, center) {
+                    drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = if (night) .15f else .35f),
+                        Color.Transparent), center, size.width * .48f), size.width * .48f, center)
+                }
+            }
+        }
+        if (storm && motion) {
+            val phase = (time + 9f) % 13f
+            if (phase < .72f) {
+                val glow = sin(PI.toFloat() * phase / .72f)
+                val origin = Offset(size.width * (.22f + .57f * (floor((time + 9f) / 13f) % 2f)), size.height * .13f)
+                drawCircle(Brush.radialGradient(listOf(Color(0xFFDEDFFF), Color.Transparent), origin, size.width * .32f),
+                    size.width * .32f, origin, alpha = .44f * glow)
+                val bend = origin + Offset(-.04f * size.width, size.height * .067f)
+                val fork = bend + Offset(.026f * size.width, 0f)
+                drawLine(Color.White, origin, bend, 1.dp.toPx(), alpha = glow)
+                drawLine(Color.White, bend, fork, 1.dp.toPx(), alpha = glow)
+                drawLine(Color.White, fork, fork + Offset(-size.width * .05f, size.height * .09f), 1.dp.toPx(), alpha = glow)
+            }
+        }
+        if (open && !night && motion) {
+            val pass = if (tap.y < .56f && age < 9f && !dusk) age else (time + 1.6f) % 37f
+            if (pass < 9f) flock(pass, time, drift < 0f)
+        }
+        if (wet || sky == Sky.SNOW) precipitation(now, sky, time, drift)
+        if (motion && tap.y >= .56f && age < 2f) {
+            val center = Offset(size.width * tap.x.coerceIn(.18f, .87f), size.height * tap.y.coerceIn(.67f, .91f))
+            repeat(3) { ring ->
+                val progress = (age - ring * .19f) / 1.5f
+                if (progress in 0f..1f) ripple(center, progress, size.width * .14f)
+            }
+        }
+    }
+
+    private fun DrawScope.flock(pass: Float, time: Float, reverse: Boolean) {
+        val lead = -.04f + pass * .145f
+        repeat(9) { i ->
+            val rank = (i + 1) / 2
+            val side = if (i % 2 == 0) 1 else -1
+            val u = lead - rank * .044f + .006f * sin(time + i)
+            val v = .15f + .024f * sin(pass * .64f) + side * rank * .016f + .004f * sin(time * 2 + i)
+            val cx = size.width * if (reverse) 1f - u else u
+            val cy = size.height * v
+            val span = size.width * (.011f + depth[i] * .005f)
+            val lift = span * (.24f + .47f * sin(time * (12f + depth[i] * 3f) + i * 1.7f))
+            wing.reset()
+            wing.moveTo(cx - span, cy - lift)
+            wing.quadraticBezierTo(cx - span * .44f, cy - span * .45f, cx, cy)
+            wing.quadraticBezierTo(cx + span * .44f, cy - span * .45f, cx + span, cy - lift)
+            drawPath(wing, Color(0xDF122336), style = Stroke(width = 1.1.dp.toPx(), cap = StrokeCap.Round))
+        }
+    }
+
+    private fun DrawScope.ripple(center: Offset, progress: Float, radius: Float) {
+        val r = radius * sqrt(progress)
+        drawOval(Color.White.copy(alpha = .56f * (1f - progress)), center - Offset(r, r * .19f),
+            Size(2 * r, .38f * r), style = Stroke(.75.dp.toPx()))
+    }
+
+    private fun DrawScope.precipitation(now: WeatherNow, sky: Sky, time: Float, drift: Float) {
+        val snow = sky == Sky.SNOW
+        val drizzle = sky == Sky.DRIZZLE
+        val count = when (now.code) {
+            51, 56, 61, 71, 80 -> 46
+            65, 67, 75, 82, 86, 95, 96, 99 -> 165
+            else -> 90
+        }
+        repeat(count) { i ->
+            val d = depth[i]
+            val speed = if (snow) .12f + d * .24f else .85f + d * 1.1f
+            val phase = wrap(y[i] + time * speed)
+            val sway = if (snow) .019f * sin(phase * 9f + i) else 0f
+            val slope = drift * if (snow) .68f else .33f
+            val point = Offset(size.width * wrap(x[i] + phase * slope + sway), size.height * (1.14f * phase - .07f))
+            val color = Color.White.copy(alpha = .25f + d * .65f)
+            if (snow || ((now.code == 96 || now.code == 99) && i % 4 == 0)) {
+                drawCircle(color, (.5f + d * 1.55f).dp.toPx(), point)
+            } else {
+                val length = (2f + d * if (drizzle) 4f else 13f).dp.toPx()
+                drawLine(color, point, point - Offset(slope * length * size.width / (1.14f * size.height), length),
+                    (.45f + d * .53f).dp.toPx(), StrokeCap.Round, alpha = .67f)
+                if (i % 8 == 0) {
+                    val center = Offset(size.width * (.17f + x[i] * .73f), size.height * (.65f + y[i] * .25f))
+                    ripple(center, wrap(time * 1.35f + d), size.width * .027f)
+                }
+            }
+        }
+    }
+}

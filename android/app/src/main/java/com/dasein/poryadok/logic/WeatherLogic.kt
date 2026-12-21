@@ -58,6 +58,7 @@ data class WeatherData(
     val now: WeatherNow = WeatherNow(),
     val hours: List<WeatherHour> = emptyList(),
     val days: List<WeatherDay> = emptyList(),
+    val timezone: String = "",
 )
 
 /** Вид погоды — для иконки. */
@@ -210,7 +211,8 @@ object WeatherLogic {
                 d.arr("precipitation_sum").d(i), d.arr("wind_speed_10m_max").d(i),
             )
         }
-        return WeatherData(place, root.d("latitude"), root.d("longitude"), fetchedAt, now, hours, days)
+        return WeatherData(place, root.d("latitude"), root.d("longitude"), fetchedAt, now, hours, days,
+            timezone = (root["timezone"] as? JsonPrimitive)?.content.orEmpty())
     }
 
     fun forecastUrl(lat: Double, lon: Double): String =

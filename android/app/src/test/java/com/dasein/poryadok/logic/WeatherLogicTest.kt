@@ -5,6 +5,16 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class WeatherLogicTest {
+    @Test fun lakeUsesForecastZoneAndSunTimes() {
+        val forecast = WeatherLogic.parse(sample.replace("{\"latitude\"", "{\"timezone\":\"Asia/Tokyo\",\"latitude\""), "Токио", 1L)
+        fun scene(utc: String) = forecast.lakeScene(java.time.Instant.parse(utc)).file
+        assertEquals("autumn_morning", scene("2026-09-28T21:15:00Z"))
+        assertEquals("autumn_day", scene("2026-09-29T04:00:00Z"))
+        assertEquals("autumn_dusk", scene("2026-09-29T09:30:00Z"))
+        assertEquals("autumn_night", scene("2026-09-29T12:00:00Z"))
+        assertEquals("spring_day", forecast.copy(lat = -33.0).lakeScene(java.time.Instant.parse("2026-09-29T04:00:00Z")).file)
+    }
+
     private val sample = """
         {"latitude":55.75,"longitude":37.62,"current":{"time":"2026-09-29T14:15","temperature_2m":12.4,"relative_humidity_2m":71,
         "apparent_temperature":9.8,"is_day":1,"precipitation":0.0,"weather_code":2,"cloud_cover":40,"pressure_msl":1018.2,
