@@ -5,6 +5,9 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.layout.layout
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.Dp
 import kotlin.math.roundToInt
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.TransformOrigin
@@ -77,11 +80,28 @@ internal class BottomBarScroll(private val threshold: Float = 24f) : NestedScrol
     }
 }
 
+// Для лент резервируем место только после последней записи. Сама лента проходит под капсулой.
+internal val LocalCapsule = compositionLocalOf<State<Float>?> { null }
+internal val capsuleHeight = 82.dp
+
+@Composable
+internal fun listBottom(normal: Dp) = if (LocalCapsule.current != null) maxOf(normal, capsuleHeight + 8.dp) else normal
+
+@Composable
+internal fun Modifier.aboveCapsule(): Modifier {
+    val progress = LocalCapsule.current ?: return this
+    return offset { IntOffset(0, -(capsuleHeight.toPx() * (1f - progress.value)).roundToInt()) }
+}
+
+@Composable
+internal fun barShift(scroll: BottomBarScroll): State<Float> =
+    animateFloatAsState(if (scroll.hidden) 1f else 0f,
+        if (LocalMotion.current) Motion.release() else androidx.compose.animation.core.snap(), label = "bar")
+
 /** Ряд сохраняет свою высоту и уезжает за нижний край. Системный отступ остаётся снаружи. */
 @Composable
 internal fun Modifier.slidingBottomBar(scroll: BottomBarScroll): Modifier {
-    val shift by animateFloatAsState(if (scroll.hidden) 1f else 0f,
-        if (LocalMotion.current) Motion.release() else androidx.compose.animation.core.snap(), label = "bar")
+    val shift by barShift(scroll)
     return clipToBounds().layout { measurable, constraints ->
         val row = measurable.measure(constraints)
         val height = (row.height * (1f - shift.coerceIn(0f, 1f))).roundToInt()

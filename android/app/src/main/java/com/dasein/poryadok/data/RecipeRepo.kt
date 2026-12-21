@@ -4,6 +4,7 @@ import androidx.room.withTransaction
 import com.dasein.poryadok.Graph
 import com.dasein.poryadok.logic.Cooking
 import com.dasein.poryadok.logic.Dates
+import com.dasein.poryadok.logic.Fridge
 import com.dasein.poryadok.logic.Ingr
 import com.dasein.poryadok.logic.Macros
 import kotlinx.coroutines.sync.Mutex
@@ -45,19 +46,26 @@ object RecipeRepo {
     private val seedLock = Mutex()
     private val json = Json { ignoreUnknownKeys = true }
 
-    /** Загружает базу продуктов и ПП-рецептов. Повторный запуск добавляет только новые рецепты. */
+    /** Загружает базу продуктов и ПП-рецептов. Повторный запуск добавляет только новые продукты и рецепты. */
     suspend fun seed() = seedLock.withLock {
         val text = Graph.app.assets.open("recipes/seed.json").bufferedReader().use { it.readText() }
         val seed = json.decodeFromString(Seed.serializer(), text)
-        val existing = x.productsNow().associateBy { it.seedKey ?: "" }
         val ids = HashMap<String, FoodProduct>()
-        seed.products.forEach { p ->
-            val prev = existing[p.name]
-            val prod = prev ?: FoodProduct(
-                name = p.name, category = p.category, kcal = p.kcal, protein = p.protein, fat = p.fat,
-                carbs = p.carbs, fiber = p.fiber, gramsPerUnit = p.gramsPerUnit, seedKey = p.name,
-            ).let { it.copy(id = x.upsertProduct(it)) }
-            ids[p.name] = prod
+        Graph.extraDb.withTransaction {
+            val saved = x.productsNow()
+            val existing = saved.associateBy { it.seedKey }
+            val byName = saved.associateBy { Fridge.norm(it.name) }
+            seed.products.forEach { p ->
+                val prev = existing[p.name] ?: byName[Fridge.norm(p.name)]
+                ids[p.name] = prev ?: FoodProduct(
+                    name = p.name, category = p.category, kcal = p.kcal, protein = p.protein, fat = p.fat,
+                    carbs = p.carbs, fiber = p.fiber, gramsPerUnit = p.gramsPerUnit, seedKey = p.name,
+                ).let { it.copy(id = x.upsertProduct(it)) }
+            }
+            val additions = Graph.app.assets.open("recipes/ingredients.tsv").bufferedReader().useLines {
+                IngredientCatalog.additions(it, saved + ids.values)
+            }
+            if (additions.isNotEmpty()) x.putProducts(additions)
         }
         // Иллюстрации для встроенных рецептов, добавленных до их появления.
         val images = seed.recipes.associate { it.key to it.image }

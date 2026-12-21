@@ -578,7 +578,8 @@ internal fun ProductEditor(initial: FoodProduct, onDismiss: () -> Unit, onSaved:
                 TextInput(name, { name = it; duplicate = false }, "Название")
                 if (duplicate) Text("Такой продукт уже есть в базе", color = LocalExtra.current.danger, fontSize = 12.sp)
                 KitchenPick("Категория", cat, SHOP_CATEGORIES) { cat = it }
-                Text(btnLabel("На 100 г"), fontSize = 13.sp, color = LocalExtra.current.dim)
+                Text(if (initial.seedKey?.startsWith("usda:") == true) "На 100 г · USDA FoodData Central" else btnLabel("На 100 г"),
+                    fontSize = 13.sp, color = LocalExtra.current.dim)
                 Row { NumberField(kc, { kc = it }, "Ккал", Modifier.weight(1f)); HGap(5.dp); NumberField(p, { p = it }, "Белки", Modifier.weight(1f)) }
                 Row { NumberField(f, { f = it }, "Жиры", Modifier.weight(1f)); HGap(5.dp); NumberField(c, { c = it }, "Углеводы", Modifier.weight(1f)) }
                 NumberField(fiber, { fiber = it }, "Клетчатка", suffix = "г")

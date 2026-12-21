@@ -172,7 +172,7 @@ fun HealthHubScreen(nav: NavHostController) {
     Screen(title = "Здоровье") { pad ->
         LazyVerticalGrid(
             GridCells.Fixed(2), Modifier.padding(pad).cardViewport(),
-            contentPadding = PaddingValues(bottom = 24.dp),
+            contentPadding = PaddingValues(bottom = com.dasein.poryadok.ui.common.listBottom(24.dp)),
             horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             item(span = { GridItemSpan(2) }) {

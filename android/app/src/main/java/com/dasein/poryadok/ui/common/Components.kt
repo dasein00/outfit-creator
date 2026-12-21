@@ -119,7 +119,7 @@ fun Screen(
                 ),
             )
         },
-        floatingActionButton = { Editable { fab() } },
+        floatingActionButton = { Editable(Modifier.aboveCapsule()) { fab() } },
         containerColor = if (backdrop) Color.Transparent else MaterialTheme.colorScheme.background,
         // Снизу отступ и от кнопок Android, и от экранной клавиатуры: поле, в которое печатаете, остаётся видно
         // (прокручиваемый экран сам подтягивает его над клавиатурой).

@@ -6,6 +6,27 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class KitchenTest {
+    @Test fun bundledIngredientsAreUniqueAndKeepUserEdits() {
+        val file = java.io.File("src/main/assets/recipes/ingredients.tsv")
+        fun read(existing: List<FoodProduct>) = file.useLines { IngredientCatalog.additions(it, existing) }
+        val products = read(emptyList())
+        assertEquals(file.readLines().size - 1, products.size)
+        assertTrue(products.size >= 1356)
+        assertTrue(products.all { p ->
+            p.icon == null && p.name.isNotBlank() && p.category in SHOP_CATEGORIES &&
+                p.seedKey?.removePrefix("usda:")?.toIntOrNull() != null &&
+                listOf(p.kcal, p.protein, p.fat, p.carbs, p.fiber, p.gramsPerUnit).all { it.isFinite() && it >= 0 }
+        })
+        val cheese = Kitchen.suggestions("бри сыр", products).first()
+        assertEquals("Сыр бри", cheese.name)
+        assertEquals(334.0, cheese.kcal, 0.01)
+        val mine = FoodProduct(name = " МАСЛО СЛИВОЧНОЕ СОЛЕНОЕ ", custom = true)
+        val saved = listOf(mine, cheese.copy(name = "Мой бри", icon = "ui:moon"))
+        val extra = read(saved)
+        assertEquals(products.size - 2, extra.size)
+        assertTrue(read(saved + extra).isEmpty())
+    }
+
     private val today = 33L
     private fun line(name: String, n: Double, unit: String) =
         Cooking.ShopLine(Cooking.key(name, unit), name, n, unit, Kitchen.category(name))

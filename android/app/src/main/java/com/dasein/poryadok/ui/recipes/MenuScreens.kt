@@ -95,7 +95,8 @@ fun MenuPlanner(nav: NavHostController, book: RecipeBook, initialMode: Int) {
     val target = rememberNutritionPlan()
     Column {
         Segments(listOf(0 to "День", 1 to "Неделя", 2 to "Месяц"), mode, { mode = it }, Modifier.padding(horizontal = 16.dp))
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)
+        .padding(bottom = com.dasein.poryadok.ui.common.listBottom(0.dp))) {
             Gap(8.dp)
             com.dasein.poryadok.ui.common.OutlinedButton(onClick = { nav.navigate(Routes.MENU_CREATE) }, Modifier.fillMaxWidth()) { Text(btnLabel("Создать меню"), maxLines = 1, softWrap = false) }
             Gap(8.dp)

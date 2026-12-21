@@ -190,7 +190,7 @@ fun MoreScreen(nav: NavHostController) {
         LazyVerticalGrid(
             columns = GridCells.Fixed(2),
             state = grid,
-            contentPadding = PaddingValues(top = 4.dp, bottom = 24.dp),
+            contentPadding = PaddingValues(top = 4.dp, bottom = com.dasein.poryadok.ui.common.listBottom(24.dp)),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
             modifier = Modifier.padding(pad).cardViewport(),

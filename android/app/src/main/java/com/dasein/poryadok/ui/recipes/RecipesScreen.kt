@@ -357,7 +357,7 @@ private fun Catalog(nav: NavHostController, book: RecipeBook, only: String = ALL
         null -> Unit
     }
 
-    LazyColumn(modifier = Modifier.cardViewport(), state = listState, contentPadding = PaddingValues(bottom = 32.dp)) {
+    LazyColumn(modifier = Modifier.cardViewport(), state = listState, contentPadding = PaddingValues(bottom = com.dasein.poryadok.ui.common.listBottom(32.dp))) {
         item {
             Gap(8.dp)
             SearchField(q, { q = it }, "Блюдо, ингредиенты, тег: «курица рис -грибы»")
@@ -453,7 +453,7 @@ private fun Archive(nav: NavHostController, book: RecipeBook) {
         },
         dismissButton = { TextButton(onClick = { confirmAll = false }) { Text(btnLabel("Отмена")) } },
     )
-    LazyColumn(modifier = Modifier.cardViewport(), contentPadding = PaddingValues(bottom = 32.dp)) {
+    LazyColumn(modifier = Modifier.cardViewport(), contentPadding = PaddingValues(bottom = com.dasein.poryadok.ui.common.listBottom(32.dp))) {
         item {
             Text(
                 "Сюда попадают блюда, которые вам не понравились: они не видны в каталоге и не попадают в подбор меню. " +
@@ -508,7 +508,7 @@ private fun Favorites(nav: NavHostController, book: RecipeBook) {
             else -> r.category == f || MEAL_CATEGORY[f]?.let { it in MealType.parse(r.meals) } == true
         }
     }
-    LazyColumn(modifier = Modifier.cardViewport(), contentPadding = PaddingValues(bottom = 32.dp)) {
+    LazyColumn(modifier = Modifier.cardViewport(), contentPadding = PaddingValues(bottom = com.dasein.poryadok.ui.common.listBottom(32.dp))) {
         item {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 FAV_FILTERS.forEach { Pill(it, it == f) { f = it } }
@@ -533,7 +533,7 @@ private fun Mine(nav: NavHostController, book: RecipeBook) {
     var menuFor by remember { mutableStateOf<Recipe?>(null) }
     menuFor?.let { RecipeQuickMenu(nav, it) { menuFor = null } }
     val list = book.recipes.filter { it.custom }.sortedByDescending { it.createdAt }
-    LazyColumn(modifier = Modifier.cardViewport(), contentPadding = PaddingValues(bottom = 32.dp)) {
+    LazyColumn(modifier = Modifier.cardViewport(), contentPadding = PaddingValues(bottom = com.dasein.poryadok.ui.common.listBottom(32.dp))) {
         item {
             Button(onClick = { nav.navigate(Routes.recipeEdit(0)) }, Modifier.fillMaxWidth()) { Text(btnLabel("+ Добавить рецепт")) }
             Gap(8.dp)

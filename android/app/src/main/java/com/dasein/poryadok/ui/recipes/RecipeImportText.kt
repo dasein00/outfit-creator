@@ -72,7 +72,9 @@ internal fun mentionedExtra(text: String, found: List<RecipeText.Ingredient>, pr
     val have = found.flatMap { RecipeText.keyWords(it.name) }.toMutableSet()
     val out = ArrayList<RecipeText.Ingredient>()
     products.sortedBy { it.name.length }.forEach { p ->
-        val words = RecipeText.keyWords(p.name)
+        val words = RecipeText.keyWords(p.name.substringBefore(" ("))
+        // A shared word such as «масло» should not suggest every variety in the catalog.
+        if (p.seedKey?.startsWith("usda:") == true && !words.all { RecipeText.mentions(tokens, it) }) return@forEach
         val hit = words.firstOrNull { w -> RecipeText.mentions(tokens, w) } ?: return@forEach
         if (have.any { h -> h.startsWith(hit.take(maxOf(3, hit.length - 1))) || hit.startsWith(h.take(maxOf(3, h.length - 1))) }) return@forEach
         have += hit

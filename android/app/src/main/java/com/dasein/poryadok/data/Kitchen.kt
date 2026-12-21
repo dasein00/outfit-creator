@@ -124,10 +124,10 @@ object Kitchen {
         val key = Fridge.norm(query)
         if (key.isEmpty()) return emptyList()
         val words = key.split(' ').filter(String::isNotEmpty)
-        return products.filter { product ->
+        return products.mapNotNull { product ->
             val n = Fridge.norm(product.name)
-            words.all { it in n }
-        }.sortedWith(compareBy({ !Fridge.norm(it.name).startsWith(key) }, { it.name.length }, { it.name }))
+            if (words.all { it in n }) (!n.startsWith(key) to product) else null
+        }.sortedWith(compareBy({ it.first }, { it.second.name.length }, { it.second.name })).map { it.second }
     }
 
     // Keep references and snapshots consistent while retaining the original seed key.

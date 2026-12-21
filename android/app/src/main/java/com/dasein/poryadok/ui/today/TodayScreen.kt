@@ -160,7 +160,7 @@ fun TodayScreen(nav: NavHostController, settings: Settings) {
         HomeList(
             // Отступ от строки состояния уже в pad — второй не нужен (иначе сверху пустая полоса).
             Modifier.fillMaxSize().padding(pad).cardViewport().then(com.dasein.poryadok.ui.common.SantaCorridor.viewport()),
-            contentPadding = PaddingValues(top = 4.dp, bottom = 8.dp),
+            contentPadding = PaddingValues(top = 4.dp, bottom = com.dasein.poryadok.ui.common.listBottom(8.dp)),
             // В Хэллоуин над плашками торчат холмики — место под них добавляет сама плашка, здесь небольшой запас.
             verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(if (com.dasein.poryadok.ui.theme.Halloween.active) 6.dp else 0.dp),
         ) {

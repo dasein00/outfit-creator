@@ -38,6 +38,13 @@ import com.dasein.poryadok.ui.common.slidingBottomBar
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.foundation.layout.ime
+import androidx.compose.runtime.CompositionLocalProvider
+import com.dasein.poryadok.ui.common.barShift
+import com.dasein.poryadok.ui.common.LocalCapsule
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import com.dasein.poryadok.ui.common.Glyph
@@ -289,13 +296,21 @@ fun AppRoot(settings: Settings, deepLink: MutableState<String?>) {
         // Сохраняем предыдущий экран в стеке, включая несохранённые формы.
         if (route != current) nav.navigate(route) { launchSingleTop = '?' !in route }
     }) {
-    Column(Modifier.fillMaxSize().onSizeChanged { rootH = it.height }.editorModeHold()) {
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).onSizeChanged { rootH = it.height }.editorModeHold()) {
         // Полоса режима редактора — сверху, подальше от системных кнопок Android внизу.
         if (com.dasein.poryadok.data.UiTexts.editorMode.value) EditorModeStrip()
         com.dasein.poryadok.ui.health.ScaleWeighingDialog()
         // Под экранами вкладок стоит нижняя панель, и отступ от кнопок Android даёт она сама — экранам он не нужен,
         // иначе над панелью остаётся пустая полоса.
-        PageLayout(Modifier.weight(1f).fillMaxWidth().onSizeChanged { navH = it.height }.nestedScroll(barScroll).then(
+        val capsule = com.dasein.poryadok.ui.theme.LocalLook.current.thumbBar
+        val floating = showBar && capsule && (tabs.any { it.route == current } || current == Routes.CALENDAR)
+        val shift = if (floating && androidx.compose.foundation.layout.WindowInsets.ime.getBottom(density) == 0) barShift(barScroll) else null
+        var editTab by remember { mutableStateOf<Pair<Int, Tab>?>(null) }
+        val selectTab: (Int) -> Unit = { nav.openTab(barTabs[it].route) }
+        val edit: (Int) -> Unit = { editTab = it to barTabs[it] }
+        Box(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
+        CompositionLocalProvider(LocalCapsule provides shift) {
+        PageLayout(Modifier.fillMaxSize().onSizeChanged { navH = it.height }.nestedScroll(barScroll).then(
                 if (showBar) Modifier.consumeWindowInsets(androidx.compose.foundation.layout.WindowInsets.navigationBars) else Modifier,
             )) {
         NavHost(
@@ -529,15 +544,23 @@ fun AppRoot(settings: Settings, deepLink: MutableState<String?>) {
             composable(com.dasein.poryadok.ui.finance.FIN_INFO_ROUTE) { com.dasein.poryadok.ui.finance.FinanceScreen(nav, settings, 2) { nav.popBackStack() } }
         }
         }
+        }
+        if (shift != null) {
+            val background = MaterialTheme.colorScheme.background
+            BottomTabs(barTabs, activeIndex, true, Modifier.align(Alignment.BottomCenter).graphicsLayer {
+                translationY = size.height * shift.value.coerceIn(0f, 1f)
+            }.background(Brush.verticalGradient(listOf(
+                background.copy(alpha = 0f), background.copy(alpha = .38f), background,
+            ))), selectTab, edit)
+        }
+        }
         if (showBar) {
-            var editTab by remember { mutableStateOf<Pair<Int, Tab>?>(null) }
-            Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background)) {
-                BottomTabs(barTabs, activeIndex, com.dasein.poryadok.ui.theme.LocalLook.current.thumbBar,
-                    Modifier.slidingBottomBar(barScroll),
-                    onSelect = { nav.openTab(barTabs[it].route) },
-                    onEdit = { editTab = it to barTabs[it] })
-                androidx.compose.foundation.layout.Spacer(Modifier.fillMaxWidth().windowInsetsBottomHeight(androidx.compose.foundation.layout.WindowInsets.navigationBars))
-            }
+            // Для произвольных закреплённых экранов с нижними кнопками оставляем безопасный отступ.
+            if (!floating) BottomTabs(barTabs, activeIndex, capsule,
+                Modifier.slidingBottomBar(barScroll).then(if (capsule) Modifier else Modifier.background(MaterialTheme.colorScheme.background)),
+                selectTab, edit)
+            androidx.compose.foundation.layout.Spacer(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background)
+                .windowInsetsBottomHeight(androidx.compose.foundation.layout.WindowInsets.navigationBars))
             editTab?.let { (i, t) -> TabMenu(nav, i, t) { editTab = null } }
         }
         com.dasein.poryadok.ui.common.IconEditHost()

@@ -65,7 +65,8 @@ fun HistoryTab(selectedDay: Long) {
         events = HistoryRepo.day(ctx, date, online = false)
         events = HistoryRepo.day(ctx, date, online = true).takeIf { it.size >= events.orEmpty().size } ?: events
     }
-    Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
+    Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)
+        .padding(bottom = com.dasein.poryadok.ui.common.listBottom(0.dp))) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 8.dp)) {
             Text(btnLabel("‹"), fontSize = 26.sp, modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable { day -= 1 }.padding(horizontal = 14.dp))
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {

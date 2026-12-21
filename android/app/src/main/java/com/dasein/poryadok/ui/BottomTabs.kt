@@ -61,8 +61,12 @@ private fun ThumbTabs(tabs: List<Tab>, index: Int, modifier: Modifier, onSelect:
     val front = edge(680f)
     val back = edge(265f)
     val dark = LocalExtra.current.dark
-    val paper = if (dark) Color(0xFF161616) else Color(0xFFFBFAF9)
-    val ink = if (dark) Color(0xFFFAFAFA) else Color(0xFF111111)
+    val theme = MaterialTheme.colorScheme
+    val paper = LocalExtra.current.cardHigh.copy(alpha = .94f).compositeOver(theme.background)
+    val ink = com.dasein.poryadok.ui.theme.Look.readable(theme.onSurface, paper, 7f)
+    val edge = if (dark) Color.White else ink
+    val sheen = Brush.verticalGradient(listOf(
+        lerp(paper, Color.White, if (dark) .045f else .32f).copy(.98f), paper.copy(.97f)))
     fun DrawScope.pill(color: Color, blend: BlendMode) {
         val step = size.width / tabs.size
         val span = markSpan(front.value * step, back.value * step, minOf(step, 78.dp.toPx()), size.width)
@@ -70,9 +74,10 @@ private fun ThumbTabs(tabs: List<Tab>, index: Int, modifier: Modifier, onSelect:
         drawRoundRect(color, Offset(x, 0f), Size(span.y - span.x, size.height),
             CornerRadius(size.height / 2f), blendMode = blend)
     }
-    Box(modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 7.dp), contentAlignment = Alignment.Center) {
-        Box(Modifier.widthIn(max = (tabs.size * 77 + 12).dp).fillMaxWidth()
-            .shadow(8.dp, CircleShape).background(paper).border(1.dp, ink.copy(.09f), CircleShape)
+    Box(modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), contentAlignment = Alignment.Center) {
+        Box(Modifier.widthIn(max = (tabs.size * 86 + 10).dp).fillMaxWidth()
+            .shadow(12.dp, CircleShape, ambientColor = Color.Black.copy(.35f), spotColor = Color.Black.copy(.5f))
+            .background(sheen).border(1.dp, edge.copy(if (dark) .15f else .085f), CircleShape)
             .padding(5.dp).drawBehind { pill(ink, BlendMode.SrcOver) }) {
             // Отдельный слой меняет тон только в пределах движущейся плашки, включая края букв.
             val paint = remember { Paint() }
@@ -81,7 +86,7 @@ private fun ThumbTabs(tabs: List<Tab>, index: Int, modifier: Modifier, onSelect:
                 canvas.saveLayer(Rect(Offset.Zero, size), paint)
                 try {
                     drawContent()
-                    drawRect(lerp(paper, ink, .69f), blendMode = BlendMode.SrcIn)
+                    drawRect(lerp(paper, ink, .76f), blendMode = BlendMode.SrcIn)
                     pill(paper, BlendMode.SrcAtop)
                 } finally {
                     canvas.restore()
@@ -89,14 +94,15 @@ private fun ThumbTabs(tabs: List<Tab>, index: Int, modifier: Modifier, onSelect:
             }) {
                 tabs.forEachIndexed { i, tab ->
                     val look = rememberSection(tab.route, tab.label, tab.icon)
-                    Column(Modifier.weight(1f).heightIn(min = 50.dp).clip(CircleShape)
+                    Column(Modifier.weight(1f).height(52.dp).clip(CircleShape)
                         .semantics { selected = i == index }
                         .combinedClickable(role = Role.Tab, onClick = { onSelect(i) }, onLongClick = if (com.dasein.poryadok.data.UiTexts.editorMode.value) ({ onEdit(i) }) else null,
                             onLongClickLabel = "Изменить раздел").padding(horizontal = 2.dp, vertical = 4.dp),
                         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                        Glyph(look.icon, 21.dp, badge = false)
-                        FitText(look.name, Modifier.fillMaxWidth(), fontSize = 10.sp, minFontSize = 8.sp,
-                            fontWeight = FontWeight.Medium, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                        Glyph(look.icon, 22.dp, badge = false)
+                        Spacer(Modifier.height(2.dp))
+                        FitText(look.name, Modifier.fillMaxWidth(), fontSize = 10.5.sp, minFontSize = 8.sp,
+                            fontWeight = if (i == index) FontWeight.SemiBold else FontWeight.Medium, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                     }
                 }
             }
