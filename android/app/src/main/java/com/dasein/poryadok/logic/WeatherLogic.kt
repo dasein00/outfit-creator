@@ -25,6 +25,10 @@ data class WeatherNow(
     val isDay: Boolean = true,
     val precipMm: Double = 0.0,
     val cloud: Int = 0,
+    val snowDepthM: Double? = null,
+    val recentSnow: Boolean = false,
+    val recentRain: Boolean = false,
+    val visibilityM: Double? = null,
 )
 
 @Serializable
@@ -193,6 +197,19 @@ object WeatherLogic {
         val ht = h.arr("time")
         fun hourly(key: String, index: Int) = (h.arr(key).getOrNull(index) as? JsonPrimitive)?.doubleOrNull
         val start = (c["time"] as? JsonPrimitive)?.content ?: nowIso
+        // Часы в ответе идут по местному времени города. Не учитываем будущие осадки.
+        val currentHour = ht.indices.lastOrNull { start != null && ht.s(it) <= start }
+        val from = runCatching { java.time.LocalDateTime.parse(start).minusHours(48).toString() }.getOrNull()
+        val past = if (currentHour == null || from == null) emptyList() else
+            (0..currentHour).filter { ht.s(it) >= from }
+        val observed = now.copy(
+            snowDepthM = currentHour?.let { hourly("snow_depth", it) },
+            visibilityM = currentHour?.let { hourly("visibility", it) },
+            recentSnow = past.any { (hourly("snowfall", it) ?: 0.0) > 0 ||
+                sky(h.arr("weather_code").i(it)) == Sky.SNOW },
+            recentRain = past.takeLast(4).any { sky(h.arr("weather_code").i(it)) in
+                listOf(Sky.RAIN, Sky.DRIZZLE, Sky.STORM) },
+        )
         val hours = ht.indices.asSequence().filter { start == null || ht.s(it) >= start.take(13) }.take(24).map { i ->
             WeatherHour(
                 ht.s(i), h.arr("temperature_2m").d(i), h.arr("precipitation_probability").i(i),
@@ -204,23 +221,23 @@ object WeatherLogic {
         }.toList()
         val d = root["daily"]?.jsonObject ?: JsonObject(emptyMap())
         val dt = d.arr("time")
-        val days = dt.indices.map { i ->
+        val days = dt.indices.filter { start == null || dt.s(it) >= start.take(10) }.map { i ->
             WeatherDay(
                 dt.s(i), d.arr("weather_code").i(i), d.arr("temperature_2m_max").d(i), d.arr("temperature_2m_min").d(i),
                 d.arr("sunrise").s(i), d.arr("sunset").s(i), d.arr("uv_index_max").d(i), d.arr("precipitation_probability_max").i(i),
                 d.arr("precipitation_sum").d(i), d.arr("wind_speed_10m_max").d(i),
             )
         }
-        return WeatherData(place, root.d("latitude"), root.d("longitude"), fetchedAt, now, hours, days,
+        return WeatherData(place, root.d("latitude"), root.d("longitude"), fetchedAt, observed, hours, days,
             timezone = (root["timezone"] as? JsonPrimitive)?.content.orEmpty())
     }
 
     fun forecastUrl(lat: Double, lon: Double): String =
         "https://api.open-meteo.com/v1/forecast?latitude=${"%.4f".format(java.util.Locale.US, lat)}&longitude=${"%.4f".format(java.util.Locale.US, lon)}" +
             "&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,cloud_cover,pressure_msl,surface_pressure,wind_speed_10m,wind_direction_10m,wind_gusts_10m" +
-            "&hourly=temperature_2m,precipitation_probability,weather_code,is_day,apparent_temperature,relative_humidity_2m,wind_speed_10m,wind_gusts_10m,precipitation,cloud_cover" +
+            "&hourly=temperature_2m,precipitation_probability,weather_code,is_day,apparent_temperature,relative_humidity_2m,wind_speed_10m,wind_gusts_10m,precipitation,cloud_cover,snow_depth,snowfall,visibility" +
             "&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,uv_index_max,precipitation_probability_max,precipitation_sum,wind_speed_10m_max" +
-            "&timezone=auto&forecast_days=14&wind_speed_unit=ms"
+            "&timezone=auto&past_days=2&forecast_days=14&wind_speed_unit=ms"
 
     @Serializable
     data class Place(val name: String, val lat: Double, val lon: Double, val region: String = "", val country: String = "")

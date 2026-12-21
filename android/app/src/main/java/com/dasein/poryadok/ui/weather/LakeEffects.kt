@@ -10,13 +10,14 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.dasein.poryadok.logic.LakeLight
+import com.dasein.poryadok.logic.LakeScene
 import com.dasein.poryadok.logic.Sky
 import com.dasein.poryadok.logic.WeatherNow
 import kotlin.math.*
 import kotlin.random.Random
 
-internal class LakeEffects {
-    private val random = Random(107)
+internal class LakeEffects(seed: Int) {
+    private val random = Random(seed)
     private val x = FloatArray(200) { random.nextFloat() }
     private val y = FloatArray(200) { random.nextFloat() }
     private val depth = FloatArray(200) { random.nextFloat() }
@@ -24,12 +25,13 @@ internal class LakeEffects {
     private fun wrap(value: Float) = value - floor(value)
 
     fun DrawScope.paintLake(
-        now: WeatherNow, sky: Sky, light: LakeLight, clouds: ImageBitmap?,
+        now: WeatherNow, sky: Sky, scene: LakeScene, clouds: ImageBitmap?,
         time: Float, tap: Offset, age: Float, motion: Boolean,
     ) {
+        val light = scene.light
         val night = light == LakeLight.NIGHT
         val dusk = light == LakeLight.DUSK
-        val open = sky == Sky.CLEAR || sky == Sky.PARTLY
+        val open = (sky == Sky.CLEAR || sky == Sky.PARTLY) && now.cloud < 85
         val storm = sky == Sky.STORM
         val wet = storm || sky == Sky.DRIZZLE || sky == Sky.RAIN
         val wind = (now.windMs.toFloat() / 16f).coerceIn(0f, 1f)
@@ -56,6 +58,31 @@ internal class LakeEffects {
                     1.dp.toPx(), alpha = sin(age * PI.toFloat() / 1.1f).coerceIn(0f, 1f))
             }
         }
+        if (open && scene.mist < .8f) {
+            val clarity = (1f - scene.mist) * (1f - now.cloud.coerceIn(0, 100) * .006f)
+            if (night) {
+                val center = Offset(size.width * ((if (x[0] < .5f) .13f else .53f) + x[0] * .34f),
+                    size.height * (.13f + y[0] * .065f))
+                val r = size.height * .042f
+                val ice = Color(0xFFE2F3FF)
+                halo(center, r, ice, .32f * clarity)
+                drawCircle(ice, r, center, alpha = clarity)
+                repeat(6) { i ->
+                    drawCircle(Color(0xFFADCDE9), r * (.05f + depth[i] * .13f),
+                        center + Offset((x[i] - .5f) * r, (y[i] - .5f) * r * 1.25f), alpha = .5f * clarity)
+                }
+                shimmer(center.x, time, ice, clarity)
+            } else scene.sunProgress?.let { progress ->
+                val height = sin(progress * PI).toFloat()
+                val center = Offset(size.width * (.12f + progress * .76f), size.height * (.234f - .063f * height))
+                val r = size.height * (.046f - height * .008f)
+                val gold = lerp(Color(0xFFFFAD54), Color(0xFFFFEFAB), height)
+                halo(center, r, gold, .7f * clarity)
+                drawCircle(gold, r * 1.08f, center, alpha = .7f * clarity)
+                drawCircle(lerp(Color(0xFFFFE6A3), Color.White, height), r, center, alpha = clarity)
+                shimmer(center.x, time, gold, clarity)
+            }
+        }
         if (clouds != null) {
             val shade = when {
                 night -> Color(0xFF405481)
@@ -74,22 +101,22 @@ internal class LakeEffects {
             repeat(count) { i ->
                 val width = size.width * if (open) .22f + depth[i] * .17f else .53f + depth[i] * .27f
                 val height = width * if (open) .50f else .32f
-                val lane = wrap(i * .382f + .18f + time * speed * (.7f + depth[i]))
+                val lane = wrap(i * .382f + x[12] + time * speed * (.7f + depth[i]))
                 val left = lane * (size.width + width) - width
-                val top = if (open) (.005f + y[i] * .10f) * size.height else (.11f * y[i] - .095f) * size.height
+                val top = if (open) (-.03f + y[i] * .09f) * size.height else (.11f * y[i] - .095f) * size.height
                 drawImage(clouds, srcOffset = IntOffset(i % 2 * cell.width, i / 2 % 3 * cell.height), srcSize = cell,
                     dstOffset = IntOffset(left.roundToInt(), top.roundToInt()),
                     dstSize = IntSize(width.roundToInt(), height.roundToInt()), colorFilter = filter,
                     alpha = if (open) .76f else .93f)
             }
         }
-        if (sky == Sky.FOG) {
-            drawRect(Color(0xFFC0D2DF).copy(alpha = if (night) .18f else .37f))
+        if (scene.mist > 0f) {
+            drawRect(Color(0xFFC0D2DF).copy(alpha = scene.mist * if (night) .12f else .2f))
             repeat(8) { i ->
-                val center = Offset((wrap(i * .38f + time * .018f) * 2f - .5f) * size.width,
-                    (.27f + y[i] * .38f) * size.height)
+                val center = Offset((wrap(i * .38f + x[13] + time * (.012f + drift * .03f)) * 2f - .5f) * size.width,
+                    (.33f + y[i] * .32f) * size.height)
                 scale(1f, .22f, center) {
-                    drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = if (night) .15f else .35f),
+                    drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = scene.mist * if (night) .15f else .35f),
                         Color.Transparent), center, size.width * .48f), size.width * .48f, center)
                 }
             }
@@ -108,9 +135,9 @@ internal class LakeEffects {
                 drawLine(Color.White, fork, fork + Offset(-size.width * .05f, size.height * .09f), 1.dp.toPx(), alpha = glow)
             }
         }
-        if (open && !night && motion) {
-            val pass = if (tap.y < .56f && age < 9f && !dusk) age else (time + 1.6f) % 37f
-            if (pass < 9f) flock(pass, time, drift < 0f)
+        if (open && !night && motion && scene.mist < .8f && wind < .8f) {
+            val pass = if (tap.y < .56f && age < 9f && !dusk) age else (time + 1.8f + 4f * x[8]) % 37f
+            if (pass < 9f) flock(pass, time, if (abs(drift) < .05f) x[9] < .5f else drift < 0f)
         }
         if (wet || sky == Sky.SNOW) precipitation(now, sky, time, drift)
         if (motion && tap.y >= .56f && age < 2f) {
@@ -122,13 +149,30 @@ internal class LakeEffects {
         }
     }
 
+    private fun DrawScope.halo(center: Offset, radius: Float, color: Color, strength: Float) {
+        val brush = Brush.radialGradient(listOf(color, color.copy(alpha = .24f), color.copy(alpha = 0f)),
+            center, radius * 4f)
+        drawCircle(brush, radius * 4f, center, alpha = strength)
+    }
+
+    private fun DrawScope.shimmer(cx: Float, time: Float, color: Color, strength: Float) {
+        repeat(21) { i ->
+            val t = i / 21f
+            val v = size.height * (.665f + t * .16f)
+            val u = cx + size.width * (.038f + t * .09f) * (x[i] - .5f)
+            val length = size.width * (.004f + .022f * y[i]) * (.72f + .28f * sin(time * 2.3f + i))
+            drawLine(color, Offset(u - length, v), Offset(u + length, v),
+                (.55f + depth[i]).dp.toPx(), StrokeCap.Round, alpha = strength * .57f * (1f - t))
+        }
+    }
+
     private fun DrawScope.flock(pass: Float, time: Float, reverse: Boolean) {
         val lead = -.04f + pass * .145f
-        repeat(9) { i ->
+        repeat(5 + 2 * (x[10] * 4).toInt()) { i ->
             val rank = (i + 1) / 2
             val side = if (i % 2 == 0) 1 else -1
             val u = lead - rank * .044f + .006f * sin(time + i)
-            val v = .15f + .024f * sin(pass * .64f) + side * rank * .016f + .004f * sin(time * 2 + i)
+            val v = .139f + y[11] * .035f + .024f * sin(pass * .64f) + side * rank * .016f + .004f * sin(time * 2 + i)
             val cx = size.width * if (reverse) 1f - u else u
             val cy = size.height * v
             val span = size.width * (.011f + depth[i] * .005f)

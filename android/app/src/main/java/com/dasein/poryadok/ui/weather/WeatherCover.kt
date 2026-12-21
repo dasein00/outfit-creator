@@ -50,12 +50,12 @@ private fun lakeBitmap(name: String?, sample: Int): ImageBitmap? {
 @Composable
 internal fun WeatherCover(data: WeatherData, scroll: ScrollState, visible: Boolean) {
     val context = LocalContext.current
-    val scene by produceState(data.lakeScene(Instant.now()), data, visible) {
+    val scene by key(data) { produceState(data.lakeScene(Instant.now()), visible) {
         while (visible) {
             value = data.lakeScene(Instant.now())
             delay(30_000)
         }
-    }
+    } }
     val now = data.now
     val sky = WeatherLogic.sky(now.code)
     val cloudFile = when (sky) {
@@ -65,11 +65,17 @@ internal fun WeatherCover(data: WeatherData, scroll: ScrollState, visible: Boole
         else -> "cloud3"
     }
     val clouds = lakeBitmap(cloudFile, 2)
+    // У переходных пейзажей есть только ясные варианты. В ненастье приглушаем голубое небо.
+    val filter = remember(scene.file, sky) {
+        if (scene.file.startsWith("T") && sky != Sky.CLEAR && sky != Sky.PARTLY)
+            ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(.25f) })
+        else null
+    }
     val motion = LocalMotion.current && visible && remember(data, visible) { !TabAnim.saving(context) }
     val seconds = remember { mutableFloatStateOf(0f) }
     val tap = remember { mutableStateOf(Offset(.5f, .8f)) }
     val tappedAt = remember { mutableFloatStateOf(-100f) }
-    val effects = remember { LakeEffects() }
+    val effects = remember(scene.seed) { LakeEffects(scene.seed) }
     LaunchedEffect(motion) {
         if (motion) {
             val start = withFrameMillis { it }
@@ -90,10 +96,10 @@ internal fun WeatherCover(data: WeatherData, scroll: ScrollState, visible: Boole
                 tappedAt.floatValue = seconds.floatValue
             }
         }) {
-            if (backdrop != null) Image(backdrop, null, Modifier.matchParentSize())
+            if (backdrop != null) Image(backdrop, null, Modifier.matchParentSize(), colorFilter = filter)
             Canvas(Modifier.matchParentSize()) {
                 with(effects) {
-                    paintLake(now, sky, scene.light, clouds, seconds.floatValue, tap.value,
+                    paintLake(now, sky, scene, clouds, seconds.floatValue, tap.value,
                         seconds.floatValue - tappedAt.floatValue, motion)
                 }
             }
