@@ -27,6 +27,17 @@ class WeatherLogicTest {
         assertEquals("Москва", w.place)
     }
 
+    @Test fun hourlyDetailsMatchLocalForecastTime() {
+        val detailed = sample.replace(""""is_day":[1,1,1]""", """
+            "is_day":[1,1,0],"apparent_temperature":[7,8.5,9],"relative_humidity_2m":[50,61,72],
+            "wind_speed_10m":[1,2.4,3],"wind_gusts_10m":[5,6,7],"precipitation":[0,0.2,null],"cloud_cover":[10,20,30]
+        """.trimIndent())
+        val hours = WeatherLogic.parse(detailed, "Москва", 1L, "2026-09-29T22:00").hours
+        assertEquals(WeatherHour("2026-09-29T14:00", 12.4, 10, 2, true, 8.5, 61, 2.4, 6.0, 0.2, 20), hours.first())
+        assertTrue(!hours.last().isDay && hours.last().precipMm == null)
+        assertTrue(WeatherLogic.parse(sample, "Москва", 1L).hours.all { it.feels == null })
+    }
+
     @Test fun codesAndText() {
         assertEquals(Sky.RAIN, WeatherLogic.sky(63))
         assertEquals(Sky.STORM, WeatherLogic.sky(95))

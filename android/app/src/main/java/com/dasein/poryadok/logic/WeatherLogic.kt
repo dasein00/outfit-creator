@@ -28,7 +28,11 @@ data class WeatherNow(
 )
 
 @Serializable
-data class WeatherHour(val time: String, val temp: Double, val pop: Int, val code: Int, val isDay: Boolean = true)
+data class WeatherHour(
+    val time: String, val temp: Double, val pop: Int, val code: Int, val isDay: Boolean = true,
+    val feels: Double? = null, val humidity: Int? = null, val windMs: Double? = null,
+    val gustMs: Double? = null, val precipMm: Double? = null, val cloud: Int? = null,
+)
 
 @Serializable
 data class WeatherDay(
@@ -151,8 +155,8 @@ object WeatherLogic {
         val pop = today?.pop ?: 0
         when {
             sky(now.code) == Sky.STORM -> parts += "Гроза — лучше переждать в помещении"
-            pop >= 60 || sky(now.code) == Sky.RAIN -> parts += "Возьмите зонт"
             sky(now.code) == Sky.SNOW -> parts += "Снег — обувь с хорошей подошвой"
+            pop >= 60 || sky(now.code) == Sky.RAIN || sky(now.code) == Sky.DRIZZLE -> parts += "Возьмите зонт"
         }
         when {
             now.feels <= -15 -> parts += "очень холодно, одевайтесь многослойно"
@@ -175,6 +179,9 @@ object WeatherLogic {
     fun parse(text: String, place: String, fetchedAt: Long, nowIso: String? = null): WeatherData {
         val root = json.parseToJsonElement(text).jsonObject
         val c = root["current"]?.jsonObject ?: JsonObject(emptyMap())
+        require(listOf("temperature_2m", "weather_code", "is_day").all {
+            (c[it] as? JsonPrimitive)?.doubleOrNull != null
+        }) { "В ответе нет текущей погоды" }
         val now = WeatherNow(
             temp = c.d("temperature_2m"), feels = c.d("apparent_temperature"), humidity = c.i("relative_humidity_2m"),
             pressureHpa = c.d("surface_pressure").takeIf { it > 0 } ?: c.d("pressure_msl"),
@@ -183,10 +190,17 @@ object WeatherLogic {
         )
         val h = root["hourly"]?.jsonObject ?: JsonObject(emptyMap())
         val ht = h.arr("time")
+        fun hourly(key: String, index: Int) = (h.arr(key).getOrNull(index) as? JsonPrimitive)?.doubleOrNull
         val start = (c["time"] as? JsonPrimitive)?.content ?: nowIso
-        val hours = ht.indices.map { i ->
-            WeatherHour(ht.s(i), h.arr("temperature_2m").d(i), h.arr("precipitation_probability").i(i), h.arr("weather_code").i(i), h.arr("is_day").i(i) != 0)
-        }.filter { start == null || it.time >= start.take(13) }.take(24)
+        val hours = ht.indices.asSequence().filter { start == null || ht.s(it) >= start.take(13) }.take(24).map { i ->
+            WeatherHour(
+                ht.s(i), h.arr("temperature_2m").d(i), h.arr("precipitation_probability").i(i),
+                h.arr("weather_code").i(i), h.arr("is_day").i(i) != 0,
+                feels = hourly("apparent_temperature", i), humidity = hourly("relative_humidity_2m", i)?.roundToInt(),
+                windMs = hourly("wind_speed_10m", i), gustMs = hourly("wind_gusts_10m", i),
+                precipMm = hourly("precipitation", i), cloud = hourly("cloud_cover", i)?.roundToInt(),
+            )
+        }.toList()
         val d = root["daily"]?.jsonObject ?: JsonObject(emptyMap())
         val dt = d.arr("time")
         val days = dt.indices.map { i ->
@@ -202,7 +216,7 @@ object WeatherLogic {
     fun forecastUrl(lat: Double, lon: Double): String =
         "https://api.open-meteo.com/v1/forecast?latitude=${"%.4f".format(java.util.Locale.US, lat)}&longitude=${"%.4f".format(java.util.Locale.US, lon)}" +
             "&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,cloud_cover,pressure_msl,surface_pressure,wind_speed_10m,wind_direction_10m,wind_gusts_10m" +
-            "&hourly=temperature_2m,precipitation_probability,weather_code,is_day" +
+            "&hourly=temperature_2m,precipitation_probability,weather_code,is_day,apparent_temperature,relative_humidity_2m,wind_speed_10m,wind_gusts_10m,precipitation,cloud_cover" +
             "&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,uv_index_max,precipitation_probability_max,precipitation_sum,wind_speed_10m_max" +
             "&timezone=auto&forecast_days=14&wind_speed_unit=ms"
 

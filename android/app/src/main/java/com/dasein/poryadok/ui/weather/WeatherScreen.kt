@@ -7,6 +7,18 @@ import com.dasein.poryadok.ui.common.HowTo
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.height
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
+import androidx.lifecycle.repeatOnLifecycle
+import com.dasein.poryadok.logic.WeatherHour
+import kotlinx.coroutines.delay
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -167,117 +179,245 @@ fun WeatherScreen(nav: NavHostController) {
     var error by remember { mutableStateOf<String?>(null) }
     var pickCity by remember { mutableStateOf(false) }
     var manual by remember { mutableStateOf(Weather.manualPlace(ctx)) }
+    val scroll = rememberScrollState()
+    val threshold = with(LocalDensity.current) { 215.dp.roundToPx() }
+    val compact by remember(scroll, threshold) { derivedStateOf { scroll.value > threshold } }
+    val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     fun reload() {
+        if (busy) return
         busy = true
-        scope.launch { error = Weather.refresh(ctx); busy = false }
+        error = null
+        scope.launch {
+            try { error = Weather.refresh(ctx) } finally { busy = false }
+        }
     }
-    val askLocation = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { reload() }
-    LaunchedEffect(Unit) {
-        if (manual == null && !Weather.hasLocationPermission(ctx)) {
-            askLocation.launch(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION))
-        } else if (Weather.isStale(Weather.cached(ctx), 10)) reload()
+    val askLocation = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        if (Weather.hasLocationPermission(ctx)) reload()
+        else error = "Нет доступа к местоположению. Можно выбрать город вручную."
+    }
+    fun locate() {
+        Weather.setManualPlace(ctx, null)
+        manual = null
+        if (Weather.hasLocationPermission(ctx)) reload()
+        else askLocation.launch(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION))
+    }
+    LaunchedEffect(Unit) { if (manual == null) locate() }
+    LaunchedEffect(owner, manual) {
+        owner.lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
+            while (true) {
+                if (!busy && !pickCity && (manual != null || Weather.hasLocationPermission(ctx)) &&
+                    Weather.isStale(Weather.cached(ctx), 10)) reload()
+                delay(60_000)
+            }
+        }
     }
     val w = live ?: Weather.cached(ctx)
-
-    Screen("Погода", onBack = { nav.popBackStack(); Unit }) { pad ->
-        Column(Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(w?.place?.ifBlank { null } ?: "Погода", style = MaterialTheme.typography.titleLarge)
-                    Text(
-                        (if (manual != null) "Выбранный город" else "По местоположению телефона") +
-                            (w?.let { " · обновлено " + java.text.SimpleDateFormat("HH:mm", Locale("ru")).format(java.util.Date(it.fetchedAt)) } ?: ""),
-                        fontSize = 12.sp, color = extra.dim,
-                    )
+    var selected by remember(w) { mutableStateOf<WeatherHour?>(null) }
+    Screen(
+        if (compact && w != null) "${WeatherLogic.temp(w.now.temp)} · ${WeatherLogic.describe(w.now.code)}" else "Погода",
+        onBack = { nav.popBackStack(); Unit },
+        actions = { TextButton(onClick = { reload() }, enabled = !busy) { Text(if (busy) "Обновляем…" else "Обновить") } },
+    ) { pad ->
+        Column(Modifier.padding(pad).fillMaxSize().verticalScroll(scroll).padding(horizontal = 16.dp)) {
+            if (w != null) {
+                WeatherCover(w, scroll, !compact)
+                val stamp = remember(w.fetchedAt) {
+                    java.text.SimpleDateFormat("dd.MM в HH:mm", Locale("ru")).format(java.util.Date(w.fetchedAt))
                 }
-                TextButton(onClick = { reload() }, enabled = !busy) { Text(if (busy) "Обновляем…" else "Обновить") }
+                Text((if (manual != null) "Выбранный город" else "По геолокации") + " · обновлено $stamp",
+                    fontSize = 12.sp, color = extra.dim, modifier = Modifier.padding(top = 8.dp))
+            } else {
+                Tile { Text(if (busy) "Загружаем прогноз…" else "Для прогноза укажите город или разрешите геолокацию.", color = extra.dim) }
             }
             MotionMessage(error) { Text(it, color = extra.warn, fontSize = 13.sp, modifier = Modifier.padding(vertical = 6.dp)) }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 6.dp)) {
-                OutlinedButton(onClick = {
-                    Weather.setManualPlace(ctx, null); manual = null
-                    if (Weather.hasLocationPermission(ctx)) reload()
-                    else askLocation.launch(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION))
-                }) { Text(btnLabel("Где я сейчас")) }
-                OutlinedButton(onClick = { pickCity = true }) { Text(btnLabel("Выбрать город")) }
+            Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { locate() }, enabled = !busy, modifier = Modifier.weight(1f)) { Text(btnLabel("Где я сейчас")) }
+                OutlinedButton(onClick = { pickCity = true }, enabled = !busy, modifier = Modifier.weight(1f)) { Text(btnLabel("Выбрать город")) }
             }
-            if (w == null) {
-                Tile { Text(if (busy) "Загружаем прогноз…" else "Прогноза пока нет. Разрешите доступ к местоположению или выберите город.", color = extra.dim) }
-                return@Column
-            }
+            if (w == null) return@Column
             val n = w.now
             val today = w.days.firstOrNull()
-            Tile {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    WeatherIcon(n.code, n.isDay, 84.dp)
-                    HGap(12.dp)
-                    Column {
-                        Text(WeatherLogic.temp(n.temp), fontSize = 48.sp, fontWeight = FontWeight.Bold)
-                        Text(WeatherLogic.describe(n.code), fontSize = 16.sp)
-                        Text("Ощущается как ${WeatherLogic.temp(n.feels)}", fontSize = 13.sp, color = extra.dim)
-                    }
-                }
-                today?.let {
-                    Text("Днём до ${WeatherLogic.temp(it.tMax)}, ночью до ${WeatherLogic.temp(it.tMin)}", fontSize = 14.sp, modifier = Modifier.padding(top = 8.dp))
-                }
-                val rain = WeatherLogic.precipToday(w.hours, today?.date ?: LocalDate.now().toString())
-                if (rain.isNotBlank()) Text(rain, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 6.dp))
-                val advice = WeatherLogic.advice(n, today)
-                if (advice.isNotBlank()) Text(advice, fontSize = 13.sp, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 6.dp))
-            }
-            SectionTitle("Условия")
-            Tile {
-                Param("Ветер", "${n.windMs.roundToInt()} м/с, ${WeatherLogic.windFull(n.windDir)}", "порывы до ${n.gustMs.roundToInt()} м/с")
-                Param("Давление", "${WeatherLogic.mmHg(n.pressureHpa)} мм рт. ст.", "${n.pressureHpa.roundToInt()} гПа · норма около 760 на уровне моря")
-                Param("Влажность", "${n.humidity}%", null)
-                Param("Облачность", "${n.cloud}%", null)
-                today?.let {
-                    Param("Осадки сегодня", "${it.pop}%", if (it.precipMm > 0) "до ${"%.1f".format(it.precipMm)} мм" else null)
-                    Param("УФ-индекс", "%.1f".format(it.uv), when { it.uv >= 8 -> "очень высокий"; it.uv >= 6 -> "высокий"; it.uv >= 3 -> "умеренный"; else -> "низкий" })
-                    Param("Восход и закат", "${hm(it.sunrise)} — ${hm(it.sunset)}", null)
-                }
+            val rain = WeatherLogic.precipToday(w.hours, today?.date ?: LocalDate.now().toString())
+            val advice = WeatherLogic.advice(n, today)
+            if (rain.isNotBlank() || advice.isNotBlank()) Tile {
+                if (rain.isNotBlank()) Text(rain, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                if (advice.isNotBlank()) Text(advice, fontSize = 13.sp, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 4.dp))
             }
             if (w.hours.isNotEmpty()) {
                 SectionTitle("По часам")
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                val hourScroll = androidx.compose.runtime.key(w.lat, w.lon) { rememberScrollState() }
+                Row(Modifier.horizontalScroll(hourScroll), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     w.hours.forEach { h ->
-                        Tile(Modifier.width(66.dp), padding = 8.dp) {
+                        Tile(Modifier.width(74.dp), onClick = { selected = h }, padding = 8.dp, caps = false) {
                             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text(hm(h.time), fontSize = 12.sp, color = extra.dim)
-                                WeatherIcon(h.code, h.isDay, 32.dp)
+                                WeatherIcon(h.code, h.isDay, 34.dp)
                                 Text(WeatherLogic.temp(h.temp), fontWeight = FontWeight.SemiBold)
-                                Text(if (h.pop > 0) "${h.pop}%" else " ", fontSize = 11.sp, color = extra.dim)
+                                Text("${h.pop}%", fontSize = 12.sp, color = if (h.pop >= 40) MaterialTheme.colorScheme.primary else extra.dim)
                             }
                         }
                     }
                 }
-            }
-            SectionTitle("На неделю")
-            Tile(padding = 8.dp) {
-                w.days.forEach { d ->
-                    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(dayName(d.date), Modifier.width(92.dp), fontWeight = FontWeight.Medium)
-                        WeatherIcon(d.code, true, 30.dp)
-                        HGap(8.dp)
-                        Column(Modifier.weight(1f)) {
-                            Text(WeatherLogic.describe(d.code), fontSize = 13.sp, maxLines = 1)
-                            Text("ветер до ${d.windMs.roundToInt()} м/с" + if (d.pop > 0) " · осадки ${d.pop}%" else "", fontSize = 11.sp, color = extra.dim)
-                        }
-                        Text("${WeatherLogic.temp(d.tMin)} … ${WeatherLogic.temp(d.tMax)}", fontWeight = FontWeight.SemiBold)
-                    }
+                if (w.hours.size > 1) {
+                    Gap(8.dp)
+                    HourChart(w.hours)
                 }
             }
-            Text(
-                "Данные: Open-Meteo (open-meteo.com) — бесплатный открытый сервис прогнозов на основе моделей национальных метеослужб. " +
-                    "Прогноз обновляется раз в час в фоне и показывается на виджете.",
-                fontSize = 11.sp, color = extra.dim, modifier = Modifier.padding(vertical = 16.dp),
-            )
+            if (w.days.isNotEmpty()) {
+                SectionTitle("По дням")
+                DayRanges(w)
+            }
+            SectionTitle("Условия")
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Metric(Modifier.weight(1f), "Ветер · ${WeatherLogic.windName(n.windDir)}", "${n.windMs.roundToInt()} м/с", "Порывы до ${n.gustMs.roundToInt()} м/с")
+                Metric(Modifier.weight(1f), "Давление", "${WeatherLogic.mmHg(n.pressureHpa)} мм рт. ст.", "${n.pressureHpa.roundToInt()} гПа")
+            }
+            Gap(8.dp)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Metric(Modifier.weight(1f), "Влажность", "${n.humidity}%")
+                Metric(Modifier.weight(1f), "Облачность", "${n.cloud}%")
+            }
+            today?.let { d ->
+                Gap(8.dp)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Metric(Modifier.weight(1f), "Осадки за день", "${d.pop}%", "${"%.1f".format(d.precipMm)} мм")
+                    Metric(Modifier.weight(1f), "УФ-индекс", "%.1f".format(d.uv), when {
+                        d.uv >= 8 -> "Очень высокий"
+                        d.uv >= 6 -> "Высокий"
+                        d.uv >= 3 -> "Умеренный"
+                        else -> "Низкий"
+                    })
+                }
+                Gap(8.dp)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Metric(Modifier.weight(1f), "Восход", hm(d.sunrise).takeIf { ':' in it } ?: "—")
+                    Metric(Modifier.weight(1f), "Закат", hm(d.sunset).takeIf { ':' in it } ?: "—")
+                }
+            }
+            Text("Прогноз Open-Meteo · Время указано для места прогноза. Фоновое обновление раз в час.",
+                fontSize = 11.sp, color = extra.dim, modifier = Modifier.padding(vertical = 16.dp))
             HowTo("weather")
         }
     }
-
+    selected?.let { h ->
+        AlertDialog(
+            onDismissRequest = { selected = null },
+            title = { Text("${dayName(h.time.substringBefore('T'))} · ${hm(h.time)}") },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        WeatherIcon(h.code, h.isDay, 48.dp)
+                        HGap(10.dp)
+                        Text("${WeatherLogic.temp(h.temp)} · ${WeatherLogic.describe(h.code)}", fontWeight = FontWeight.Medium)
+                    }
+                    h.feels?.let { Param("Ощущается как", WeatherLogic.temp(it), null) }
+                    Param("Осадки", "${h.pop}%", h.precipMm?.let { "%.1f мм".format(it) })
+                    h.windMs?.let { Param("Ветер", "${it.roundToInt()} м/с", h.gustMs?.let { gust -> "Порывы до ${gust.roundToInt()} м/с" }) }
+                    h.humidity?.let { Param("Влажность", "$it%", null) }
+                    h.cloud?.let { Param("Облачность", "$it%", null) }
+                }
+            },
+            confirmButton = { TextButton(onClick = { selected = null }) { Text(btnLabel("Закрыть")) } },
+        )
+    }
     if (pickCity) CityDialog(onDismiss = { pickCity = false }) { p ->
-        Weather.setManualPlace(ctx, p); manual = p; pickCity = false; reload()
+        Weather.setManualPlace(ctx, p)
+        manual = p
+        pickCity = false
+        reload()
+    }
+}
+
+@Composable
+private fun Metric(modifier: Modifier, title: String, value: String, detail: String? = null) {
+    Tile(modifier, padding = 12.dp) {
+        Text(title, fontSize = 13.sp, color = LocalExtra.current.dim)
+        Text(value, fontSize = 19.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(vertical = 3.dp))
+        if (detail != null) Text(detail, fontSize = 12.sp, color = LocalExtra.current.dim)
+    }
+}
+
+@Composable
+private fun HourChart(hours: List<WeatherHour>) {
+    val accent = MaterialTheme.colorScheme.primary
+    val water = MaterialTheme.colorScheme.tertiary
+    val dim = LocalExtra.current.dim
+    val low = hours.minOf { it.temp }
+    val high = hours.maxOf { it.temp }
+    val ticks = (0..4).map { (hours.lastIndex * it / 4f).roundToInt() }.distinct()
+    Tile(padding = 12.dp) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("Температура", fontSize = 13.sp, color = dim)
+            Text("${WeatherLogic.temp(low)} … ${WeatherLogic.temp(high)}", fontSize = 13.sp, color = accent)
+        }
+        Gap(8.dp)
+        Canvas(Modifier.fillMaxWidth().padding(horizontal = 15.dp).height(104.dp)) {
+            val bottom = size.height * .64f
+            val step = size.width / hours.lastIndex
+            val points = hours.mapIndexed { i, h ->
+                val t = if (high == low) .5f else ((h.temp - low) / (high - low)).toFloat()
+                Offset(step * i, bottom * (.9f - .8f * t))
+            }
+            ticks.forEach { i ->
+                drawLine(dim.copy(alpha = .14f), Offset(i * step, 0f), Offset(i * step, size.height), 1.dp.toPx())
+            }
+            val curve = Path().apply {
+                moveTo(0f, points.first().y)
+                points.zipWithNext { a, b ->
+                    val mid = (a.x + b.x) / 2f
+                    cubicTo(mid, a.y, mid, b.y, b.x, b.y)
+                }
+            }
+            drawPath(curve, accent, style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round))
+            curve.lineTo(size.width, bottom)
+            curve.lineTo(0f, bottom)
+            curve.close()
+            drawPath(curve, Brush.verticalGradient(listOf(accent.copy(alpha = .22f), accent.copy(alpha = 0f)), endY = bottom))
+            ticks.forEach { drawCircle(accent, 3.dp.toPx(), points[it]) }
+            val width = minOf(step * .55f, 6.dp.toPx())
+            hours.forEachIndexed { i, h ->
+                val base = Offset(i * step, size.height - width / 2f)
+                val height = size.height * .28f
+                drawLine(water.copy(alpha = .10f), base, base - Offset(0f, height), width, StrokeCap.Round)
+                if (h.pop > 0) drawLine(water, base, base - Offset(0f, height * h.pop.coerceAtMost(100) / 100f), width, StrokeCap.Round)
+            }
+        }
+        Row(Modifier.fillMaxWidth().padding(top = 5.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+            ticks.forEach { Text(hm(hours[it].time), fontSize = 11.sp, color = dim) }
+        }
+        Text("Вероятность осадков до ${hours.maxOf { it.pop }}%", fontSize = 13.sp, color = water,
+            modifier = Modifier.padding(top = 5.dp))
+    }
+}
+
+@Composable
+private fun DayRanges(data: WeatherData) {
+    val accent = MaterialTheme.colorScheme.primary
+    val dim = LocalExtra.current.dim
+    val min = data.days.minOf { it.tMin }
+    val span = (data.days.maxOf { it.tMax } - min).coerceAtLeast(.1)
+    Tile(padding = 12.dp) {
+        data.days.forEach { d ->
+            Row(Modifier.fillMaxWidth().padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.width(80.dp)) {
+                    Text(dayName(d.date), fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                    Text("${d.windMs.roundToInt()} м/с", fontSize = 11.sp, color = dim)
+                }
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    WeatherIcon(d.code, true, 26.dp)
+                    Text("${d.pop}%", fontSize = 11.sp, color = if (d.pop >= 40) accent else dim)
+                }
+                Text(WeatherLogic.temp(d.tMin), Modifier.padding(start = 10.dp), fontSize = 14.sp, color = dim)
+                Canvas(Modifier.weight(1f).padding(horizontal = 10.dp).height(6.dp)) {
+                    val y = size.height / 2
+                    val left = size.width * ((d.tMin - min) / span).toFloat()
+                    val right = size.width * ((d.tMax - min) / span).toFloat()
+                    drawLine(dim.copy(alpha = .16f), Offset(0f, y), Offset(size.width, y), size.height, StrokeCap.Round)
+                    drawLine(accent, Offset(left, y), Offset(right, y), size.height, StrokeCap.Round)
+                }
+                Text(WeatherLogic.temp(d.tMax), fontSize = 14.sp, fontWeight = FontWeight.Medium)
+            }
+        }
     }
 }
 
@@ -304,7 +444,7 @@ private fun CityDialog(onDismiss: () -> Unit, onPick: (WeatherLogic.Place) -> Un
         onDismissRequest = onDismiss,
         title = { Text(btnLabel("Город")) },
         text = {
-            Column {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
                 TextInput(q, { q = it }, "Название города")
                 Gap(6.dp)
                 Button(onClick = { searching = true; scope.launch { results = Weather.searchPlaces(q); searching = false } }, enabled = q.isNotBlank()) {

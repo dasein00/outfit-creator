@@ -30,6 +30,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
@@ -52,6 +54,7 @@ object Weather {
     private fun sp(ctx: Context) = ctx.getSharedPreferences("weather", Context.MODE_PRIVATE)
 
     private val _data = MutableStateFlow<WeatherData?>(null)
+    private val refreshLock = Mutex()
     /** Последний прогноз; обновляется после каждой загрузки. */
     val data: StateFlow<WeatherData?> get() = _data
 
@@ -65,7 +68,12 @@ object Weather {
     }.getOrNull()
 
     fun setManualPlace(ctx: Context, p: WeatherLogic.Place?) {
-        sp(ctx).edit().apply { if (p == null) remove("place") else putString("place", json.encodeToString(WeatherLogic.Place.serializer(), p)) }.apply()
+        if (p == manualPlace(ctx)) return
+        val edit = sp(ctx).edit().remove("data")
+        if (p == null) edit.remove("place")
+        else edit.putString("place", json.encodeToString(WeatherLogic.Place.serializer(), p))
+        edit.apply()
+        _data.value = null
     }
 
     fun hasLocationPermission(ctx: Context) =
@@ -94,10 +102,10 @@ object Weather {
         val all = runCatching { lm.getProviders(true) }.getOrDefault(emptyList())
         val last = (all + LocationManager.PASSIVE_PROVIDER).distinct()
             .mapNotNull { runCatching { lm.getLastKnownLocation(it) }.getOrNull() }.maxByOrNull { it.time }
-        if (last != null && System.currentTimeMillis() - last.time < 3 * 3600_000L) return last
+        if (last != null && System.currentTimeMillis() - last.time < 5 * 60_000L) return last
         // Свежие координаты: слушаем все включённые источники (GPS, сеть, fused) и берём первый ответ.
         val active = all.filter { it != LocationManager.PASSIVE_PROVIDER }
-        if (active.isEmpty()) return last
+        if (active.isEmpty()) return null
         val fresh = withTimeoutOrNull(20_000) {
             suspendCancellableCoroutine<Location?> { cont ->
                 val listener = object : android.location.LocationListener {
@@ -114,7 +122,7 @@ object Weather {
                 cont.invokeOnCancellation { runCatching { lm.removeUpdates(listener) } }
             }
         }
-        return fresh ?: last
+        return fresh ?: last?.takeIf { System.currentTimeMillis() - it.time < 30 * 60_000L }
     }
 
     private fun placeName(ctx: Context, lat: Double, lon: Double): String = runCatching {
@@ -123,25 +131,35 @@ object Weather {
     }.getOrNull() ?: "Моё местоположение"
 
     /** Загрузить свежий прогноз. Возвращает текст ошибки или null при успехе. */
-    suspend fun refresh(ctx: Context): String? = withContext(Dispatchers.IO) {
+    suspend fun refresh(ctx: Context): String? = refreshLock.withLock {
+        withContext(Dispatchers.IO) { loadForecast(ctx) }
+    }
+
+    private suspend fun loadForecast(ctx: Context): String? {
         try {
             val manual = manualPlace(ctx)
             val (lat, lon, name) = if (manual != null) Triple(manual.lat, manual.lon, manual.name) else {
                 val loc = location(ctx)
-                    ?: cached(ctx)?.takeIf { it.lat != 0.0 || it.lon != 0.0 }?.let { Location("cache").apply { latitude = it.lat; longitude = it.lon } }
-                    ?: return@withContext if (hasLocationPermission(ctx)) "Не удалось определить местоположение — включите геолокацию или выберите город"
+                    ?: return if (hasLocationPermission(ctx)) "Не удалось определить местоположение — включите геолокацию или выберите город"
                     else "Разрешите доступ к местоположению или выберите город"
                 Triple(loc.latitude, loc.longitude, placeName(ctx, loc.latitude, loc.longitude))
             }
             val text = get(WeatherLogic.forecastUrl(lat, lon))
             val d = WeatherLogic.parse(text, name, System.currentTimeMillis(), LocalDateTime.now().toString().take(16))
-            sp(ctx).edit().putString("data", json.encodeToString(WeatherData.serializer(), d)).apply()
-            _data.value = d
+            // За время запроса пользователь мог выбрать другой город или переключиться на GPS.
+            withContext(Dispatchers.Main.immediate) {
+                if (manual == manualPlace(ctx)) {
+                    sp(ctx).edit().putString("data", json.encodeToString(WeatherData.serializer(), d)).apply()
+                    _data.value = d
+                }
+            }
             Widgets.refresh(ctx)
-            null
+            return null
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.w(TAG, "refresh", e)
-            "Нет связи с сервером погоды"
+            return "Нет связи с сервером погоды"
         }
     }
 
