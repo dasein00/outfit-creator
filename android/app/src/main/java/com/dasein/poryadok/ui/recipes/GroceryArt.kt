@@ -113,6 +113,11 @@ internal fun GroceryArt(name: String, modifier: Modifier, icon: String? = null) 
             return
         }
     }
+    val ingredient = remember(name) { com.dasein.poryadok.logic.IngredientIcons.find(name) }
+    if (ingredient != null) {
+        GlyphRaw(ingredient, null, 48.dp, modifier, badge = false)
+        return
+    }
     val type = remember(name) { productArt(name) }
     if (type.asset != null) {
         GlyphRaw("dish/${type.asset}", null, 48.dp, modifier, badge = false)

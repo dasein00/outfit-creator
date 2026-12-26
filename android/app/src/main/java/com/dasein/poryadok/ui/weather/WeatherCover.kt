@@ -89,7 +89,9 @@ internal fun WeatherCover(data: WeatherData, scroll: ScrollState, visible: Boole
     val shade = Color(0xFF091D37)
     BoxWithConstraints(Modifier.fillMaxWidth().clip(RoundedCornerShape(LocalLook.current.cardRound.dp)).background(shade)) {
         val coverWidth = maxWidth.value
-        val backdrop = lakeBitmap(scene.file, if (constraints.maxWidth <= 800) 2 else 1)
+        val sample = if (constraints.maxWidth <= 800) 2 else 1
+        val backdrop = lakeBitmap(scene.file, sample)
+        val overlay = lakeBitmap(scene.transitionFile, sample)
         Box(Modifier.fillMaxWidth().aspectRatio(4f / 3f).pointerInput(motion) {
             if (motion) detectTapGestures { point ->
                 tap.value = Offset(point.x / size.width, point.y / size.height)
@@ -97,6 +99,8 @@ internal fun WeatherCover(data: WeatherData, scroll: ScrollState, visible: Boole
             }
         }) {
             if (backdrop != null) Image(backdrop, null, Modifier.matchParentSize(), colorFilter = filter)
+            if (overlay != null) Image(overlay, null, Modifier.matchParentSize(),
+                alpha = scene.transitionAlpha, colorFilter = filter)
             Canvas(Modifier.matchParentSize()) {
                 with(effects) {
                     paintLake(now, sky, scene, clouds, seconds.floatValue, tap.value,

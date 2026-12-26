@@ -8,7 +8,8 @@ class WeatherLogicTest {
     @Test fun lakeUsesForecastZoneAndSunTimes() {
         val forecast = WeatherLogic.parse(sample.replace("{\"latitude\"", "{\"timezone\":\"Asia/Tokyo\",\"latitude\""), "Токио", 1L)
         fun scene(utc: String) = forecast.lakeScene(java.time.Instant.parse(utc)).file
-        assertEquals("autumn_morning", scene("2026-09-28T21:15:00Z"))
+        assertEquals("autumn_dusk", scene("2026-09-28T21:15:00Z"))
+        assertEquals("autumn_morning", scene("2026-09-28T21:45:00Z"))
         assertEquals("autumn_day", scene("2026-09-29T04:00:00Z"))
         assertEquals("autumn_dusk", scene("2026-09-29T09:30:00Z"))
         assertEquals("autumn_night", scene("2026-09-29T12:00:00Z"))

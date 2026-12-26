@@ -77,6 +77,7 @@ object Glyphs {
         "Аналитика" to "analytics", "Топы" to "tops", "Давление" to "pressure", "Репетитор" to "tutor",
     )
     val DISH_SETS = listOf(
+        "Ингредиенты" to "ingredients",
         // Новые минималистичные иллюстрации блюд по разделам книги рецептов.
         "Завтраки" to "vbreakfast", "Супы" to "vsoup", "Обеды" to "vlunch", "Ужины" to "vdinner",
         "Гарниры" to "vside", "Салаты" to "vsalad", "Перекусы" to "vsnack", "Кухни мира" to "vworld",

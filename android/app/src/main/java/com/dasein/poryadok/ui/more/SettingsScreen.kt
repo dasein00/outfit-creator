@@ -191,9 +191,16 @@ fun SettingsScreen(nav: NavHostController, s: Settings) {
                 Hint("backup_about", "Все данные хранятся только на телефоне. Сохраните копию в файл — её можно перенести на новый телефон.", title = "Резервная копия")
                 Gap(8.dp)
                 Button(onClick = { nav.navigate(com.dasein.poryadok.ui.Routes.BACKUP) }, modifier = Modifier.fillMaxWidth()) { Text(btnLabel("Резервное копирование…")) }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { exportLauncher.launch("dasein-${Dates.day(Dates.today())}.zip") }, modifier = Modifier.weight(1f)) { Text(btnLabel("Быстрая копия")) }
-                    OutlinedButton(onClick = { importLauncher.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) }, modifier = Modifier.weight(1f)) { Text(btnLabel("Восстановить всё")) }
+                Gap(10.dp)
+                androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+                    val stack = maxWidth < 300.dp * androidx.compose.ui.platform.LocalDensity.current.fontScale
+                    @androidx.compose.runtime.Composable
+                    fun actions(button: Modifier) {
+                        OutlinedButton(onClick = { exportLauncher.launch("dasein-${Dates.day(Dates.today())}.zip") }, modifier = button) { Text(btnLabel("Быстрая копия")) }
+                        OutlinedButton(onClick = { importLauncher.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) }, modifier = button) { Text(btnLabel("Восстановить всё")) }
+                    }
+                    if (stack) Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { actions(Modifier.fillMaxWidth()) }
+                    else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { actions(Modifier.weight(1f)) }
                 }
                 OutlinedButton(onClick = {
                     scope.launch {

@@ -21,6 +21,8 @@ internal class LakeEffects(seed: Int) {
     private val x = FloatArray(200) { random.nextFloat() }
     private val y = FloatArray(200) { random.nextFloat() }
     private val depth = FloatArray(200) { random.nextFloat() }
+    private val rainbow = listOf(Color(0xFFFF8077), Color(0xFFFFB45C), Color(0xFFFFED8C),
+        Color(0xFF95E5A4), Color(0xFF8DD9FF), Color(0xFFAA95ED))
     private val wing = Path()
     private fun wrap(value: Float) = value - floor(value)
 
@@ -42,7 +44,7 @@ internal class LakeEffects(seed: Int) {
             else -> .18f
         }))
         if (open && (night || dusk)) {
-            val brightness = (if (night) 1f else .5f) * (1f - now.cloud.coerceIn(0, 100) * .007f)
+            val brightness = (scene.dawn?.let { 1f - it } ?: if (night) 1f else .5f) * (1f - now.cloud.coerceIn(0, 100) * .007f)
             repeat(if (night) 95 else 28) { i ->
                 val center = Offset(size.width * x[i], size.height * (.01f + y[i] * .24f))
                 val pulse = .63f + .32f * sin(time * (1f + depth[i]) + x[i] * 100f)
@@ -59,10 +61,11 @@ internal class LakeEffects(seed: Int) {
             }
         }
         if (open && scene.mist < .8f) {
-            val clarity = (1f - scene.mist) * (1f - now.cloud.coerceIn(0, 100) * .006f)
-            if (night) {
-                val center = Offset(size.width * ((if (x[0] < .5f) .13f else .53f) + x[0] * .34f),
-                    size.height * (.13f + y[0] * .065f))
+            val clarity = (1f - (scene.dawn ?: 0f)) * (1f - scene.mist) * (1f - now.cloud.coerceIn(0, 100) * .006f)
+            if (night || scene.dawn != null) {
+                val progress = scene.moonProgress
+                val center = Offset(size.width * (.12f + .76f * progress),
+                    size.height * (.22f - .062f * sin(progress * PI).toFloat()))
                 val r = size.height * .042f
                 val ice = Color(0xFFE2F3FF)
                 halo(center, r, ice, .32f * clarity)
@@ -83,6 +86,15 @@ internal class LakeEffects(seed: Int) {
                 shimmer(center.x, time, gold, clarity)
             }
         }
+        if (open && now.recentRain && light != LakeLight.DUSK && scene.sunProgress != null && scene.mist < .45f) {
+            val cx = size.width * if (scene.sunProgress < .5f) .73f else .27f
+            val band = size.height * .009f
+            rainbow.forEachIndexed { index, color ->
+                val r = size.height * .21f - band * index
+                drawArc(color, 198f, 144f, false, Offset(cx - r, size.height * .34f - r),
+                    Size(r * 2, r * 2), alpha = .32f, style = Stroke(band * 1.15f, cap = StrokeCap.Round))
+            }
+        }
         if (clouds != null) {
             val shade = when {
                 night -> Color(0xFF405481)
@@ -93,7 +105,7 @@ internal class LakeEffects(seed: Int) {
                 open -> Color.White
                 else -> Color(0xFFBAC9D8)
             }
-            val speed = (if (drift < 0) -1 else 1) * (.009f + .028f * wind)
+            val speed = (if (drift < 0) -1 else 1) * (.003f + .009f * wind)
             val filter = ColorFilter.tint(shade, BlendMode.Modulate)
             val count = if (open) (2 + now.cloud / 22).coerceIn(2, 6) else 10
             // Each atlas contains two columns and three rows of separate silhouettes.
@@ -205,17 +217,23 @@ internal class LakeEffects(seed: Int) {
             val phase = wrap(y[i] + time * speed)
             val sway = if (snow) .019f * sin(phase * 9f + i) else 0f
             val slope = drift * if (snow) .68f else .33f
-            val point = Offset(size.width * wrap(x[i] + phase * slope + sway), size.height * (1.14f * phase - .07f))
+            val hitsLake = !snow && i % 8 == 0
+            val distance = y[i]
+            val waterY = .65f + distance * .25f
+            val fall = if (hitsLake) waterY + .07f else 1.14f
+            val impactX = .17f + x[i] * .73f
+            val u = if (hitsLake) impactX + (phase - 1f) * slope else wrap(x[i] + phase * slope + sway)
+            val point = Offset(size.width * u, size.height * (fall * phase - .07f))
             val color = Color.White.copy(alpha = .25f + d * .65f)
-            if (snow || ((now.code == 96 || now.code == 99) && i % 4 == 0)) {
+            if (snow || ((now.code == 96 || now.code == 99) && i % 4 == 1)) {
                 drawCircle(color, (.5f + d * 1.55f).dp.toPx(), point)
             } else {
                 val length = (2f + d * if (drizzle) 4f else 13f).dp.toPx()
-                drawLine(color, point, point - Offset(slope * length * size.width / (1.14f * size.height), length),
+                drawLine(color, point, point - Offset(slope * length * size.width / (fall * size.height), length),
                     (.45f + d * .53f).dp.toPx(), StrokeCap.Round, alpha = .67f)
-                if (i % 8 == 0) {
-                    val center = Offset(size.width * (.17f + x[i] * .73f), size.height * (.65f + y[i] * .25f))
-                    ripple(center, wrap(time * 1.35f + d), size.width * .027f)
+                if (hitsLake) {
+                    val center = Offset(size.width * impactX, size.height * waterY)
+                    ripple(center, phase, size.width * (.011f + distance * distance * .057f))
                 }
             }
         }

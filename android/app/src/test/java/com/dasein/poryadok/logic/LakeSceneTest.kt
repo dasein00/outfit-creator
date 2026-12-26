@@ -46,6 +46,35 @@ class LakeSceneTest {
         }
     }
 
+    @Test fun winterDawnAndMoonFollowLocalSunrise() {
+        val day = WeatherDay("2026-12-01", 0, 0.0, 0.0, "2026-12-01T09:30", "2026-12-01T16:00")
+        fun at(time: String) = WeatherData(days = listOf(day), timezone = "UTC")
+            .lakeScene(Instant.parse("2026-12-01T${time}:00Z"))
+        assertEquals(LakeLight.NIGHT, at("08:00").light)
+        assertTrue(at("02:00").moonProgress < at("08:00").moonProgress)
+        assertTrue(at("08:45").dawn!! < at("09:20").dawn!!)
+        assertNull(at("09:20").sunProgress)
+        assertEquals(LakeLight.MORNING, at("09:30").light)
+    }
+
+    @Test fun accumulatedThawResetsOnFreshSnow() {
+        fun melt(hours: Int, snowAt: Int = 0): WeatherNow {
+            val t = java.time.LocalDateTime.parse("2026-12-01T00:00")
+            val times = (0..hours).joinToString { kotlinx.serialization.json.JsonPrimitive(t.plusHours(it.toLong()).toString()).toString() }
+            val temperatures = (0..hours).joinToString { "1" }
+            val codes = (0..hours).joinToString { if (it == snowAt || it == 0) "73" else "0" }
+            return WeatherLogic.parse("""
+                {"current":{"time":"${t.plusHours(hours.toLong())}","temperature_2m":1,"weather_code":0,"is_day":1},
+                "hourly":{"time":[$times],"temperature_2m":[$temperatures],"weather_code":[$codes]}}
+            """, "Тест", 0).now
+        }
+        assertEquals("T07_day", scene(melt(12)).file)
+        assertEquals("T06_day", scene(melt(32)).file)
+        assertTrue(scene(melt(53)).transitionAlpha > scene(melt(32)).transitionAlpha)
+        assertEquals("T03_day", scene(melt(72)).file)
+        assertEquals(2, melt(74, 72).thawHours)
+    }
+
     @Test fun sunFollowsLocalDaylight() {
         val clear = WeatherNow()
         assertNull(scene(clear, hour = 5).sunProgress)

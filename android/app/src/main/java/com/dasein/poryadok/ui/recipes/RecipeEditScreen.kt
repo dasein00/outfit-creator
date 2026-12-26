@@ -391,6 +391,8 @@ private fun StepIngredients(d: RecipeDraft) {
     d.ingredients.forEachIndexed { i, ing ->
         Tile(Modifier.padding(bottom = 6.dp), onClick = { edit = i to ing }, padding = 10.dp) {
             Row(verticalAlignment = Alignment.CenterVertically) {
+                GroceryArt(ing.name, Modifier.size(32.dp))
+                HGap(8.dp)
                 Column(Modifier.weight(1f)) {
                     Text(ing.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     val m = Cooking.macrosOf(ing.toIngrSafe())

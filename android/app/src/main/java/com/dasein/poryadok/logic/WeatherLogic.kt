@@ -27,6 +27,7 @@ data class WeatherNow(
     val cloud: Int = 0,
     val snowDepthM: Double? = null,
     val recentSnow: Boolean = false,
+    val thawHours: Int = 0,
     val recentRain: Boolean = false,
     val visibilityM: Double? = null,
 )
@@ -63,6 +64,7 @@ data class WeatherData(
     val hours: List<WeatherHour> = emptyList(),
     val days: List<WeatherDay> = emptyList(),
     val timezone: String = "",
+    val previousSunset: String = "",
 )
 
 /** Вид погоды — для иконки. */
@@ -202,7 +204,21 @@ object WeatherLogic {
         val from = runCatching { java.time.LocalDateTime.parse(start).minusHours(48).toString() }.getOrNull()
         val past = if (currentHour == null || from == null) emptyList() else
             (0..currentHour).filter { ht.s(it) >= from }
+        // A new snowfall starts a fresh melt cycle. Cold hours pause it.
+        var warmHours = 0
+        var sawSnow = false
+        if (currentHour != null) for (i in 0..currentHour) {
+            val falling = (hourly("snowfall", i) ?: 0.0) > 0 ||
+                sky(h.arr("weather_code").i(i)) == Sky.SNOW
+            if (falling || (hourly("snow_depth", i) ?: 0.0) > 0 && !sawSnow) {
+                sawSnow = true
+                warmHours = 0
+            } else if (sawSnow && (hourly("temperature_2m", i) ?: 0.0) >= 1.0) {
+                warmHours++
+            }
+        }
         val observed = now.copy(
+            thawHours = warmHours,
             snowDepthM = currentHour?.let { hourly("snow_depth", it) },
             visibilityM = currentHour?.let { hourly("visibility", it) },
             recentSnow = past.any { (hourly("snowfall", it) ?: 0.0) > 0 ||
@@ -229,6 +245,8 @@ object WeatherLogic {
             )
         }
         return WeatherData(place, root.d("latitude"), root.d("longitude"), fetchedAt, observed, hours, days,
+            previousSunset = dt.indices.lastOrNull { start != null && dt.s(it) < start.take(10) }
+                ?.let { d.arr("sunset").s(it) }.orEmpty(),
             timezone = (root["timezone"] as? JsonPrimitive)?.content.orEmpty())
     }
 
@@ -237,7 +255,7 @@ object WeatherLogic {
             "&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,cloud_cover,pressure_msl,surface_pressure,wind_speed_10m,wind_direction_10m,wind_gusts_10m" +
             "&hourly=temperature_2m,precipitation_probability,weather_code,is_day,apparent_temperature,relative_humidity_2m,wind_speed_10m,wind_gusts_10m,precipitation,cloud_cover,snow_depth,snowfall,visibility" +
             "&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,uv_index_max,precipitation_probability_max,precipitation_sum,wind_speed_10m_max" +
-            "&timezone=auto&past_days=2&forecast_days=14&wind_speed_unit=ms"
+            "&timezone=auto&past_days=7&forecast_days=14&wind_speed_unit=ms"
 
     @Serializable
     data class Place(val name: String, val lat: Double, val lon: Double, val region: String = "", val country: String = "")

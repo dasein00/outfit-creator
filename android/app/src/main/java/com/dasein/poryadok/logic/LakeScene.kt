@@ -14,6 +14,10 @@ internal data class LakeScene(
     val sunProgress: Float?,
     val mist: Float,
     val seed: Int,
+    val transitionFile: String?,
+    val transitionAlpha: Float,
+    val dawn: Float?,
+    val moonProgress: Float,
 )
 
 internal fun WeatherData.lakeScene(instant: Instant): LakeScene {
@@ -26,12 +30,18 @@ internal fun WeatherData.lakeScene(instant: Instant): LakeScene {
     }
     val rise = solar(day?.sunrise)
     val set = solar(day?.sunset)
+    val dawn = if (rise != null && set != null && set.isAfter(rise)) {
+        val span = ((1440 - ChronoUnit.MINUTES.between(rise, set)) / 12).coerceIn(15, 75)
+        val left = ChronoUnit.SECONDS.between(local, rise)
+        if (local.isBefore(rise) && left <= span * 60) 1f - left / (span * 60f) else null
+    } else null
     val light = if (rise != null && set != null && set.isAfter(rise)) {
         val duration = ChronoUnit.MINUTES.between(rise, set)
         val morningEnd = rise.plusMinutes(minOf(180L, duration / 3))
         val duskStart = set.minusMinutes(minOf(35L, duration / 4))
         when {
-            local.isBefore(rise.minusMinutes(35)) -> LakeLight.NIGHT
+            dawn != null -> LakeLight.DUSK
+            local.isBefore(rise) -> LakeLight.NIGHT
             local.isBefore(morningEnd) -> LakeLight.MORNING
             local.isBefore(duskStart) -> LakeLight.DAY
             local.isBefore(set.plusMinutes(45)) -> LakeLight.DUSK
@@ -54,7 +64,29 @@ internal fun WeatherData.lakeScene(instant: Instant): LakeScene {
         else -> 0f
     }
     val seed = 31 * (31 * lat.hashCode() + lon.hashCode()) + local.toLocalDate().hashCode()
-    return LakeScene(now.landscape(month, light, mist), light, sun, mist, seed)
+    val previous = local.toLocalDate().minusDays(1)
+    val next = local.toLocalDate().plusDays(1)
+    val moon = if (rise != null && set != null && set.isAfter(rise)) {
+        val beforeRise = local.isBefore(rise)
+        val start = if (beforeRise) solar(days.find { it.date == previous.toString() }?.sunset)
+            ?: solar(previousSunset) ?: set.minusDays(1) else set
+        val end = if (beforeRise) rise else solar(days.find { it.date == next.toString() }?.sunrise) ?: rise.plusDays(1)
+        (ChronoUnit.SECONDS.between(start, local).toFloat() /
+            ChronoUnit.SECONDS.between(start, end).coerceAtLeast(1)).coerceIn(0f, 1f)
+    } else ((local.hour + 6) % 24 + local.minute / 60f) / 24f
+    val fadeSnow = now.thawHours in 24..71 && WeatherLogic.sky(now.code) != Sky.SNOW
+    val overlay = when {
+        dawn != null && dawn < .5f -> now.landscape(month, LakeLight.NIGHT, mist)
+        dawn != null -> now.landscape(month, LakeLight.MORNING, mist)
+        fadeSnow -> now.copy(snowDepthM = 0.0, recentSnow = false, thawHours = 0).landscape(month, light, mist)
+        else -> null
+    }
+    val alpha = when {
+        dawn != null -> kotlin.math.abs(2f * dawn - 1f)
+        fadeSnow -> (now.thawHours - 24) / 48f
+        else -> 0f
+    }
+    return LakeScene(now.landscape(month, light, mist), light, sun, mist, seed, overlay, alpha, dawn, moon)
 }
 
 // В южном полушарии месяц уже сдвинут на полгода. Декабрь = 0.
@@ -66,24 +98,31 @@ private fun WeatherNow.landscape(month: Int, light: LakeLight, mist: Float): Str
     val grey = rain || storm || sky == Sky.CLOUDY || sky == Sky.FOG || cloud >= 85
     val hazy = mist > .2f
     val snowy = sky == Sky.SNOW
-    val ground = (snowDepthM ?: 0.0) > 0
+    val ground = (snowDepthM ?: 0.0) > 0 && thawHours < 72
     val frozenRain = code == 56 || code == 57 || code == 66 || code == 67
 
     // Состояние берега и летящие осадки независимы. При оттепели на берегу ещё есть снег.
-    if (!snowy && (ground || recentSnow) && temp >= .5 && (temp < 5.5 || ground)) {
+    val melting = thawHours in 1..71 || (thawHours == 0 && (ground || recentSnow) &&
+        temp >= .5 && (temp < 5.5 || ground))
+    if (!snowy && melting) {
+        val stage = maxOf(temp, when {
+            thawHours >= 48 -> 5.0
+            thawHours >= 24 -> 3.0
+            else -> 0.0
+        })
         return when {
             light == LakeLight.MORNING -> when {
-                temp < 1.5 -> "T10_morning"
-                temp < 2.5 -> "T07_morning"
-                temp < 3.5 -> "T11_morning"
-                temp < 4.5 -> "T08_morning"
+                stage < 1.5 -> "T10_morning"
+                stage < 2.5 -> "T07_morning"
+                stage < 3.5 -> "T11_morning"
+                stage < 4.5 -> "T08_morning"
                 else -> "T06_morning"
             }
-            light == LakeLight.NIGHT || temp < 3 -> "T07_$part"
+            light == LakeLight.NIGHT || stage < 3 -> "T07_$part"
             else -> "T06_$part"
         }
     }
-    if (snowy || ground || (recentSnow && snowDepthM == null && temp < .5)) {
+    if (snowy || ground || (recentSnow && thawHours == 0 && snowDepthM == null && temp < .5)) {
         if (frozenRain && (light == LakeLight.DUSK || light == LakeLight.NIGHT)) return "W13_$part"
         return when (light) {
             LakeLight.MORNING -> when {
