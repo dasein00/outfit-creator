@@ -224,10 +224,16 @@ fun NavHostController.goTab(route: String) {
 }
 
 fun NavHostController.openTab(route: String) {
+    // Главная уже в основании стека. restoreState может вернуть поверх неё
+    // только что сохранённую вкладку вместо перехода домой.
+    if (route == Routes.TODAY) {
+        if (currentDestination?.route == Routes.TODAY) return
+        if (popBackStack(graph.findStartDestination().id, inclusive = false, saveState = true)) return
+    }
     navigate(route) {
         popUpTo(graph.findStartDestination().id) { saveState = true }
         launchSingleTop = true
-        restoreState = true
+        restoreState = route != Routes.TODAY
     }
 }
 

@@ -16,6 +16,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -48,7 +50,8 @@ private fun lakeBitmap(name: String?, sample: Int): ImageBitmap? {
 }
 
 @Composable
-internal fun WeatherCover(data: WeatherData, scroll: ScrollState, visible: Boolean) {
+internal fun WeatherCover(data: WeatherData, scroll: ScrollState) {
+    var visible by remember { mutableStateOf(true) }
     val context = LocalContext.current
     val scene by key(data) { produceState(data.lakeScene(Instant.now()), visible) {
         while (visible) {
@@ -71,23 +74,27 @@ internal fun WeatherCover(data: WeatherData, scroll: ScrollState, visible: Boole
             ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(.25f) })
         else null
     }
-    val motion = LocalMotion.current && visible && remember(data, visible) { !TabAnim.saving(context) }
+    val motion = LocalMotion.current && visible
     val seconds = remember { mutableFloatStateOf(0f) }
     val tap = remember { mutableStateOf(Offset(.5f, .8f)) }
     val tappedAt = remember { mutableFloatStateOf(-100f) }
     val effects = remember(scene.seed) { LakeEffects(scene.seed) }
     LaunchedEffect(motion) {
         if (motion) {
+            // Экономим кадры, сохраняя скорость осадков по времени кадра.
+            val interval = if (TabAnim.saving(context)) 48L else 22L
             val start = withFrameMillis { it }
             val initial = seconds.floatValue
             while (true) {
                 withFrameMillis { seconds.floatValue = initial + (it - start) / 1000f }
-                delay(22)
+                delay(interval)
             }
         }
     }
     val shade = Color(0xFF091D37)
-    BoxWithConstraints(Modifier.fillMaxWidth().clip(RoundedCornerShape(LocalLook.current.cardRound.dp)).background(shade)) {
+    BoxWithConstraints(Modifier.fillMaxWidth()
+        .onGloballyPositioned { visible = !it.boundsInWindow().isEmpty }
+        .clip(RoundedCornerShape(LocalLook.current.cardRound.dp)).background(shade)) {
         val coverWidth = maxWidth.value
         val sample = if (constraints.maxWidth <= 800) 2 else 1
         val backdrop = lakeBitmap(scene.file, sample)

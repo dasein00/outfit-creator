@@ -151,7 +151,7 @@ internal class LakeEffects(seed: Int) {
             val pass = if (tap.y < .56f && age < 9f && !dusk) age else (time + 1.8f + 4f * x[8]) % 37f
             if (pass < 9f) flock(pass, time, if (abs(drift) < .05f) x[9] < .5f else drift < 0f)
         }
-        if (wet || sky == Sky.SNOW) precipitation(now, sky, time, drift)
+        if (motion && (wet || sky == Sky.SNOW)) precipitation(now, sky, time, drift)
         if (motion && tap.y >= .56f && age < 2f) {
             val center = Offset(size.width * tap.x.coerceIn(.18f, .87f), size.height * tap.y.coerceIn(.67f, .91f))
             repeat(3) { ring ->

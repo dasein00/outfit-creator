@@ -220,7 +220,7 @@ fun WeatherScreen(nav: NavHostController) {
     ) { pad ->
         Column(Modifier.padding(pad).fillMaxSize().verticalScroll(scroll).padding(horizontal = 16.dp)) {
             if (w != null) {
-                WeatherCover(w, scroll, !compact)
+                WeatherCover(w, scroll)
                 val stamp = remember(w.fetchedAt) {
                     java.text.SimpleDateFormat("dd.MM в HH:mm", Locale("ru")).format(java.util.Date(w.fetchedAt))
                 }
