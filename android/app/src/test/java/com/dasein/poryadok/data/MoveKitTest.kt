@@ -1,6 +1,7 @@
 package com.dasein.poryadok.data
 
 import com.dasein.poryadok.logic.HomeGear
+import com.dasein.poryadok.ui.training.ExerciseOrigin
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -10,6 +11,16 @@ import org.junit.Test
 class MoveKitTest {
     private val catalog = File("src/main/assets/movekit.tsv").useLines { MoveKitCatalog(it) }
     private val exercises = catalog.missing(emptyList(), emptySet(), 1L)
+
+    @Test fun originIsIndependentOfEquipmentAndMatchingTitles() {
+        val user = Exercise(name = "Отжимания", custom = true, equipment = "Штанга")
+        val home = user.copy(seedKey = "home:push")
+        val builtIn = exercises.first().copy(name = "Переименовано")
+        val all = listOf(user, home, builtIn)
+        assertEquals(listOf(user), all.filter(ExerciseOrigin.PERSONAL::includes))
+        assertEquals(listOf(home, builtIn), all.filter(ExerciseOrigin.DEFAULT::includes))
+        assertEquals(all, all.filter(ExerciseOrigin.ALL::includes))
+    }
 
     @Test fun allEntriesWorkInTrainingAndSearch() {
         assertEquals(711, exercises.size)

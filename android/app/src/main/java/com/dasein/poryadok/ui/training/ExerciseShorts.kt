@@ -5,6 +5,7 @@ import android.graphics.Matrix
 import android.graphics.SurfaceTexture
 import android.media.MediaMetadataRetriever
 import android.media.MediaPlayer
+import androidx.compose.runtime.collectAsState
 import android.view.Surface
 import android.view.TextureView
 import androidx.compose.foundation.background
@@ -92,23 +93,32 @@ internal fun ExerciseShorts(exercises: List<Exercise>, sets: List<SetLog>, onAdd
     var q by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
     var muscles by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(emptySet<String>()) }
     var favOnly by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
-    var baseOnly by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var origin by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(ExerciseOrigin.ALL) }
+    var videos by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     // Фильтр «Архив»: вместо ленты — убранные в архив упражнения (вернуть или удалить насовсем).
     var archOnly by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     var favVer by remember { mutableIntStateOf(0) }
     fun fav(id: Long): Boolean { favVer; return favPrefs(ctx).getBoolean("ex_fav_$id", false) }
     val archivedIds = com.dasein.poryadok.data.ExercisePrefs.archived.value
-    val onlyMine = !baseOnly && com.dasein.poryadok.data.ExercisePrefs.onlyMine.value
+    val onlyMine = origin == ExerciseOrigin.ALL && !videos && com.dasein.poryadok.data.ExercisePrefs.onlyMine.value
     val gear = com.dasein.poryadok.data.ExercisePrefs.myGear.value
     var gearEdit by remember { mutableStateOf(false) }
     var archiveOpen by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf<Exercise?>(null) }
     // Фильтры и подсчёты — один раз на изменение данных, а не на каждый кадр прокрутки.
-    val active = remember(exercises, archivedIds, baseOnly) {
-        val visible = exercises.filter { it.id !in archivedIds }
-        if (baseOnly) visible.mapNotNull { MoveKit.catalog.baseCard(it) } else visible
+    val mediaOf by produceState(emptyMap<Long, String?>(), exercises) {
+        value = withContext(Dispatchers.IO) {
+            exercises.associate { e ->
+                val personal = e.media.lines().filter { it.isNotBlank() && java.io.File(it).isFile }
+                e.id to (personal.firstOrNull { Media.isVideo(it) } ?: MoveKit.video(e) ?: personal.firstOrNull())
+            }
+        }
     }
-    // «Мой инвентарь»: только упражнения с тем, что есть дома, и со своим весом.
+    val active = remember(exercises, archivedIds, origin, videos, mediaOf) {
+        exercises.filter { e ->
+            e.id !in archivedIds && origin.includes(e) && (!videos || mediaOf[e.id]?.let(Media::isVideo) == true)
+        }
+    }
     val fitting = remember(active, onlyMine, gear) { if (onlyMine) active.filter { com.dasein.poryadok.logic.HomeGear.fits(it.equipment, gear) } else active }
     val hiddenByGear = active.size - fitting.size
     val list = remember(fitting, muscles, favOnly, q, favVer) {
@@ -123,11 +133,6 @@ internal fun ExerciseShorts(exercises: List<Exercise>, sets: List<SetLog>, onAdd
     }
     val shown = if (archOnly) emptyList() else list
     val doneSets = remember(sets) { sets.asSequence().filter { it.done }.groupingBy { it.exerciseId }.eachCount() }
-    // Какой файл показывать у каждого упражнения: проверка файлов — в фоне, а не при прокрутке.
-    val mediaOf by produceState(emptyMap<Long, String?>(), exercises) {
-        value = withContext(Dispatchers.IO) { exercises.associate { e -> e.id to e.media.lines().firstOrNull { it.isNotBlank() && java.io.File(it).exists() } } }
-    }
-
     // Видео играет только в одной карточке — той, что ближе к центру экрана, и запускается, когда прокрутка
     // остановилась (как в лентах коротких видео). Остальные показывают кадр-обложку: несколько декодеров разом
     // и создание проигрывателей на ходу и давали рывки. В режиме энергосбережения видео не запускается.
@@ -146,7 +151,10 @@ internal fun ExerciseShorts(exercises: List<Exercise>, sets: List<SetLog>, onAdd
             if (loadedNow) { FeedMemory.index = i; FeedMemory.offset = o }
         }
     }
-    val autoplay = remember { !com.dasein.poryadok.ui.common.TabAnim.saving(ctx) }
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    val state by lifecycle.currentStateFlow.collectAsState()
+    val autoplay = com.dasein.poryadok.ui.common.LocalMotion.current &&
+        state == androidx.lifecycle.Lifecycle.State.RESUMED && remember { !com.dasein.poryadok.ui.common.TabAnim.saving(ctx) }
     val centerKey by remember {
         derivedStateOf {
             val info = listState.layoutInfo
@@ -170,30 +178,34 @@ internal fun ExerciseShorts(exercises: List<Exercise>, sets: List<SetLog>, onAdd
             OutlinedTextField(q, { q = it }, placeholder = { Text(btnLabel("Поиск упражнения")) }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp))
             Column(Modifier.padding(top = 8.dp)) {
                 MuscleFilter(muscles, fitting, { muscles = it }) {
-                    Pill("Все", muscles.isEmpty() && !favOnly && !archOnly && !baseOnly) {
-                        muscles = emptySet()
-                        favOnly = false
-                        archOnly = false
-                        baseOnly = false
+                    ExerciseOrigin.entries.forEach { option ->
+                        Pill(option.label, origin == option && !archOnly && (option != ExerciseOrigin.ALL ||
+                            !videos && muscles.isEmpty() && !favOnly)) {
+                            origin = option
+                            archOnly = false
+                            favOnly = false
+                            if (option == ExerciseOrigin.ALL) {
+                                videos = false
+                                muscles = emptySet()
+                            }
+                        }
                     }
-                    Pill("Базовые", baseOnly) {
-                        baseOnly = !baseOnly
-                        archOnly = false
-                        favOnly = false
-                    }
+                    Pill("С видео", videos) { videos = !videos; archOnly = false }
                     Pill("Избранное", favOnly, glyph = Glyphs.FAV_ON) { favOnly = !favOnly; if (favOnly) archOnly = false }
                     Pill("Архив" + if (archivedList.isNotEmpty()) " (${archivedList.size})" else "", archOnly) {
                         archOnly = !archOnly
                         if (archOnly) {
                             favOnly = false
-                            baseOnly = false
+                            origin = ExerciseOrigin.ALL
+                            videos = false
                         }
                     }
                 }
                 Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Pill(if (onlyMine) "Мой инвентарь ✓" else "Мой инвентарь", onlyMine) {
                         com.dasein.poryadok.data.ExercisePrefs.setOnlyMine(!onlyMine)
-                        baseOnly = false
+                        origin = ExerciseOrigin.ALL
+                        videos = false
                     }
                     Text(
                         btnLabel("Изменить"), color = MaterialTheme.colorScheme.primary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
@@ -203,7 +215,7 @@ internal fun ExerciseShorts(exercises: List<Exercise>, sets: List<SetLog>, onAdd
                 if (onlyMine && hiddenByGear > 0) Text(
                     "Скрыто $hiddenByGear упр. с другим инвентарём", fontSize = 12.sp, color = extra.dim, modifier = Modifier.padding(top = 2.dp, start = 4.dp),
                 )
-                if (baseOnly) Text("MoveKit · найдено ${list.size}", fontSize = 13.sp, color = extra.dim)
+                if (origin != ExerciseOrigin.ALL || videos) Text(if (videos && exercises.isNotEmpty() && mediaOf.isEmpty()) "Проверяем видео…" else "Найдено ${list.size}", fontSize = 13.sp, color = extra.dim)
             }
         }
         if (exercises.isEmpty()) item {
@@ -220,7 +232,7 @@ internal fun ExerciseShorts(exercises: List<Exercise>, sets: List<SetLog>, onAdd
             }
         } else if (archOnly && archShown.isEmpty()) item {
             Text(btnLabel(if (archivedList.isEmpty()) "В архиве пусто" else "Ничего не найдено"), color = extra.dim, modifier = Modifier.padding(8.dp))
-        } else if (!archOnly && list.isEmpty()) item { Text(btnLabel("Ничего не найдено"), color = extra.dim, modifier = Modifier.padding(8.dp)) }
+        } else if (!archOnly && list.isEmpty() && !(videos && mediaOf.isEmpty())) item { Text(btnLabel("Ничего не найдено"), color = extra.dim, modifier = Modifier.padding(8.dp)) }
         itemsIndexed(shown, key = { _, e -> e.id }, contentType = { _, _ -> "short" }) { i, e ->
             val media = if (e.id in mediaOf) mediaOf[e.id] else e.media.lines().firstOrNull { it.isNotBlank() }
             ShortCard(
@@ -285,9 +297,15 @@ private val SCRIM = Brush.verticalGradient(0f to Color.Black.copy(alpha = .45f),
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ShortCard(e: Exercise, media: String?, play: Boolean, index: Int, total: Int, doneSets: Int, fav: Boolean, onFav: () -> Unit, onArchive: () -> Unit, onOpen: () -> Unit) {
-    val entry = if (media == null) MoveKit.catalog.find(e) else null
-    if (entry != null) {
+    val entry = MoveKit.catalog.find(e)
+    if (entry != null && (media == null || Media.isVideo(media))) {
         Tile(onClick = onOpen, padding = 12.dp) {
+            if (media != null) {
+                Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(14.dp))) {
+                    Poster(media, Modifier.fillMaxSize())
+                    if (play) LoopVideo(media, Modifier.fillMaxSize())
+                }
+            }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Glyph(e.glyph, 36.dp, badge = false)
                 Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
@@ -508,5 +526,15 @@ private class LoopTexture(c: Context, private val path: String) : TextureView(c)
             runCatching { p?.release() }
             runCatching { s?.release() }
         }
+    }
+}
+
+internal enum class ExerciseOrigin(val label: String) {
+    ALL("Все"), DEFAULT("Встроенные"), PERSONAL("Мои");
+
+    fun includes(ex: Exercise): Boolean = when (this) {
+        ALL -> true
+        DEFAULT -> com.dasein.poryadok.data.TrainingRepo.isBuiltIn(ex)
+        PERSONAL -> !com.dasein.poryadok.data.TrainingRepo.isBuiltIn(ex)
     }
 }

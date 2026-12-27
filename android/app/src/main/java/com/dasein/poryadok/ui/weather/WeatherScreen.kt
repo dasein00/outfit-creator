@@ -175,7 +175,8 @@ fun WeatherScreen(nav: NavHostController) {
     val extra = LocalExtra.current
     val scope = rememberCoroutineScope()
     val live by Weather.data.collectAsState()
-    var busy by remember { mutableStateOf(false) }
+    var request by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    val busy = request != null
     var error by remember { mutableStateOf<String?>(null) }
     var pickCity by remember { mutableStateOf(false) }
     var manual by remember { mutableStateOf(Weather.manualPlace(ctx)) }
@@ -184,28 +185,34 @@ fun WeatherScreen(nav: NavHostController) {
     val compact by remember(scroll, threshold) { derivedStateOf { scroll.value > threshold } }
     val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     fun reload() {
-        if (busy) return
-        busy = true
+        request?.cancel()
         error = null
-        scope.launch {
-            try { error = Weather.refresh(ctx) } finally { busy = false }
+        val next = scope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
+            try { error = Weather.refresh(ctx) }
+            finally { if (request === coroutineContext[kotlinx.coroutines.Job]) request = null }
         }
+        request = next
+        next.start()
     }
     val askLocation = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-        if (Weather.hasLocationPermission(ctx)) reload()
-        else error = "Нет доступа к местоположению. Можно выбрать город вручную."
+        if (Weather.hasLocationPermission(ctx)) {
+            Weather.setManualPlace(ctx, null)
+            manual = null
+            reload()
+        } else error = "Нет доступа к местоположению. Можно выбрать город вручную."
     }
     fun locate() {
-        Weather.setManualPlace(ctx, null)
-        manual = null
-        if (Weather.hasLocationPermission(ctx)) reload()
-        else askLocation.launch(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION))
+        if (Weather.hasLocationPermission(ctx)) {
+            Weather.setManualPlace(ctx, null)
+            manual = null
+            reload()
+        } else askLocation.launch(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION))
     }
-    LaunchedEffect(Unit) { if (manual == null) locate() }
+    LaunchedEffect(Unit) { if (manual == null && !Weather.hasLocationPermission(ctx)) locate() }
     LaunchedEffect(owner, manual) {
         owner.lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
             while (true) {
-                if (!busy && !pickCity && (manual != null || Weather.hasLocationPermission(ctx)) &&
+                if (request == null && !pickCity && (manual != null || Weather.hasLocationPermission(ctx)) &&
                     Weather.isStale(Weather.cached(ctx), 10)) reload()
                 delay(60_000)
             }
@@ -216,7 +223,7 @@ fun WeatherScreen(nav: NavHostController) {
     Screen(
         if (compact && w != null) "${WeatherLogic.temp(w.now.temp)} · ${WeatherLogic.describe(w.now.code)}" else "Погода",
         onBack = { nav.popBackStack(); Unit },
-        actions = { TextButton(onClick = { reload() }, enabled = !busy) { Text(if (busy) "Обновляем…" else "Обновить") } },
+        actions = { TextButton(onClick = { reload() }) { Text("Обновить") } },
     ) { pad ->
         Column(Modifier.padding(pad).fillMaxSize().verticalScroll(scroll).padding(horizontal = 16.dp)) {
             if (w != null) {
@@ -224,16 +231,13 @@ fun WeatherScreen(nav: NavHostController) {
                 val stamp = remember(w.fetchedAt) {
                     java.text.SimpleDateFormat("dd.MM в HH:mm", Locale("ru")).format(java.util.Date(w.fetchedAt))
                 }
-                Text((if (manual != null) "Выбранный город" else "По геолокации") + " · обновлено $stamp",
+                Text((if (manual != null) "Выбранный город" else "По геолокации") + if (busy) " · обновляем…" else " · обновлено $stamp",
                     fontSize = 12.sp, color = extra.dim, modifier = Modifier.padding(top = 8.dp))
             } else {
                 Tile { Text(if (busy) "Загружаем прогноз…" else "Для прогноза укажите город или разрешите геолокацию.", color = extra.dim) }
             }
             MotionMessage(error) { Text(it, color = extra.warn, fontSize = 13.sp, modifier = Modifier.padding(vertical = 6.dp)) }
-            Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { locate() }, enabled = !busy, modifier = Modifier.weight(1f)) { Text(btnLabel("Где я сейчас")) }
-                OutlinedButton(onClick = { pickCity = true }, enabled = !busy, modifier = Modifier.weight(1f)) { Text(btnLabel("Выбрать город")) }
-            }
+            WeatherActions(::locate) { pickCity = true }
             if (w == null) return@Column
             val n = w.now
             val today = w.days.firstOrNull()
@@ -461,4 +465,19 @@ private fun CityDialog(onDismiss: () -> Unit, onPick: (WeatherLogic.Place) -> Un
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text(btnLabel("Закрыть")) } },
     )
+}
+
+@Composable
+internal fun WeatherActions(locate: () -> Unit, choose: () -> Unit) {
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+        val stacked = maxWidth.value < 334f * LocalDensity.current.fontScale
+        val buttons: @Composable (Modifier) -> Unit = { width ->
+            OutlinedButton(onClick = locate, modifier = width) { Text(btnLabel("Где я сейчас")) }
+            OutlinedButton(onClick = choose, modifier = width) { Text(btnLabel("Выбрать город")) }
+        }
+        if (stacked) Column { buttons(Modifier.fillMaxWidth()) }
+        else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            buttons(Modifier.weight(1f))
+        }
+    }
 }

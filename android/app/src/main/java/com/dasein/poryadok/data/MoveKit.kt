@@ -69,6 +69,32 @@ internal object MoveKit {
     private val preferences get() = Graph.app.getSharedPreferences("training_setup", 0)
     private const val REMOVED = "deleted_"
 
+    // Кэш нужен существующим плеерам и генератору обложек, которые работают с путями.
+    // В резервную копию и в пользовательские медиа эти файлы не попадают.
+    private val clips by lazy { Graph.app.assets.list("movekit").orEmpty().toSet() }
+
+    @Synchronized
+    fun video(exercise: Exercise): String? {
+        val id = catalog.find(exercise)?.key?.removePrefix("movekit:") ?: return null
+        val name = "$id.mp4"
+        if (name !in clips) return null
+        val dir = java.io.File(Graph.app.cacheDir, "movekit")
+        val file = java.io.File(dir, name)
+        return try {
+            if (file.length() == 0L) {
+                dir.mkdirs()
+                val part = java.io.File(dir, "$name.tmp")
+                try {
+                    Graph.app.assets.open("movekit/$name").use { input ->
+                        part.outputStream().use { input.copyTo(it) }
+                    }
+                    if (!part.renameTo(file)) return null
+                } finally { part.delete() }
+            }
+            file.absolutePath
+        } catch (_: java.io.IOException) { null }
+    }
+
     fun rememberRemoval(exercise: Exercise) {
         val key = catalog.find(exercise)?.key ?: return
         preferences.edit().putBoolean(REMOVED + key, true).apply()

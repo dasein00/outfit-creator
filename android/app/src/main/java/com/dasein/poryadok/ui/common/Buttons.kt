@@ -165,6 +165,9 @@ internal fun rememberHolderModifier(modifier: Modifier, enabled: Boolean, shape:
     return holder to if (editable && enabled) style.labelLongPress(holder) else style
 }
 
+// Внешний зазор сохраняется и в плотных рядах, и между соседними кнопками в Column.
+private fun Modifier.buttonSpacing() = padding(horizontal = 1.dp, vertical = 3.dp)
+
 @Composable
 fun Button(
     onClick: () -> Unit,
@@ -181,7 +184,8 @@ fun Button(
     @OptIn(ExperimentalMaterial3Api::class)
     CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 40.dp) {
         val source = interactionSource ?: remember { MutableInteractionSource() }
-        val (holder, m) = rememberHolderModifier(if (enabled) modifier.pressFeedback(source) else modifier, enabled, shape)
+        val frame = modifier.buttonSpacing()
+        val (holder, m) = rememberHolderModifier(if (enabled) frame.pressFeedback(source) else frame, enabled, shape)
         val finish = m.eclipseFinish(shape, solid = true, enabled = enabled, base = colors.containerColor)
         val paint = if (isEclipse) colors.copy(containerColor = Color.Transparent) else colors
         androidx.compose.material3.Button(onClick = onClick, modifier = finish, enabled = enabled, shape = shape, colors = paint, elevation = elevation, border = border, contentPadding = contentPadding, interactionSource = source) {
@@ -209,7 +213,8 @@ fun OutlinedButton(
     @OptIn(ExperimentalMaterial3Api::class)
     CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 40.dp) {
         val source = interactionSource ?: remember { MutableInteractionSource() }
-        val (holder, m) = rememberHolderModifier(if (enabled) modifier.pressFeedback(source) else modifier, enabled, shape)
+        val frame = modifier.buttonSpacing()
+        val (holder, m) = rememberHolderModifier(if (enabled) frame.pressFeedback(source) else frame, enabled, shape)
         val inner: @Composable RowScope.() -> Unit = {
             ButtonContent(holder, this, content)
         }
@@ -241,7 +246,8 @@ fun TextButton(
     @OptIn(ExperimentalMaterial3Api::class)
     CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 40.dp) {
         val source = interactionSource ?: remember { MutableInteractionSource() }
-        val (holder, m) = rememberHolderModifier(if (enabled) modifier.pressFeedback(source) else modifier, enabled, shape)
+        val frame = modifier.buttonSpacing()
+        val (holder, m) = rememberHolderModifier(if (enabled) frame.pressFeedback(source) else frame, enabled, shape)
         androidx.compose.material3.TextButton(onClick = onClick, modifier = m.eclipseFinish(shape, enabled = enabled, subtle = true), enabled = enabled, shape = shape, colors = colors, elevation = elevation, border = border, contentPadding = contentPadding, interactionSource = source) {
             ButtonContent(holder, this, content)
         }

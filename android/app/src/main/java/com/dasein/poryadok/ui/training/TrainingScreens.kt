@@ -412,15 +412,22 @@ private fun ExerciseLibrary(exercises: List<Exercise>, sets: List<SetLog>, onOpe
 internal fun ExercisePickerDialog(exercises: List<Exercise>, onDismiss: () -> Unit, onPick: (Exercise) -> Unit) {
     val extra = LocalExtra.current
     var q by remember { mutableStateOf("") }
+    var origin by rememberSaveable { mutableStateOf(ExerciseOrigin.ALL) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(btnLabel("Упражнение")) },
         text = {
             Column {
                 OutlinedTextField(q, { q = it }, placeholder = { Text(btnLabel("Поиск")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    ExerciseOrigin.entries.forEach { option ->
+                        Pill(option.label, origin == option) { origin = option }
+                    }
+                }
                 LazyColumn(Modifier.heightIn(max = 420.dp).padding(top = 8.dp)) {
                     val archivedIds = com.dasein.poryadok.data.ExercisePrefs.archived.value
-                    items(exercises.filter { it.id !in archivedIds && it.matchesSearch(q) }, key = { it.id }) { e ->
+                    items(exercises.filter { it.id !in archivedIds && origin.includes(it) && it.matchesSearch(q) }, key = { it.id }) { e ->
                         Row(
                             Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { onPick(e); onDismiss() }.padding(vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -767,7 +774,11 @@ private fun ExerciseViewBody(
 ) {
     val extra = LocalExtra.current
     val ctx = LocalContext.current
-    val media = ex.media.lines().filter { it.isNotBlank() && java.io.File(it).exists() }
+    val personal = remember(ex.media) { ex.media.lines().filter { it.isNotBlank() && java.io.File(it).isFile } }
+    val clip by androidx.compose.runtime.produceState<String?>(null, ex) {
+        value = if (personal.any { Media.isVideo(it) }) null else withContext(Dispatchers.IO) { MoveKit.video(ex) }
+    }
+    val media = listOfNotNull(clip) + personal
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
         // Видео и фото техники — крупно, на всю ширину.
         if (media.isEmpty()) {
@@ -778,7 +789,8 @@ private fun ExerciseViewBody(
             ) { Glyph(ex.glyph, 88.dp, badge = false) }
         } else media.forEachIndexed { i, m ->
             if (i > 0) Gap(8.dp)
-            if (Media.isVideo(m)) VideoPlayer(m, Modifier.fillMaxWidth())
+            if (Media.isVideo(m)) VideoPlayer(m, Modifier.fillMaxWidth(),
+                silentLoop = m == clip)
             else MediaView(m, Modifier.fillMaxWidth().heightIn(max = 380.dp).clip(RoundedCornerShape(12.dp)), crop = false)
         }
         Gap(16.dp)
@@ -829,7 +841,9 @@ private fun ExerciseViewBody(
                 Text("Уровень — ${entry.level.lowercase()}", fontSize = 14.sp)
                 Text("Основная нагрузка — ${entry.primary.lowercase()}", fontSize = 14.sp)
                 entry.secondary?.let { Text("Также работают — ${it.lowercase()}", fontSize = 14.sp) }
-                TextButton(onClick = { open(entry.url) }) { Text(btnLabel("Открыть упражнение на MoveKit")) }
+                Gap(6.dp)
+                if (clip == null) TextButton(onClick = { open(entry.url) }) { Text(btnLabel("Открыть упражнение на MoveKit")) }
+                else Text("Видео MoveKit", fontSize = 13.sp, color = extra.dim)
                 Text("Данные MoveKit · перевод и адаптация DASEIN · CC BY 4.0",
                     Modifier.clickable { open("https://creativecommons.org/licenses/by/4.0/") }.padding(vertical = 6.dp),
                     fontSize = 12.sp, color = extra.dim)
@@ -860,6 +874,7 @@ private fun ExerciseViewBody(
         Gap(12.dp)
         // Всё в карточке правится и после сохранения: название, мышцы, техника и сами видео (монтаж, замена).
         OutlinedButton(onClick = onEdit, modifier = Modifier.fillMaxWidth()) { Text(btnLabel("Изменить карточку и видео")) }
+        Gap(6.dp)
         TextButton(onClick = onArchive, Modifier.fillMaxWidth()) { Text(btnLabel("Убрать в архив"), color = extra.danger) }
         Gap(40.dp)
     }
@@ -1107,7 +1122,11 @@ fun SessionScreen(nav: NavHostController, id: Long) {
                     val pe = list.firstNotNullOfOrNull { it.planExerciseId }?.let { pid -> planEx.firstOrNull { it.id == pid } }
                     val prev = allSets.filter { it.exerciseId == exId && it.sessionId != id && it.done }
                         .groupBy { it.sessionId }.maxByOrNull { (sid, _) -> sessions.firstOrNull { it.id == sid }?.startedAt ?: 0 }?.value
-                    val video = e?.media?.lines()?.firstOrNull { it.isNotBlank() && Media.isVideo(it) }
+                    val personalVideo = e?.media?.lines()?.firstOrNull { it.isNotBlank() && Media.isVideo(it) && java.io.File(it).isFile }
+                    val builtInVideo by androidx.compose.runtime.produceState<String?>(null, e) {
+                        value = if (e == null || personalVideo != null) null else withContext(Dispatchers.IO) { MoveKit.video(e) }
+                    }
+                    val video = personalVideo ?: builtInVideo
                     var showVideo by remember(exId) { mutableStateOf(false) }
                     Tile(padding = 12.dp) {
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { nav.navigate(Routes.exercise(exId)) }) {
@@ -1151,7 +1170,7 @@ fun SessionScreen(nav: NavHostController, id: Long) {
                         }
                         if (showVideo && video != null) {
                             Gap(6.dp)
-                            VideoPlayer(video, Modifier.fillMaxWidth(), maxHeight = 420.dp)
+                            VideoPlayer(video, Modifier.fillMaxWidth(), maxHeight = 420.dp, silentLoop = personalVideo == null)
                         }
                         Gap(6.dp)
                         Row(Modifier.fillMaxWidth()) {

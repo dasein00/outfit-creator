@@ -229,9 +229,11 @@ fun VideoPlayer(
     path: String, modifier: Modifier = Modifier, maxHeight: androidx.compose.ui.unit.Dp = 520.dp,
     /** Превью-обложка с этими пропорциями (ширина/высота): кадр обрезан сверху и снизу, нажатие — во весь экран. */
     cover: Float? = null,
+    silentLoop: Boolean = false,
 ) = androidx.compose.runtime.key(path) {
     // key(path): при удалении или замене ролика проигрыватель создаётся заново, а не показывает прежний файл.
     var full by remember { mutableStateOf(false) }
+    val autoLoop = silentLoop && LocalMotion.current
     var mini by remember { mutableStateOf<VideoView?>(null) }
     var startAt by remember { mutableStateOf(0) }
     var speed by remember { mutableStateOf(1f) }
@@ -279,7 +281,7 @@ fun VideoPlayer(
                 .clip(RoundedCornerShape(12.dp)).background(Color.Black),
         ) {
             AndroidView(
-                factory = { c -> playerView(c, path, autoplay = false, startAt = 0).also { mini = it } },
+                factory = { c -> playerView(c, path, autoplay = autoLoop, startAt = 0, muted = silentLoop).also { mini = it } },
                 onRelease = { it.visibility = android.view.View.INVISIBLE; it.stopPlayback() },
                 modifier = Modifier.fillMaxSize(),
             )
@@ -304,7 +306,7 @@ fun VideoPlayer(
             Box(Modifier.fillMaxSize().background(Color.Black).safeBars(), contentAlignment = Alignment.Center) {
                 Box(Modifier.fillMaxWidth().aspectRatio(ratio, matchHeightConstraintsFirst = ratio < 1f)) {
                     AndroidView(
-                        factory = { c -> playerView(c, path, autoplay = true, startAt = startAt).also { big = it } },
+                        factory = { c -> playerView(c, path, autoplay = true, startAt = startAt, muted = silentLoop).also { big = it } },
                         onRelease = { it.stopPlayback() },
                         modifier = Modifier.fillMaxSize(),
                     )
@@ -488,12 +490,12 @@ private fun videoRatio(path: String): Float? = runCatching {
     } finally { runCatching { r.release() } }
 }.getOrNull()?.coerceIn(.3f, 3f)
 
-private fun playerView(c: Context, path: String, autoplay: Boolean, startAt: Int) = VideoView(c).apply {
+private fun playerView(c: Context, path: String, autoplay: Boolean, startAt: Int, muted: Boolean) = VideoView(c).apply {
     // Открытие карточки не должно останавливать музыку или YouTube в фоне: звук забираем, только когда видео запускают.
     if (Build.VERSION.SDK_INT >= 26) setAudioFocusRequest(android.media.AudioManager.AUDIOFOCUS_NONE)
     setVideoPath(path)
     setOnPreparedListener { mp ->
-        mp.setVolume(1f, 1f)
+        if (muted) mp.setVolume(0f, 0f) else mp.setVolume(1f, 1f)
         playerMp[this] = mp
         // Ролик рецепта или упражнения повторяется сам — не нужно тянуться к кнопке на каждом круге.
         mp.isLooping = true
@@ -501,7 +503,7 @@ private fun playerView(c: Context, path: String, autoplay: Boolean, startAt: Int
         val resume = tag as? Int
         tag = null
         if (resume != null) seekTo(resume) else if (startAt > 0) seekTo(startAt) else if (!autoplay) seekTo(1)
-        if (autoplay) { takeAudioFocus(context); start() }
+        if (autoplay) { if (!muted) takeAudioFocus(context); start() }
     }
 }
 

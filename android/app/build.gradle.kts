@@ -142,3 +142,15 @@ val genUsedIcons = tasks.register("genUsedIcons") {
 }
 android.sourceSets.getByName("main").assets.srcDir(usedIconsDir)
 tasks.named("preBuild") { dependsOn(genUsedIcons) }
+
+// Keep licensed MP4s out of git. Only the player inside the APK uses them.
+val moveKitAssets = layout.buildDirectory.dir("generated/moveKitAssets")
+android.sourceSets.getByName("release").assets.srcDir(moveKitAssets)
+val prepareMoveKit by tasks.registering(Exec::class) {
+    inputs.file("movekit_import.py")
+    outputs.dir(moveKitAssets)
+    commandLine(if (System.getProperty("os.name").startsWith("Windows")) "py" else "python3",
+        file("movekit_import.py"), moveKitAssets.get().dir("movekit").asFile,
+        gradle.gradleUserHomeDir.resolve("caches/dasein-movekit"))
+}
+tasks.matching { it.name == "preReleaseBuild" }.configureEach { dependsOn(prepareMoveKit) }

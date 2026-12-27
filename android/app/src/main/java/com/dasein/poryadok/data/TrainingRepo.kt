@@ -237,6 +237,10 @@ object TrainingRepo {
             "Присед, упор лёжа, вернуть ноги к рукам и выпрыгнуть вверх. Без прыжка — щадящий вариант для дома."),
     )
 
+    // Старые версии сохраняли домашний набор с custom=true и без ключа.
+    fun isBuiltIn(ex: Exercise) = !ex.custom || ex.seedKey != null ||
+        HOME.any { it.name == ex.name && it.about == ex.description }
+
     /** Один раз добавляет домашние упражнения (если такого названия ещё нет). Удалённые потом не возвращаются. */
     private suspend fun seedHome() {
         val ui = Graph.app.getSharedPreferences("ui_state", android.content.Context.MODE_PRIVATE)
@@ -245,7 +249,7 @@ object TrainingRepo {
         val names = t.exercisesNow().map { it.name.lowercase().trim() }.toSet()
         val now = System.currentTimeMillis()
         HOME.filter { it.name.lowercase() !in names }.forEach { e ->
-            t.upsertExercise(Exercise(name = e.name, muscle = e.muscle, equipment = e.equipment, description = e.about, kind = e.kind, glyph = e.glyph, custom = true, createdAt = now))
+            t.upsertExercise(Exercise(name = e.name, muscle = e.muscle, equipment = e.equipment, description = e.about, kind = e.kind, glyph = e.glyph, custom = false, seedKey = "home:" + e.key, createdAt = now))
         }
         ui.edit().putBoolean("training_home_pack_v1", true).apply()
     }
@@ -275,7 +279,7 @@ object TrainingRepo {
         if (ui.getBoolean("training_builtin_removed_v2", false)) return
         val t = Graph.training
         t.plansNow().filter { it.seedKey != null }.forEach { p -> t.deletePlanExercisesOf(p.id); t.deletePlan(p) }
-        val builtIn = t.exercisesNow().filter { (!it.custom || it.seedKey != null) && it.seedKey?.startsWith("movekit:") != true }
+        val builtIn = t.exercisesNow().filter { (!it.custom || it.seedKey != null) && it.seedKey?.startsWith("movekit:") != true && it.seedKey?.startsWith("home:") != true }
         val ids = builtIn.mapTo(HashSet()) { it.id }
         t.allPlanExercises().filter { it.exerciseId in ids }.forEach { t.deletePlanExercise(it) }
         val sets = t.allSets()
