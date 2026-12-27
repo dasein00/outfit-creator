@@ -69,6 +69,7 @@ import com.dasein.poryadok.logic.Movement
 import com.dasein.poryadok.system.Sber
 import com.dasein.poryadok.system.Steps
 import com.dasein.poryadok.ui.common.AppIcon
+import com.dasein.poryadok.ui.common.ActivityMap
 import com.dasein.poryadok.ui.common.BarChart
 import com.dasein.poryadok.ui.common.chartNumber
 import com.dasein.poryadok.ui.common.Gap
@@ -155,10 +156,30 @@ internal fun StepsScreen(
         StepsByHour(today, day, movement, onDay)
 
         SectionTitle("Шаги по дням")
-        val period = com.dasein.poryadok.ui.common.rememberPeriod("steps", 14)
+        val period = com.dasein.poryadok.ui.common.rememberPeriod("steps", 30)
         com.dasein.poryadok.ui.common.PeriodChooser(period)
         Gap(8.dp)
         val days = period.days
+        val totals = remember(dayLogs) { dayLogs.associate { it.day to it.steps } }
+        val values = days.map { totals[it] }
+        val measured = values.filterNotNull()
+        val hits = measured.count { it >= goal }
+        var streak = 0
+        var best = 0
+        values.forEach { value ->
+            streak = if (value != null && value >= goal) streak + 1 else 0
+            best = maxOf(best, streak)
+        }
+        ActivityMap(days, values, listOf(
+            "Всего шагов" to thousands(measured.sum()),
+            "В среднем за день" to if (measured.isEmpty()) "—" else thousands(measured.average().toInt()),
+            "Цель достигнута" to "$hits из ${measured.size} дн.",
+            "Лучшая серия" to "$best дн.",
+        ), "Дней с записями · ${measured.size} из ${days.size}. Цель · ${thousands(goal)} шагов." +
+            if (days.size <= 31) " Чем ярче день, тем больше шагов." else "", extra.ok) { i ->
+            "${thousands(values[i] ?: 0)} шагов · ${((values[i] ?: 0) * 100L / goal.coerceAtLeast(1))}% цели"
+        }
+        Gap(12.dp)
         BarChart(
             days.map { d -> (dayLogs.firstOrNull { it.day == d }?.steps ?: 0).toFloat() },
             days.map { Dates.short(it) },

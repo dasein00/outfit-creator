@@ -1,5 +1,7 @@
 package com.dasein.poryadok.ui.weather
 
+import androidx.compose.ui.graphics.Color
+
 import com.dasein.poryadok.ui.common.MotionMessage
 import android.Manifest
 import com.dasein.poryadok.ui.common.btnLabel
@@ -7,6 +9,11 @@ import com.dasein.poryadok.ui.common.HowTo
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.derivedStateOf
@@ -298,6 +305,7 @@ fun WeatherScreen(nav: NavHostController) {
                     Metric(Modifier.weight(1f), "Закат", hm(d.sunset).takeIf { ':' in it } ?: "—")
                 }
             }
+            if (w.history.isNotEmpty()) WeatherHistory(w)
             Text("Прогноз Open-Meteo · Время указано для места прогноза. Фоновое обновление раз в час.",
                 fontSize = 11.sp, color = extra.dim, modifier = Modifier.padding(vertical = 16.dp))
             HowTo("weather")
@@ -479,5 +487,48 @@ internal fun WeatherActions(locate: () -> Unit, choose: () -> Unit) {
         else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             buttons(Modifier.weight(1f))
         }
+    }
+}
+
+@Composable
+internal fun WeatherHistory(data: WeatherData) {
+    val past = data.history
+    var metric by remember { mutableStateOf(0) }
+    val end = java.time.LocalDate.parse(data.days.firstOrNull()?.date ?: past.last().date).toEpochDay() -
+        if (data.days.isEmpty()) 0 else 1
+    val days = (end - 29..end).toList()
+    val records = past.associateBy { java.time.LocalDate.parse(it.date).toEpochDay() }
+    SectionTitle("Погода за 30 дней")
+    val colors = MaterialTheme.colorScheme
+    val pill = RoundedCornerShape(24.dp)
+    Row(Modifier.fillMaxWidth().background(colors.surfaceVariant, pill).padding(3.dp)) {
+        listOf("°C", "Осадки", "Ветер").forEachIndexed { index, name ->
+            val selected = index == metric
+            Box(Modifier.weight(1f).clip(pill)
+                .background(if (selected) colors.primary else Color.Transparent)
+                .selectable(selected, role = Role.Tab) { metric = index }
+                .heightIn(min = 44.dp), contentAlignment = Alignment.Center) {
+                Text(name, fontSize = 13.sp, color = if (selected) colors.onPrimary else colors.onSurfaceVariant)
+            }
+        }
+    }
+    Gap(10.dp)
+    val values = days.map { day -> records[day]?.let {
+        when (metric) { 0 -> it.tMax; 1 -> it.precipMm; else -> it.windMs }
+    } }
+    val label = listOf("Максимум температуры", "Сумма осадков", "Максимум ветра")[metric]
+    val unit = listOf("°", " мм", " м/с")[metric]
+    fun format(n: Double) = "%.1f".format(n) + unit
+    val valid = values.filterNotNull()
+    if (valid.isEmpty()) return
+    com.dasein.poryadok.ui.common.ActivityMap(days, values, listOf(
+        "Среднее" to format(valid.average()),
+        "Пик" to format(valid.max()),
+        "Всего осадков" to "%.1f мм".format(past.sumOf { it.precipMm }),
+        "С осадками" to "${past.count { it.precipMm > 0 }} из ${past.size}",
+    ), "$label · ярче дни с большим значением. Данные модели Open-Meteo за ${past.size} из 30 полных дней.",
+        listOf(Color(0xFFE59345), Color(0xFF509DE2), Color(0xFF48AD99))[metric]) { i ->
+        val d = records.getValue(days[i])
+        "${WeatherLogic.temp(d.tMin)}…${WeatherLogic.temp(d.tMax)} · ${"%.1f".format(d.precipMm)} мм · ${"%.1f".format(d.windMs)} м/с"
     }
 }

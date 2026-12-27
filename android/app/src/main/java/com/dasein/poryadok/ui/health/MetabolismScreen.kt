@@ -119,7 +119,7 @@ internal fun MetabolismScreen(
         )
         return Split(b.rest, b.activity, strength, cardio, other)
     }
-    val period = com.dasein.poryadok.ui.common.rememberPeriod("metabolism", 7)
+    val period = com.dasein.poryadok.ui.common.rememberPeriod("metabolism", 30)
     val days = period.days
     val perDay = days.map { split(it) }
     val shown = perDay.reduce { a, b -> a + b }
@@ -147,6 +147,17 @@ internal fun MetabolismScreen(
         SectionTitle("За период")
         com.dasein.poryadok.ui.common.PeriodChooser(period)
         Gap(12.dp)
+        val active = perDay.map { it.total - it.rest }
+        val training = perDay.map { it.strength + it.cardio + it.other }
+        com.dasein.poryadok.ui.common.ActivityMap(days, active, listOf(
+            "Расход за период" to "${shown.total} ккал",
+            "Средний за день" to "${perDay.map { it.total }.average().toInt()} ккал",
+            "Доля активности" to "${active.sum() * 100L / shown.total.coerceAtLeast(1)}%",
+            "Дней тренировок" to "${days.count { day -> workouts.any { it.day == day } }} из ${days.size}",
+        ), "Активный расход · ${active.sum()} ккал. Без записей учитывается только расчётный обмен." +
+            if (days.size <= 31) " Ярче дни с большей активностью." else "", Palette.item(2)) { i ->
+            "${active[i]} активных ккал, из них ${training[i]} на тренировки"
+        }
         SectionTitle("Куда уходит энергия")
         EnergyRing(shown)
         Text(

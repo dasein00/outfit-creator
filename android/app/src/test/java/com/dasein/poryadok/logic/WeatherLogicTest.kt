@@ -5,6 +5,17 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class WeatherLogicTest {
+    @Test fun pastDaysExcludeTodayAndIncompleteObservations() {
+        val raw = """{"current":{"time":"2026-03-01T04:00","temperature_2m":3,"weather_code":0,"is_day":0},
+            "daily":{"time":["2026-02-27","2026-02-28","2026-03-01","2026-03-02"],
+            "temperature_2m_min":[-5,-2,0,1],"temperature_2m_max":[-1,2,4,7],
+            "precipitation_sum":[0,null,1,2],"wind_speed_10m_max":[5,7,6,8]}}"""
+        val result = WeatherLogic.parse(raw, "Город", 1L)
+        assertEquals(listOf("2026-02-27"), result.history.map { it.date })
+        assertEquals(listOf("2026-03-01", "2026-03-02"), result.days.map { it.date })
+        assertTrue(WeatherLogic.forecastUrl(0.0, 0.0).contains("past_days=30"))
+    }
+
     @Test fun lakeUsesForecastZoneAndSunTimes() {
         val forecast = WeatherLogic.parse(sample.replace("{\"latitude\"", "{\"timezone\":\"Asia/Tokyo\",\"latitude\""), "Токио", 1L)
         fun scene(utc: String) = forecast.lakeScene(java.time.Instant.parse(utc)).file

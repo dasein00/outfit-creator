@@ -215,7 +215,14 @@ private fun LinkRow(tab: Tab, active: Boolean, editing: Boolean = false, action:
 private fun MiniMonth(navigate: (String) -> Unit) {
     val ctx = LocalContext.current
     val prefs = remember { ctx.getSharedPreferences("ui_state", Context.MODE_PRIVATE) }
-    val today = remember { LocalDate.now() }
+    val today by produceState(LocalDate.now()) {
+        while (true) {
+            value = LocalDate.now()
+            kotlinx.coroutines.delay(60_000)
+        }
+    }
+    var shift by remember(today) { mutableIntStateOf(0) }
+    val monday = today.minusDays(today.dayOfWeek.value - 1L).plusWeeks(shift.toLong())
     var month by remember { mutableStateOf(YearMonth.from(today)) }
     var expanded by remember { mutableStateOf(prefs.getBoolean("sidebar_month", true)) }
     val scheme = MaterialTheme.colorScheme
@@ -223,10 +230,16 @@ private fun MiniMonth(navigate: (String) -> Unit) {
     val duration = if (LocalMotion.current) 200 else 0
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Row(Modifier.weight(1f).heightIn(min = row).clip(rounding).clickable {
+            if (expanded) shift = 0 else month = YearMonth.from(monday.plusDays(today.dayOfWeek.value - 1L))
             expanded = !expanded
             prefs.edit().putBoolean("sidebar_month", expanded).apply()
         }.padding(start = inset), verticalAlignment = Alignment.CenterVertically) {
-            Text(Dates.monthTitle(month), Modifier.weight(1f, fill = false), fontWeight = FontWeight.SemiBold,
+            val title = when {
+                expanded -> Dates.monthTitle(month)
+                monday.month != monday.plusDays(6).month -> Dates.short(monday.toEpochDay()) + " – " + Dates.short(monday.plusDays(6).toEpochDay())
+                else -> Dates.monthTitle(YearMonth.from(monday))
+            }
+            Text(title, Modifier.weight(1f, fill = false), fontWeight = FontWeight.SemiBold,
                 fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Icon(if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
                 if (expanded) "Свернуть календарь" else "Развернуть календарь", Modifier.size(glyph), tint = dim)
@@ -234,11 +247,30 @@ private fun MiniMonth(navigate: (String) -> Unit) {
         if (expanded) {
             Action(Icons.Outlined.ChevronLeft, "Предыдущий месяц") { month = month.minusMonths(1) }
             Action(Icons.Outlined.ChevronRight, "Следующий месяц") { month = month.plusMonths(1) }
+        } else {
+            Action(Icons.Outlined.ChevronLeft, "Предыдущая неделя") { shift-- }
+            Action(Icons.Outlined.ChevronRight, "Следующая неделя") { shift++ }
         }
     }
-    AnimatedVisibility(expanded, enter = expandVertically(tween(duration)) + fadeIn(tween(duration)),
-        exit = shrinkVertically(tween(duration * 3 / 4)) + fadeOut(tween(duration * 3 / 4))) {
-        Column(Modifier.fillMaxWidth()) {
+    Column(Modifier.fillMaxWidth().animateContentSize(tween(duration))) {
+        if (!expanded) {
+            Row(Modifier.fillMaxWidth().clip(rounding).background(scheme.onSurface.copy(alpha = .06f)).padding(4.dp)) {
+                listOf("Пн","Вт","Ср","Чт","Пт","Сб","Вс").forEachIndexed { index, label ->
+                    val date = monday.plusDays(index.toLong())
+                    val now = date == today
+                    val ink = if (now) scheme.onPrimary else scheme.onSurface
+                    Column(Modifier.weight(1f).clip(rounding)
+                        .background(if (now) scheme.primary else Color.Transparent)
+                        .semantics { contentDescription = Dates.full(date.toEpochDay()); selected = now }
+                        .clickable(role = Role.Button) { navigate(Routes.month(date.toEpochDay())) }
+                        .padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(label, color = if (now) ink else dim, fontSize = 10.sp, lineHeight = 14.sp)
+                        Text(date.dayOfMonth.toString(), color = ink, fontWeight = FontWeight.Bold, fontSize = 14.sp, lineHeight = 20.sp)
+                        Spacer(Modifier.size(4.dp).background(if (now) ink else Color.Transparent, CircleShape))
+                    }
+                }
+            }
+        } else Column(Modifier.fillMaxWidth()) {
             Row {
                 for (d in listOf("Пн","Вт","Ср","Чт","Пт","Сб","Вс")) {
                     Box(Modifier.weight(1f).height(row / 2), contentAlignment = Alignment.Center) {

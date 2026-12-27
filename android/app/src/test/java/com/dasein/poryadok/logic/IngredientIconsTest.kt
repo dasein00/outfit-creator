@@ -20,7 +20,7 @@ class IngredientIconsTest {
 
     @Test fun ingredientsArePackaged() {
         val folder = File("src/main/assets/dishes/ingredients")
-        assertTrue(folder.listFiles()!!.size >= 343)
+        assertTrue(folder.listFiles()!!.size >= 375)
         File("src/main/assets/recipes/ingredients.tsv").readLines().drop(1).forEach {
             val name = it.split('\t')[1]
             val key = IngredientIcons.find(name) ?: return@forEach
