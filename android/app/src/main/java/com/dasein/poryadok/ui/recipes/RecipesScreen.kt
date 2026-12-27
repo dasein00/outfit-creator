@@ -370,7 +370,9 @@ private fun Catalog(nav: NavHostController, book: RecipeBook, only: String = ALL
             // «+ Рецепт» — плавающая кнопка внизу, здесь не дублируется. «Создать меню» — в подразделе «Меню».
             // «Что приготовить» — в начале списка и уезжает вместе с ним при прокрутке.
             OutlinedButton(onClick = { nav.navigate(WHAT_TO_COOK_ROUTE) }, Modifier.fillMaxWidth()) { Text("Что приготовить из того, что есть дома?") }
-            if (only == MINE) { Gap(8.dp); RecipeShareButtons(source.sortedByDescending { it.createdAt }) }
+            if (only == MINE) { Gap(8.dp); RecipeShareButtons(source.sortedByDescending { it.createdAt })
+                MissingIngredientIcons(book)
+            }
             Gap(4.dp)
         }
         item {
@@ -620,4 +622,47 @@ private fun prepKindMatches(kind: String, r: Recipe): Boolean {
 /** Последние настройки для каталога — чтобы при возврате на экран не ждать их загрузки. */
 private object CatalogMemory {
     var settings: com.dasein.poryadok.data.Settings? = null
+}
+
+@Composable
+private fun MissingIngredientIcons(book: RecipeBook) {
+    var show by rememberSaveable { mutableStateOf(false) }
+    TextButton(onClick = { show = true }) { Text("Ингредиенты без иконок") }
+    if (!show) return
+    var mine by rememberSaveable { mutableStateOf(true) }
+    val products by observe(emptyList()) { Graph.extra.products() }
+    val ctx = LocalContext.current
+    val names = remember(book, products, mine) {
+        val assigned = products.filterNot { it.icon.isNullOrBlank() }.mapTo(hashSetOf()) { Fridge.norm(it.name) }
+        book.recipes.asSequence().filter { !mine || it.custom }
+            .flatMap { book.ingredients[it.id].orEmpty().asSequence() }
+            .map { it.name.trim() }.filter { it.isNotBlank() }
+            .distinctBy { Fridge.norm(it) }
+            .filter { Fridge.norm(it) !in assigned && com.dasein.poryadok.logic.IngredientIcons.find(it) == null }
+            .sortedBy { Fridge.norm(it) }.toList()
+    }
+    AlertDialog(
+        onDismissRequest = { show = false },
+        title = { Text("Без отдельных иконок · ${names.size}") },
+        text = {
+            Column {
+                Text(if (mine) "Мои рецепты" else "Все рецепты без архива")
+                TextButton(onClick = { mine = !mine }) {
+                    Text(if (mine) "Показать все рецепты" else "Только мои рецепты")
+                }
+                if (names.isEmpty()) Text("В выбранных рецептах таких ингредиентов нет.")
+                else LazyColumn(Modifier.weight(1f, fill = false)) {
+                    items(names) { Text(it, modifier = Modifier.padding(vertical = 4.dp)) }
+                }
+            }
+        },
+        dismissButton = {
+            if (names.isNotEmpty()) TextButton(onClick = {
+                ctx.getSystemService(android.content.ClipboardManager::class.java)
+                    .setPrimaryClip(android.content.ClipData.newPlainText("Ингредиенты", names.joinToString("\n")))
+                android.widget.Toast.makeText(ctx, "Список скопирован", android.widget.Toast.LENGTH_SHORT).show()
+            }) { Text("Скопировать") }
+        },
+        confirmButton = { TextButton(onClick = { show = false }) { Text("Закрыть") } },
+    )
 }
