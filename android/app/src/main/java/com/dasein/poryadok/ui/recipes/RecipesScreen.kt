@@ -112,7 +112,7 @@ fun RecipesScreen(nav: NavHostController, initialTab: Int, initialMode: Int, emb
         title = "Рецепты",
         onBack = if (embedded) null else ({ nav.popBackStack() }),
         actions = {
-            IconAction("ui:salad", "Холодильник и подбор блюд") { nav.navigate(Routes.FRIDGE) }
+            IconAction("ui:fridge", "Холодильник и подбор блюд") { nav.navigate(Routes.FRIDGE) }
             IconAction(Ic.cart, "Список покупок") { nav.navigate(Routes.SHOPPING) }
             IconAction("food/22", "История готовки") { nav.navigate(Routes.COOK_HISTORY) }
             IconAction("food/28", "Шаблоны меню") { nav.navigate(Routes.PRESETS) }

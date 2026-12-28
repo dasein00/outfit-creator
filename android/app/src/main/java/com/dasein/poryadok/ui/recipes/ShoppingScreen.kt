@@ -17,7 +17,6 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.*
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.layout.*
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -82,14 +81,11 @@ fun ShoppingScreen(nav: NavHostController) {
     var edit by remember { mutableStateOf<ShoppingItem?>(null) }
     var generate by remember { mutableStateOf(false) }
     var clear by remember { mutableStateOf(false) }
-    val config = LocalConfiguration.current
-    val compact = config.screenWidthDp / config.fontScale < 360f
     fun openFridge() {
         if (!nav.popBackStack(Routes.FRIDGE, false)) nav.navigate(Routes.FRIDGE)
     }
     Screen("Покупки", onBack = { nav.popBackStack() }, actions = {
-        if (compact) IconAction("ui:salad", "Холодильник") { openFridge() }
-        else KitchenAction("Холодильник") { openFridge() }
+        IconAction("ui:fridge", "Холодильник") { openFridge() }
         if (items.orEmpty().any { it.bought }) IconAction(Ic.trash,"Убрать купленное") { clear = true }
     }) { pad ->
         ShoppingList(items, Modifier.padding(pad), onEdit = { edit = it }, onGenerate = { generate = true },

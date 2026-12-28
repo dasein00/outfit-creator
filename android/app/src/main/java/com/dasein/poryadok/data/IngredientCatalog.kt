@@ -1,12 +1,25 @@
 package com.dasein.poryadok.data
 
 import com.dasein.poryadok.logic.Fridge
+import com.dasein.poryadok.logic.IngredientIcons
 
 /**
  * Russian names and shopping groups for USDA FoodData Central, SR Legacy (April 2018).
  * https://fdc.nal.usda.gov/download-datasets/ — values per 100 g, keyed by FDC ID.
  */
 internal object IngredientCatalog {
+    /** Run after the recipe and USDA seeds. Keep edited names, photos and nutritional values. */
+    fun missingIllustrated(saved: Collection<FoodProduct>): List<FoodProduct> {
+        val represented = saved.mapNotNullTo(hashSetOf()) { IngredientIcons.find(it.name) }
+        val seeds = saved.mapNotNullTo(hashSetOf()) { it.seedKey }
+        return IngredientIcons.products.mapNotNull { (icon, name) ->
+            val key = "astra:" + icon.substringAfterLast('/')
+            if (icon in represented || key in seeds) return@mapNotNull null
+            val category = if (name.startsWith("Чебуп")) "Заморозка" else Kitchen.category(name)
+            FoodProduct(seedKey = key, name = name, category = category, icon = icon)
+        }
+    }
+
     fun additions(lines: Sequence<String>, saved: Collection<FoodProduct>): List<FoodProduct> {
         val keys = saved.mapNotNullTo(HashSet()) { it.seedKey }
         val names = saved.mapTo(HashSet()) { Fridge.norm(it.name) }

@@ -102,7 +102,7 @@ object Glyphs {
         "v_film", "v_pot", "v_pulse", "v_plan", "v_bookopen", "v_steps", "v_weight", "v_mountain", "v_spark", "v_chart",
         "home", "calendar", "check", "stats", "pie", "grid", "search", "settings", "flame", "target", "timer", "salad",
         "scale", "dumbbell", "smile", "moon", "drop", "notebook", "trophy", "hanger", "wheel", "review", "bell", "sliders",
-        "wallet", "coins", "bank", "card", "receipt", "leaves", "heart", "people", "cart", "globe", "pin", "map", "camera",
+        "wallet", "coins", "bank", "card", "receipt", "leaves", "heart", "people", "cart", "fridge", "globe", "pin", "map", "camera",
         "image", "document", "folder", "sun", "rain", "thermo", "book", "bulb", "cap", "gift", "trash",
     )
 
@@ -146,13 +146,13 @@ object Glyphs {
     val MOOD_TAGS = linkedMapOf(
         "Работа" to "cal/29", "Семья" to "cal/33", "Друзья" to "train/37", "Свидание" to "fest/09", "Спорт" to "sport/00",
         "Прогулка" to "sport/06", "Выспался" to "sleep/01", "Не выспался" to "sleep/02", "Вкусно поел" to "fest/29",
-        "Учёба" to "fest/15", "Хобби" to "habit/14", "Отдых" to "habit/07", "Поездка" to "cal/35", "Покупки" to "fest/20",
+        "Учёба" to "fest/15", "Хобби" to "habit/14", "Отдых" to "habit/07", "Поездка" to "cal/35", "Покупки" to "ui:cart",
         "Болезнь" to "sport/32", "Стресс" to "sleep/19", "Погода" to "cal/43",
     )
 
     /** Эмодзи прежних версий → иконка. */
     private val LEGACY = mapOf(
-        "🛒" to "food/24", "☕" to "fest/29", "🚕" to "ui:map", "🏠" to "ui:home", "📱" to "ui:globe", "💊" to "sport/18",
+        "🛒" to "ui:cart", "☕" to "fest/29", "🚕" to "ui:map", "🏠" to "ui:home", "📱" to "ui:globe", "💊" to "sport/18",
         "👕" to "ui:hanger", "🎬" to "habit/01", "🎁" to "fest/01", "📚" to "habit/11", "🏋️" to "sport/15", "🏋" to "sport/15",
         "💅" to "fest/12", "✈️" to "cal/35", "✈" to "cal/35", "🔁" to "sport/34", "📦" to "ui:grid", "💼" to "cal/29",
         "💻" to "ui:card", "💸" to "ui:receipt", "💰" to "ui:wallet", "💳" to "ui:card", "💵" to "ui:coins", "📒" to "ui:notebook",
@@ -247,7 +247,7 @@ internal fun GlyphRaw(key: String, editKey: String?, size: Dp = 24.dp, modifier0
     val ver = com.dasein.poryadok.system.IconSets.version.intValue
     val ctx0 = LocalContext.current
     val edited = remember(key, ver) { com.dasein.poryadok.system.IconSets.isEdited(ctx0, key) }
-    if (isEclipse && !edited && !key.startsWith("dish/") && !key.startsWith("/") && EclipseSymbols.path(key) != null) {
+    if ((isEclipse || key == "ui:cart" || key == "ui:fridge") && !edited && !key.startsWith("dish/") && !key.startsWith("/") && EclipseSymbols.path(key) != null) {
         val m = modifier.size(if (badge == true) size * 1.45f else size).alpha(if (dimmed) .5f else 1f)
         val ink = androidx.compose.material3.LocalContentColor.current
         EclipseSymbol(key, if (badge == true) m.padding(size * .225f) else m, ink)

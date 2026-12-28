@@ -530,7 +530,10 @@ fun ProductPickerDialog(onDismiss: () -> Unit, onPick: ((FoodProduct) -> Unit)? 
                             HGap(8.dp)
                             Column(Modifier.weight(1f)) {
                                 Text(p.name, fontSize = 14.sp)
-                                Text("${p.category} · ${p.kcal.roundToInt()} ккал", fontSize = 11.sp, color = extra.dim)
+                                val info = if (p.seedKey?.startsWith("astra:") == true && p.kcal == 0.0 &&
+                                    p.protein == 0.0 && p.fat == 0.0 && p.carbs == 0.0) "КБЖУ не указаны"
+                                else "${p.kcal.roundToInt()} ккал"
+                                Text("${p.category} · $info", fontSize = 11.sp, color = extra.dim)
                             }
                             IconAction(Ic.sliders, "Изменить ${p.name}") { edit = p }
                         }

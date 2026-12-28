@@ -121,12 +121,23 @@ object Kitchen {
         shelf(name, category).takeIf { it >= CABINET } ?: 3
 
     fun suggestions(query: String, products: List<FoodProduct>): List<FoodProduct> {
-        val key = Fridge.norm(query)
+        val key = Fridge.norm(query).replace("чебупелл", "чебупел")
         if (key.isEmpty()) return emptyList()
         val words = key.split(' ').filter(String::isNotEmpty)
+        // A catalog entry can have a shorter name than the package (e.g. «Сахарная пудра Haas»).
+        val illustrated = com.dasein.poryadok.logic.IngredientIcons
+        val matchingIcons = illustrated.products.filterValues { label ->
+            val normalized = Fridge.norm(label)
+            words.all { it in normalized }
+        }.keys
         return products.mapNotNull { product ->
-            val n = Fridge.norm(product.name)
-            if (words.all { it in n }) (!n.startsWith(key) to product) else null
+            val n = Fridge.norm(product.name).replace("чебупелл", "чебупел")
+            when {
+                n.startsWith(key) -> 0 to product
+                words.all { it in n } -> 1 to product
+                matchingIcons.isNotEmpty() && illustrated.find(n) in matchingIcons -> 2 to product
+                else -> null
+            }
         }.sortedWith(compareBy({ it.first }, { it.second.name.length }, { it.second.name })).map { it.second }
     }
 

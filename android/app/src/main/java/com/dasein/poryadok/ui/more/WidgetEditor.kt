@@ -10,6 +10,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -100,10 +102,18 @@ private val SWATCHES = listOf(
 
 /** Настройка виджета на рабочем столе: что показывать, в каком виде, цвета, подписи и размеры. Предпросмотр обновляется сразу. */
 @Composable
-fun WidgetEditorScreen(nav: NavHostController) {
+fun WidgetEditorScreen(nav: NavHostController, exit: androidx.compose.runtime.MutableState<(() -> Unit)?>) {
     val ctx = LocalContext.current
     val extra = LocalExtra.current
-    var cfg by remember { mutableStateOf(WidgetPrefs.load(ctx)) }
+    var saved by remember { mutableStateOf(WidgetPrefs.load(ctx)) }
+    val draftSaver = remember {
+        androidx.compose.runtime.saveable.Saver<WidgetConfig, String>(
+            save = { kotlinx.serialization.json.Json.encodeToString(WidgetConfig.serializer(), it) },
+            restore = { kotlinx.serialization.json.Json.decodeFromString(WidgetConfig.serializer(), it) },
+        )
+    }
+    var cfg by androidx.compose.runtime.saveable.rememberSaveable(stateSaver = draftSaver) { mutableStateOf(saved) }
+    val dirty = cfg != saved
     var sizeIdx by remember { mutableStateOf(0) }
     var editBlock by remember { mutableStateOf<Int?>(null) }
     val model by produceState<WidgetModel?>(null, cfg) { value = withContext(Dispatchers.IO) { runCatching { WidgetModels.load(ctx, cfg) }.getOrNull() } }
@@ -112,21 +122,35 @@ fun WidgetEditorScreen(nav: NavHostController) {
     val past = remember { mutableStateListOf<WidgetConfig>() }
     val future = remember { mutableStateListOf<WidgetConfig>() }
 
-    fun apply(c: WidgetConfig) {
-        cfg = c
-        WidgetPrefs.save(ctx, c)
-        io { Widgets.refresh(ctx) }
+    fun saveDraft() {
+        WidgetPrefs.save(ctx, cfg)
+        saved = cfg
+        io { Widgets.refresh(ctx.applicationContext) }
+    }
+    fun requestBack() { exit.value = { nav.popBackStack() } }
+    androidx.activity.compose.BackHandler(enabled = dirty) { requestBack() }
+    exit.value?.let { action ->
+        fun leave() {
+            exit.value = null
+            action()
+        }
+        if (!dirty) androidx.compose.runtime.LaunchedEffect(action) { leave() }
+        else com.dasein.poryadok.ui.common.SaveChangesDialog(
+            onSave = { saveDraft(); leave() },
+            onDiscard = { cfg = saved; past.clear(); future.clear(); leave() },
+            onCancel = { exit.value = null },
+        )
     }
 
     fun update(c: WidgetConfig) {
         if (c == cfg) return
         past.add(cfg); if (past.size > 60) past.removeAt(0)
         future.clear()
-        apply(c)
+        cfg = c
     }
 
-    fun undo() { if (past.isNotEmpty()) { future.add(cfg); apply(past.removeAt(past.lastIndex)) } }
-    fun redo() { if (future.isNotEmpty()) { past.add(cfg); apply(future.removeAt(future.lastIndex)) } }
+    fun undo() { if (past.isNotEmpty()) { future.add(cfg); cfg = past.removeAt(past.lastIndex) } }
+    fun redo() { if (future.isNotEmpty()) { past.add(cfg); cfg = future.removeAt(future.lastIndex) } }
     val scroll = rememberScrollState()
     val scope = androidx.compose.runtime.rememberCoroutineScope()
 
@@ -135,7 +159,7 @@ fun WidgetEditorScreen(nav: NavHostController) {
     }
 
     Screen(
-        "Виджет на рабочем столе", onBack = { nav.popBackStack(); Unit },
+        "Виджет", onBack = { requestBack() },
         actions = {
             IconButton(onClick = { undo() }, enabled = past.isNotEmpty()) { Icon(Icons.AutoMirrored.Filled.Undo, "Отменить действие") }
             IconButton(onClick = { redo() }, enabled = future.isNotEmpty()) { Icon(Icons.AutoMirrored.Filled.Redo, "Вернуть отменённое") }
@@ -152,6 +176,9 @@ fun WidgetEditorScreen(nav: NavHostController) {
                     Box(Modifier.size((w * sc).dp, (h * sc).dp), contentAlignment = Alignment.Center) {
                         Box(Modifier.requiredSize(w.dp, h.dp).graphicsLayer(scaleX = sc, scaleY = sc)) { model?.let { WidgetPreview(it, w, h) } }
                     }
+                }
+                TextButton(onClick = { saveDraft() }, enabled = dirty, modifier = Modifier.fillMaxWidth()) {
+                    Text(btnLabel(if (dirty) "Сохранить изменения" else "Изменения сохранены"))
                 }
                 Gap(6.dp)
             }
@@ -181,7 +208,7 @@ fun WidgetEditorScreen(nav: NavHostController) {
             }
             Hint(
                 "widget_help",
-                "Изменения сразу применяются к виджету. Чтобы добавить виджет: удерживайте палец на пустом месте рабочего стола → «Виджеты» → DASEIN. Размер меняется, если подержать виджет и потянуть за рамку.",
+                "Предпросмотр обновляется сразу. На рабочем столе изменения появятся после сохранения. Чтобы добавить виджет: удерживайте палец на пустом месте рабочего стола → «Виджеты» → DASEIN. Размер меняется, если подержать виджет и потянуть за рамку.",
                 title = "Как добавить виджет",
             )
             val mgr = remember { AppWidgetManager.getInstance(ctx) }
@@ -192,7 +219,20 @@ fun WidgetEditorScreen(nav: NavHostController) {
             }
 
             SectionTitle("Тема")
-            Segments(listOf(0 to "Тёмная", 1 to "Светлая", 2 to "Прозрачная"), cfg.theme, { update(cfg.copy(theme = it)) })
+            FlowRow(Modifier.fillMaxWidth().selectableGroup(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                val colors = MaterialTheme.colorScheme
+                listOf("Тёмная", "Светлая", "Прозрачная").forEachIndexed { index, label ->
+                    val selected = index == cfg.theme
+                    Text(label, Modifier.clip(CircleShape)
+                        .background(if (selected) colors.primary else colors.surfaceVariant)
+                        .selectable(selected, role = androidx.compose.ui.semantics.Role.RadioButton) {
+                            update(cfg.copy(theme = index))
+                        }.padding(horizontal = 12.dp, vertical = 13.dp),
+                        fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                        color = if (selected) colors.onPrimary else colors.onSurfaceVariant)
+                }
+            }
             @Composable
             fun Toggle(title: String, sub: String, on: Boolean, set: (Boolean) -> Unit) {
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { set(!on) }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {

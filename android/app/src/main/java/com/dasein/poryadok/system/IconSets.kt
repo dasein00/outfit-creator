@@ -67,7 +67,8 @@ object IconSets {
 
     /** Встроенная картинка как в приложении, без правок. */
     fun builtinSource(ctx: Context, key: String): Bitmap? = runCatching {
-        if (key.startsWith("ui:")) android.graphics.BitmapFactory.decodeResource(ctx.resources, com.dasein.poryadok.ui.common.Ic.byName(key.removePrefix("ui:")))
+        if (key.startsWith("ui:")) com.dasein.poryadok.ui.common.EclipseSymbols.kitchenBitmap(key)
+            ?: android.graphics.BitmapFactory.decodeResource(ctx.resources, com.dasein.poryadok.ui.common.Ic.byName(key.removePrefix("ui:")))
         else ctx.assets.open(com.dasein.poryadok.ui.common.Glyphs.assetPath(key)).use { android.graphics.BitmapFactory.decodeStream(it) }
     }.getOrNull()
 

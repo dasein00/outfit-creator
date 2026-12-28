@@ -66,6 +66,8 @@ object RecipeRepo {
                 IngredientCatalog.additions(it, saved + ids.values)
             }
             if (additions.isNotEmpty()) x.putProducts(additions)
+            val illustrated = IngredientCatalog.missingIllustrated(saved + ids.values + additions)
+            if (illustrated.isNotEmpty()) x.putProducts(illustrated)
         }
         // Иллюстрации для встроенных рецептов, добавленных до их появления.
         val images = seed.recipes.associate { it.key to it.image }

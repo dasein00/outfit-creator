@@ -250,21 +250,27 @@ fun AppRoot(settings: Settings, deepLink: MutableState<String?>) {
     }.takeIf { it >= 0 } ?: barTabs.indexOfFirst { it.base == current }
     val showBar = activeIndex >= 0
 
+    val widgetExit = remember { mutableStateOf<(() -> Unit)?>(null) }
+    fun navigateFromSection(action: () -> Unit) {
+        if (current == Routes.WIDGET_EDITOR) widgetExit.value = action else action()
+    }
     LaunchedEffect(deepLink.value) {
         val link = deepLink.value ?: return@LaunchedEffect
         deepLink.value = null
         // Старые виджеты и напоминания могут вести на удалённый экран (например, «focus») — тогда открываем «Главное».
-        try {
-            when {
-                '?' !in link && tabs.any { it.route == link } -> nav.openTab(link)
-                tabs.any { it.route == link.substringBefore('?') } -> nav.navigate(link) {
-                    popUpTo(nav.graph.findStartDestination().id)
-                    launchSingleTop = true
+        navigateFromSection {
+            try {
+                when {
+                    '?' !in link && tabs.any { it.route == link } -> nav.openTab(link)
+                    tabs.any { it.route == link.substringBefore('?') } -> nav.navigate(link) {
+                        popUpTo(nav.graph.findStartDestination().id)
+                        launchSingleTop = true
+                    }
+                    else -> nav.navigate(link)
                 }
-                else -> nav.navigate(link)
+            } catch (_: IllegalArgumentException) {
+                nav.openTab(Routes.TODAY)
             }
-        } catch (_: IllegalArgumentException) {
-            nav.openTab(Routes.TODAY)
         }
     }
 
@@ -300,7 +306,7 @@ fun AppRoot(settings: Settings, deepLink: MutableState<String?>) {
     }
     SidebarHost(current, navigate = { route ->
         // Сохраняем предыдущий экран в стеке, включая несохранённые формы.
-        if (route != current) nav.navigate(route) { launchSingleTop = '?' !in route }
+        if (route != current) navigateFromSection { nav.navigate(route) { launchSingleTop = '?' !in route } }
     }) {
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).onSizeChanged { rootH = it.height }.editorModeHold()) {
         // Полоса режима редактора — сверху, подальше от системных кнопок Android внизу.
@@ -312,7 +318,7 @@ fun AppRoot(settings: Settings, deepLink: MutableState<String?>) {
         val floating = showBar && capsule && (tabs.any { it.route == current } || current == Routes.CALENDAR)
         val shift = if (floating && androidx.compose.foundation.layout.WindowInsets.ime.getBottom(density) == 0) barShift(barScroll) else null
         var editTab by remember { mutableStateOf<Pair<Int, Tab>?>(null) }
-        val selectTab: (Int) -> Unit = { nav.openTab(barTabs[it].route) }
+        val selectTab: (Int) -> Unit = { navigateFromSection { nav.openTab(barTabs[it].route) } }
         val edit: (Int) -> Unit = { editTab = it to barTabs[it] }
         Box(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
         CompositionLocalProvider(LocalCapsule provides shift) {
@@ -420,7 +426,7 @@ fun AppRoot(settings: Settings, deepLink: MutableState<String?>) {
                 com.dasein.poryadok.ui.calendar.HolidayScreen(nav, it.arguments?.getString("id") ?: "")
             }
             composable(Routes.BODY_SCIENCE) { com.dasein.poryadok.ui.health.BodyDetailScreen(nav, 0L, initialTab = 1) }
-            composable(Routes.WIDGET_EDITOR) { com.dasein.poryadok.ui.more.WidgetEditorScreen(nav) }
+            composable(Routes.WIDGET_EDITOR) { com.dasein.poryadok.ui.more.WidgetEditorScreen(nav, widgetExit) }
             composable(Routes.WEATHER) { com.dasein.poryadok.ui.weather.WeatherScreen(nav) }
             composable(Routes.SMALL_TALK) { com.dasein.poryadok.ui.talk.SmallTalkScreen(nav) }
             composable(com.dasein.poryadok.ui.more.AI_CHAT_ROUTE) { com.dasein.poryadok.ui.more.AiChatScreen(nav) }
