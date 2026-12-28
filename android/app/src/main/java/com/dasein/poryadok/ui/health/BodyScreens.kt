@@ -414,7 +414,7 @@ fun TrendChart(points: List<Pair<Long, Double>>, monthLabels: Boolean, modifier:
     // Крайние точки отодвинуты от краёв, чтобы кружки и подписи значений и дат помещались целиком.
     val insetPx = with(density) { 18.dp.toPx() }
     val leftPx = axisPx + insetPx
-    val maxScale = if (zoomable && points.size >= 4) (points.size / 3f).coerceAtLeast(1f) else 1f
+    val maxScale = if (points.size >= 4) (points.size / if (zoomable) 3f else 4f).coerceAtLeast(1f) else 1f
     val gestures = Modifier.chartGestures(z, points.size, leftPx, maxScale, with(density) { 8.dp.toPx() } + insetPx) { o ->
         if (points.isEmpty()) -1
         else points.indices.minBy { i -> abs(z.x(leftPx, if (points.size == 1) .5f else i / (points.size - 1f)) - o.x) }

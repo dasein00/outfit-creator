@@ -6,6 +6,7 @@ import com.dasein.poryadok.ui.common.chartGestures
 import com.dasein.poryadok.ui.common.rememberChartZoom
 import com.dasein.poryadok.ui.common.trendArea
 import androidx.compose.foundation.Canvas
+import androidx.compose.ui.graphics.drawscope.clipRect
 import com.dasein.poryadok.ui.common.btnLabel
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -115,8 +116,8 @@ private fun AreaChart(points: List<Pair<Long, Double>>, digits: Int, color: Colo
     val z = rememberChartZoom(points)
     val ink = MaterialTheme.colorScheme.onSurface
     val left = with(androidx.compose.ui.platform.LocalDensity.current) { 34.dp.toPx() }
-    Canvas(modifier.fillMaxWidth().height(180.dp).chartGestures(z, points, left, 1f, with(androidx.compose.ui.platform.LocalDensity.current) { 10.dp.toPx() }) { pos ->
-        Math.round((pos.x - left) / z.width * points.lastIndex).coerceIn(0, points.lastIndex)
+    Canvas(modifier.fillMaxWidth().height(180.dp).chartGestures(z, points, left, (points.size / 4f).coerceAtLeast(1f), with(androidx.compose.ui.platform.LocalDensity.current) { 10.dp.toPx() }) { pos ->
+        Math.round((pos.x - left + z.shift) / (z.width * z.scale) * points.lastIndex).coerceIn(0, points.lastIndex)
     }) {
         val right = 10.dp.toPx()
         val top = 48.dp.toPx()
@@ -130,7 +131,7 @@ private fun AreaChart(points: List<Pair<Long, Double>>, digits: Int, color: Colo
         lo -= span * 0.35
         hi += span * 0.35
         if (vs.min() >= 0 && lo < 0) lo = 0.0
-        fun x(i: Int) = left + if (points.size == 1) w / 2 else w * i / (points.size - 1)
+        fun x(i: Int) = z.x(left, if (points.size == 1) .5f else i / (points.size - 1f))
         fun y(v: Double) = top + h * (1 - ((v - lo) / (hi - lo))).toFloat()
 
         // Сетка: три пунктирные линии с подписями.
@@ -141,14 +142,15 @@ private fun AreaChart(points: List<Pair<Long, Double>>, digits: Int, color: Colo
             drawText(t, topLeft = Offset(left - t.size.width - 4.dp.toPx(), yy - t.size.height / 2))
         }
 
-        trendArea(points.mapIndexed { i, point -> Offset(x(i), y(point.second)) }, top + h, color)
-        points.forEachIndexed { i, (_, v) ->
-            if (com.dasein.poryadok.ui.theme.Holiday.active) chartDot(color, 4.dp.toPx(), Offset(x(i), y(v)), i) else {
-                drawCircle(bg, 4.dp.toPx(), Offset(x(i), y(v)))
-                drawCircle(color, 4.dp.toPx(), Offset(x(i), y(v)), style = Stroke(2.dp.toPx()))
+        clipRect(left, 0f, left + w, size.height) {
+            trendArea(points.mapIndexed { i, point -> Offset(x(i), y(point.second)) }, top + h, color)
+            points.forEachIndexed { i, (_, v) ->
+                if (com.dasein.poryadok.ui.theme.Holiday.active) chartDot(color, 4.dp.toPx(), Offset(x(i), y(v)), i) else {
+                    drawCircle(bg, 4.dp.toPx(), Offset(x(i), y(v)))
+                    drawCircle(color, 4.dp.toPx(), Offset(x(i), y(v)), style = Stroke(2.dp.toPx()))
+                }
             }
         }
-
         points.getOrNull(z.selected)?.let { (day, value) ->
             chartBubble(measurer, Dates.short(day) + " · " + fmt(value, digits), Offset(x(z.selected), y(value)),
                 ink, bg, z, top + h, color) { i ->
@@ -157,10 +159,11 @@ private fun AreaChart(points: List<Pair<Long, Double>>, digits: Int, color: Colo
             return@Canvas
         }
         // Даты: не больше пяти подписей, чтобы не налезали.
-        val step = maxOf(1, (points.size + 4) / 5)
+        val step = maxOf(1, (points.size / z.scale / 4).toInt())
         points.forEachIndexed { i, (d, _) ->
             if (i % step != 0 && i != points.lastIndex) return@forEachIndexed
             if (i != points.lastIndex && points.lastIndex - i < step && i != 0) return@forEachIndexed
+            if (x(i) !in left..(left + w)) return@forEachIndexed
             val t = measurer.measure(Dates.short(d), label)
             val tx = (x(i) - t.size.width / 2).coerceIn(left - 6.dp.toPx(), size.width - t.size.width.toFloat())
             drawText(t, topLeft = Offset(tx, top + h + 4.dp.toPx()))

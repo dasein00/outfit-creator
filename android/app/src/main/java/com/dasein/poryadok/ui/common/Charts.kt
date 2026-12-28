@@ -1,6 +1,9 @@
 package com.dasein.poryadok.ui.common
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -382,7 +385,8 @@ fun Heatmap(
     modifier: Modifier = Modifier,
 ) {
     val empty = LocalExtra.current.line
-    Canvas(modifier.fillMaxWidth().height(((weeks.coerceAtMost(26)) * 0 + 7 * 15).dp)) {
+    val scroll = rememberScrollState(initial = Int.MAX_VALUE)
+    Canvas(modifier.fillMaxWidth().horizontalScroll(scroll).widthIn(min = (weeks * 15).dp).height(105.dp)) {
         val gap = 3.dp.toPx()
         val cell = ((size.width - gap * (weeks - 1)) / weeks).coerceAtMost((size.height - gap * 6) / 7)
         val lastMonday = com.dasein.poryadok.logic.Dates.weekStart(lastDay)

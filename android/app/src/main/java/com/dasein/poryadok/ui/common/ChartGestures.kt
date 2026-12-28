@@ -34,7 +34,7 @@ import kotlin.math.abs
 
 /**
  * Состояние графика: масштаб по горизонтали, сдвиг и выбранная точка.
- * Два пальца — масштаб и сдвиг, один палец — непрерывный просмотр,
+ * Свайп двигает увеличенный график, удержание ведёт курсор, два пальца меняют масштаб,
  * касание — показать значение, двойное касание — вернуть весь период.
  */
 class ChartZoom {
@@ -44,6 +44,9 @@ class ChartZoom {
     var width by mutableFloatStateOf(1f)
     var selected by mutableIntStateOf(-1)
         private set
+    internal var laidOut = false
+    internal var startAtEnd = true
+    internal var visibleFraction: Float? = null
     internal val dateRoll = DateRoll()
 
     // Независим от номера замера. Изменения между точками требуют только перерисовки.
@@ -84,7 +87,12 @@ fun Modifier.chartGestures(
     return onSizeChanged {
         val width = (it.width - left - right).coerceAtLeast(1f)
         if (width != z.width) {
-            z.shift *= width / z.width
+            if (!z.laidOut) {
+                z.laidOut = true
+                // Leave about two weeks visible on long daily series.
+                z.scale = (z.visibleFraction?.let { 1f / it } ?: (maxScale / 3.5f)).coerceIn(1f, maxScale.coerceIn(1f, 8f))
+                z.shift = if (z.startAtEnd) width * (z.scale - 1f) else 0f
+            } else z.shift *= width / z.width
             z.width = width
             z.clamp()
             z.select(-1)
@@ -104,6 +112,7 @@ fun Modifier.chartGestures(
             }
             follow(down.position)
             var moving = false
+            var pan = false
             var pinch = false
             while (true) {
                 val event = awaitPointerEvent()
@@ -134,12 +143,19 @@ fun Modifier.chartGestures(
                     lastTap = 0L
                     break
                 }
-                if (!moving && delta.getDistance() >= slop) moving = true
+                if (!moving && delta.getDistance() >= slop) {
+                    moving = true
+                    pan = z.scale > 1f && c.uptimeMillis - down.uptimeMillis < viewConfiguration.longPressTimeoutMillis
+                }
                 if (moving) {
                     c.consume()
                     lastTap = 0L
                 }
-                follow(c.position)
+                if (pan) {
+                    z.shift -= c.position.x - c.previousPosition.x
+                    z.clamp()
+                    follow(Offset(left + z.width / 2f, c.position.y))
+                } else follow(c.position)
                 if (!c.pressed) {
                     if (!moving) {
                         if (lastTap != 0L && down.uptimeMillis - lastTap <= viewConfiguration.doubleTapTimeoutMillis &&

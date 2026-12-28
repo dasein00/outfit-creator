@@ -1,6 +1,5 @@
 package com.dasein.poryadok.ui.weather
 
-import androidx.compose.ui.graphics.Color
 
 import com.dasein.poryadok.ui.common.MotionMessage
 import android.Manifest
@@ -9,22 +8,15 @@ import com.dasein.poryadok.ui.common.HowTo
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
 import androidx.lifecycle.repeatOnLifecycle
-import com.dasein.poryadok.logic.WeatherHour
 import kotlinx.coroutines.delay
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -226,7 +218,9 @@ fun WeatherScreen(nav: NavHostController) {
         }
     }
     val w = live ?: Weather.cached(ctx)
-    var selected by remember(w) { mutableStateOf<WeatherHour?>(null) }
+    var selected by remember(w) { mutableStateOf<Int?>(null) }
+    var selectedDay by remember(w) { mutableStateOf<Int?>(null) }
+    var selectedMetric by remember(w) { mutableStateOf<String?>(null) }
     Screen(
         if (compact && w != null) "${WeatherLogic.temp(w.now.temp)} · ${WeatherLogic.describe(w.now.code)}" else "Погода",
         onBack = { nav.popBackStack(); Unit },
@@ -258,8 +252,8 @@ fun WeatherScreen(nav: NavHostController) {
                 SectionTitle("По часам")
                 val hourScroll = androidx.compose.runtime.key(w.lat, w.lon) { rememberScrollState() }
                 Row(Modifier.horizontalScroll(hourScroll), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    w.hours.forEach { h ->
-                        Tile(Modifier.width(74.dp), onClick = { selected = h }, padding = 8.dp, caps = false) {
+                    w.hours.forEachIndexed { index, h ->
+                        Tile(Modifier.width(74.dp), onClick = { selected = index }, padding = 8.dp, caps = false) {
                             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text(hm(h.time), fontSize = 12.sp, color = extra.dim)
                                 WeatherIcon(h.code, h.isDay, 34.dp)
@@ -271,28 +265,32 @@ fun WeatherScreen(nav: NavHostController) {
                 }
                 if (w.hours.size > 1) {
                     Gap(8.dp)
-                    HourChart(w.hours)
+                    WeatherPlots(w, history = false)
                 }
             }
             if (w.days.isNotEmpty()) {
                 SectionTitle("По дням")
-                DayRanges(w)
+                DayRanges(w) { selectedDay = it }
             }
             SectionTitle("Условия")
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Metric(Modifier.weight(1f), "Ветер · ${WeatherLogic.windName(n.windDir)}", "${n.windMs.roundToInt()} м/с", "Порывы до ${n.gustMs.roundToInt()} м/с")
-                Metric(Modifier.weight(1f), "Давление", "${WeatherLogic.mmHg(n.pressureHpa)} мм рт. ст.", "${n.pressureHpa.roundToInt()} гПа")
+                Metric(Modifier.weight(1f), { selectedMetric = "Ветер" }, "Ветер · ${WeatherLogic.windName(n.windDir)}", "${n.windMs.roundToInt()} м/с", "Порывы до ${n.gustMs.roundToInt()} м/с")
+                Metric(Modifier.weight(1f), { selectedMetric = "Давление" }, "Давление", "${WeatherLogic.mmHg(n.pressureHpa)} мм рт. ст.", "${n.pressureHpa.roundToInt()} гПа")
             }
             Gap(8.dp)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Metric(Modifier.weight(1f), "Влажность", "${n.humidity}%")
-                Metric(Modifier.weight(1f), "Облачность", "${n.cloud}%")
+                Metric(Modifier.weight(1f), { selectedMetric = "Влажность" }, "Влажность", "${n.humidity}%")
+                Metric(Modifier.weight(1f), { selectedMetric = "Облачность" }, "Облачность", "${n.cloud}%")
+            }
+            n.visibilityM?.let { meters ->
+                Gap(8.dp)
+                Metric(Modifier.fillMaxWidth(), { selectedMetric = "Видимость" }, "Видимость", "%.1f км".format(meters / 1000))
             }
             today?.let { d ->
                 Gap(8.dp)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Metric(Modifier.weight(1f), "Осадки за день", "${d.pop}%", "${"%.1f".format(d.precipMm)} мм")
-                    Metric(Modifier.weight(1f), "УФ-индекс", "%.1f".format(d.uv), when {
+                    Metric(Modifier.weight(1f), { selectedMetric = "Осадки" }, "Осадки за день", "${d.pop}%", "${"%.1f".format(d.precipMm)} мм")
+                    Metric(Modifier.weight(1f), { selectedMetric = "УФ" }, "УФ-индекс", "%.1f".format(d.uv), when {
                         d.uv >= 8 -> "Очень высокий"
                         d.uv >= 6 -> "Высокий"
                         d.uv >= 3 -> "Умеренный"
@@ -301,36 +299,20 @@ fun WeatherScreen(nav: NavHostController) {
                 }
                 Gap(8.dp)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Metric(Modifier.weight(1f), "Восход", hm(d.sunrise).takeIf { ':' in it } ?: "—")
-                    Metric(Modifier.weight(1f), "Закат", hm(d.sunset).takeIf { ':' in it } ?: "—")
+                    Metric(Modifier.weight(1f), { selectedDay = 0 }, "Восход", hm(d.sunrise).takeIf { ':' in it } ?: "—")
+                    Metric(Modifier.weight(1f), { selectedDay = 0 }, "Закат", hm(d.sunset).takeIf { ':' in it } ?: "—")
                 }
             }
-            if (w.history.isNotEmpty()) WeatherHistory(w)
+            WeatherPlots(w, history = true)
             Text("Прогноз Open-Meteo · Время указано для места прогноза. Фоновое обновление раз в час.",
                 fontSize = 11.sp, color = extra.dim, modifier = Modifier.padding(vertical = 16.dp))
             HowTo("weather")
         }
     }
-    selected?.let { h ->
-        AlertDialog(
-            onDismissRequest = { selected = null },
-            title = { Text("${dayName(h.time.substringBefore('T'))} · ${hm(h.time)}") },
-            text = {
-                Column(Modifier.verticalScroll(rememberScrollState())) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        WeatherIcon(h.code, h.isDay, 48.dp)
-                        HGap(10.dp)
-                        Text("${WeatherLogic.temp(h.temp)} · ${WeatherLogic.describe(h.code)}", fontWeight = FontWeight.Medium)
-                    }
-                    h.feels?.let { Param("Ощущается как", WeatherLogic.temp(it), null) }
-                    Param("Осадки", "${h.pop}%", h.precipMm?.let { "%.1f мм".format(it) })
-                    h.windMs?.let { Param("Ветер", "${it.roundToInt()} м/с", h.gustMs?.let { gust -> "Порывы до ${gust.roundToInt()} м/с" }) }
-                    h.humidity?.let { Param("Влажность", "$it%", null) }
-                    h.cloud?.let { Param("Облачность", "$it%", null) }
-                }
-            },
-            confirmButton = { TextButton(onClick = { selected = null }) { Text(btnLabel("Закрыть")) } },
-        )
+    if (w != null) {
+        selected?.let { index -> ForecastSheet(w, index, hourly = true) { selected = null } }
+        selectedDay?.let { index -> ForecastSheet(w, index, hourly = false) { selectedDay = null } }
+        selectedMetric?.let { name -> WeatherSheet({ selectedMetric = null }) { hide -> WeatherPlots(w, false, true, name, close = hide) } }
     }
     if (pickCity) CityDialog(onDismiss = { pickCity = false }) { p ->
         Weather.setManualPlace(ctx, p)
@@ -341,8 +323,8 @@ fun WeatherScreen(nav: NavHostController) {
 }
 
 @Composable
-private fun Metric(modifier: Modifier, title: String, value: String, detail: String? = null) {
-    Tile(modifier, padding = 12.dp) {
+private fun Metric(modifier: Modifier, open: () -> Unit, title: String, value: String, detail: String? = null) {
+    Tile(modifier, onClick = open, padding = 12.dp) {
         Text(title, fontSize = 13.sp, color = LocalExtra.current.dim)
         Text(value, fontSize = 19.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(vertical = 3.dp))
         if (detail != null) Text(detail, fontSize = 12.sp, color = LocalExtra.current.dim)
@@ -350,97 +332,44 @@ private fun Metric(modifier: Modifier, title: String, value: String, detail: Str
 }
 
 @Composable
-private fun HourChart(hours: List<WeatherHour>) {
-    val accent = MaterialTheme.colorScheme.primary
-    val water = MaterialTheme.colorScheme.tertiary
-    val dim = LocalExtra.current.dim
-    val low = hours.minOf { it.temp }
-    val high = hours.maxOf { it.temp }
-    val ticks = (0..4).map { (hours.lastIndex * it / 4f).roundToInt() }.distinct()
-    Tile(padding = 12.dp) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("Температура", fontSize = 13.sp, color = dim)
-            Text("${WeatherLogic.temp(low)} … ${WeatherLogic.temp(high)}", fontSize = 13.sp, color = accent)
-        }
-        Gap(8.dp)
-        Canvas(Modifier.fillMaxWidth().padding(horizontal = 15.dp).height(104.dp)) {
-            val bottom = size.height * .64f
-            val step = size.width / hours.lastIndex
-            val points = hours.mapIndexed { i, h ->
-                val t = if (high == low) .5f else ((h.temp - low) / (high - low)).toFloat()
-                Offset(step * i, bottom * (.9f - .8f * t))
-            }
-            ticks.forEach { i ->
-                drawLine(dim.copy(alpha = .14f), Offset(i * step, 0f), Offset(i * step, size.height), 1.dp.toPx())
-            }
-            val curve = Path().apply {
-                moveTo(0f, points.first().y)
-                points.zipWithNext { a, b ->
-                    val mid = (a.x + b.x) / 2f
-                    cubicTo(mid, a.y, mid, b.y, b.x, b.y)
-                }
-            }
-            drawPath(curve, accent, style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round))
-            curve.lineTo(size.width, bottom)
-            curve.lineTo(0f, bottom)
-            curve.close()
-            drawPath(curve, Brush.verticalGradient(listOf(accent.copy(alpha = .22f), accent.copy(alpha = 0f)), endY = bottom))
-            ticks.forEach { drawCircle(accent, 3.dp.toPx(), points[it]) }
-            val width = minOf(step * .55f, 6.dp.toPx())
-            hours.forEachIndexed { i, h ->
-                val base = Offset(i * step, size.height - width / 2f)
-                val height = size.height * .28f
-                drawLine(water.copy(alpha = .10f), base, base - Offset(0f, height), width, StrokeCap.Round)
-                if (h.pop > 0) drawLine(water, base, base - Offset(0f, height * h.pop.coerceAtMost(100) / 100f), width, StrokeCap.Round)
-            }
-        }
-        Row(Modifier.fillMaxWidth().padding(top = 5.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-            ticks.forEach { Text(hm(hours[it].time), fontSize = 11.sp, color = dim) }
-        }
-        Text("Вероятность осадков до ${hours.maxOf { it.pop }}%", fontSize = 13.sp, color = water,
-            modifier = Modifier.padding(top = 5.dp))
-    }
-}
-
-@Composable
-private fun DayRanges(data: WeatherData) {
+private fun DayRanges(data: WeatherData, onDay: (Int) -> Unit) {
     val accent = MaterialTheme.colorScheme.primary
     val dim = LocalExtra.current.dim
+    val scope = rememberCoroutineScope()
     val min = data.days.minOf { it.tMin }
     val span = (data.days.maxOf { it.tMax } - min).coerceAtLeast(.1)
     Tile(padding = 12.dp) {
-        data.days.forEach { d ->
-            Row(Modifier.fillMaxWidth().padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.width(80.dp)) {
-                    Text(dayName(d.date), fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                    Text("${d.windMs.roundToInt()} м/с", fontSize = 11.sp, color = dim)
-                }
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    WeatherIcon(d.code, true, 26.dp)
-                    Text("${d.pop}%", fontSize = 11.sp, color = if (d.pop >= 40) accent else dim)
-                }
-                Text(WeatherLogic.temp(d.tMin), Modifier.padding(start = 10.dp), fontSize = 14.sp, color = dim)
-                Canvas(Modifier.weight(1f).padding(horizontal = 10.dp).height(6.dp)) {
-                    val y = size.height / 2
-                    val left = size.width * ((d.tMin - min) / span).toFloat()
-                    val right = size.width * ((d.tMax - min) / span).toFloat()
-                    drawLine(dim.copy(alpha = .16f), Offset(0f, y), Offset(size.width, y), size.height, StrokeCap.Round)
-                    drawLine(accent, Offset(left, y), Offset(right, y), size.height, StrokeCap.Round)
-                }
-                Text(WeatherLogic.temp(d.tMax), fontSize = 14.sp, fontWeight = FontWeight.Medium)
-            }
+        val pager = rememberPagerState { (data.days.size + 6) / 7 }
+        if (pager.pageCount > 1) {
+            com.dasein.poryadok.ui.common.Segments(listOf(0 to "Дни 1–7", 1 to "Дни 8–14"), pager.currentPage, { page ->
+                scope.launch { pager.animateScrollToPage(page) }
+            })
         }
-    }
-}
-
-@Composable
-private fun Param(title: String, value: String, sub: String?) {
-    val extra = LocalExtra.current
-    Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(title, Modifier.weight(1f), color = extra.dim)
-        Column(horizontalAlignment = Alignment.End) {
-            Text(value, fontWeight = FontWeight.SemiBold)
-            if (sub != null) Text(sub, fontSize = 11.sp, color = extra.dim)
+        HorizontalPager(pager, Modifier.fillMaxWidth()) { page ->
+            Column {
+                data.days.drop(page * 7).take(7).forEachIndexed { offset, d ->
+                    val index = page * 7 + offset
+                    Row(Modifier.fillMaxWidth().clickable { onDay(index) }.padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.width(80.dp)) {
+                            Text(dayName(d.date), fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                            Text("${d.windMs.roundToInt()} м/с", fontSize = 11.sp, color = dim)
+                        }
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            WeatherIcon(d.code, true, 26.dp)
+                            Text("${d.pop}%", fontSize = 11.sp, color = if (d.pop >= 40) accent else dim)
+                        }
+                        Text(WeatherLogic.temp(d.tMin), Modifier.padding(start = 10.dp), fontSize = 14.sp, color = dim)
+                        Canvas(Modifier.weight(1f).padding(horizontal = 10.dp).height(6.dp)) {
+                            val y = size.height / 2
+                            val left = size.width * ((d.tMin - min) / span).toFloat()
+                            val right = size.width * ((d.tMax - min) / span).toFloat()
+                            drawLine(dim.copy(alpha = .16f), Offset(0f, y), Offset(size.width, y), size.height, StrokeCap.Round)
+                            drawLine(accent, Offset(left, y), Offset(right, y), size.height, StrokeCap.Round)
+                        }
+                        Text(WeatherLogic.temp(d.tMax), fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                    }
+                }
+            }
         }
     }
 }
@@ -487,48 +416,5 @@ internal fun WeatherActions(locate: () -> Unit, choose: () -> Unit) {
         else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             buttons(Modifier.weight(1f))
         }
-    }
-}
-
-@Composable
-internal fun WeatherHistory(data: WeatherData) {
-    val past = data.history
-    var metric by remember { mutableStateOf(0) }
-    val end = java.time.LocalDate.parse(data.days.firstOrNull()?.date ?: past.last().date).toEpochDay() -
-        if (data.days.isEmpty()) 0 else 1
-    val days = (end - 29..end).toList()
-    val records = past.associateBy { java.time.LocalDate.parse(it.date).toEpochDay() }
-    SectionTitle("Погода за 30 дней")
-    val colors = MaterialTheme.colorScheme
-    val pill = RoundedCornerShape(24.dp)
-    Row(Modifier.fillMaxWidth().background(colors.surfaceVariant, pill).padding(3.dp)) {
-        listOf("°C", "Осадки", "Ветер").forEachIndexed { index, name ->
-            val selected = index == metric
-            Box(Modifier.weight(1f).clip(pill)
-                .background(if (selected) colors.primary else Color.Transparent)
-                .selectable(selected, role = Role.Tab) { metric = index }
-                .heightIn(min = 44.dp), contentAlignment = Alignment.Center) {
-                Text(name, fontSize = 13.sp, color = if (selected) colors.onPrimary else colors.onSurfaceVariant)
-            }
-        }
-    }
-    Gap(10.dp)
-    val values = days.map { day -> records[day]?.let {
-        when (metric) { 0 -> it.tMax; 1 -> it.precipMm; else -> it.windMs }
-    } }
-    val label = listOf("Максимум температуры", "Сумма осадков", "Максимум ветра")[metric]
-    val unit = listOf("°", " мм", " м/с")[metric]
-    fun format(n: Double) = "%.1f".format(n) + unit
-    val valid = values.filterNotNull()
-    if (valid.isEmpty()) return
-    com.dasein.poryadok.ui.common.ActivityMap(days, values, listOf(
-        "Среднее" to format(valid.average()),
-        "Пик" to format(valid.max()),
-        "Всего осадков" to "%.1f мм".format(past.sumOf { it.precipMm }),
-        "С осадками" to "${past.count { it.precipMm > 0 }} из ${past.size}",
-    ), "$label · ярче дни с большим значением. Данные модели Open-Meteo за ${past.size} из 30 полных дней.",
-        listOf(Color(0xFFE59345), Color(0xFF509DE2), Color(0xFF48AD99))[metric]) { i ->
-        val d = records.getValue(days[i])
-        "${WeatherLogic.temp(d.tMin)}…${WeatherLogic.temp(d.tMax)} · ${"%.1f".format(d.precipMm)} мм · ${"%.1f".format(d.windMs)} м/с"
     }
 }

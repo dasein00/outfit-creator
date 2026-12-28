@@ -37,6 +37,7 @@ data class WeatherHour(
     val time: String, val temp: Double, val pop: Int, val code: Int, val isDay: Boolean = true,
     val feels: Double? = null, val humidity: Int? = null, val windMs: Double? = null,
     val gustMs: Double? = null, val precipMm: Double? = null, val cloud: Int? = null,
+    val pressureHpa: Double? = null, val visibilityM: Double? = null, val uv: Double? = null,
 )
 
 @Serializable
@@ -234,6 +235,7 @@ object WeatherLogic {
                 feels = hourly("apparent_temperature", i), humidity = hourly("relative_humidity_2m", i)?.roundToInt(),
                 windMs = hourly("wind_speed_10m", i), gustMs = hourly("wind_gusts_10m", i),
                 precipMm = hourly("precipitation", i), cloud = hourly("cloud_cover", i)?.roundToInt(),
+                pressureHpa = hourly("surface_pressure", i), visibilityM = hourly("visibility", i), uv = hourly("uv_index", i),
             )
         }.toList()
         val d = root["daily"]?.jsonObject ?: JsonObject(emptyMap())
@@ -246,7 +248,7 @@ object WeatherLogic {
             )
         val (pastDays, forward) = dt.indices.partition { start != null && dt.s(it) < start.take(10) }
         val days = forward.map(::day)
-        val history = pastDays.takeLast(30).filter { i ->
+        val history = pastDays.takeLast(90).filter { i ->
             runCatching { java.time.LocalDate.parse(dt.s(i)) }.isSuccess &&
                 listOf("temperature_2m_max", "temperature_2m_min", "precipitation_sum", "wind_speed_10m_max").all {
                     (d.arr(it).getOrNull(i) as? JsonPrimitive)?.doubleOrNull?.isFinite() == true
@@ -261,9 +263,9 @@ object WeatherLogic {
     fun forecastUrl(lat: Double, lon: Double): String =
         "https://api.open-meteo.com/v1/forecast?latitude=${"%.4f".format(java.util.Locale.US, lat)}&longitude=${"%.4f".format(java.util.Locale.US, lon)}" +
             "&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,cloud_cover,pressure_msl,surface_pressure,wind_speed_10m,wind_direction_10m,wind_gusts_10m" +
-            "&hourly=temperature_2m,precipitation_probability,weather_code,is_day,apparent_temperature,relative_humidity_2m,wind_speed_10m,wind_gusts_10m,precipitation,cloud_cover,snow_depth,snowfall,visibility" +
+            "&hourly=temperature_2m,precipitation_probability,weather_code,is_day,apparent_temperature,relative_humidity_2m,wind_speed_10m,wind_gusts_10m,precipitation,cloud_cover,snow_depth,snowfall,visibility,surface_pressure,uv_index" +
             "&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,uv_index_max,precipitation_probability_max,precipitation_sum,wind_speed_10m_max" +
-            "&timezone=auto&past_days=30&forecast_days=14&wind_speed_unit=ms"
+            "&timezone=auto&past_days=90&forecast_days=14&wind_speed_unit=ms"
 
     @Serializable
     data class Place(val name: String, val lat: Double, val lon: Double, val region: String = "", val country: String = "")

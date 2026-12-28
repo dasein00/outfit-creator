@@ -46,44 +46,60 @@ internal fun ActivityMap(
             Gap(10.dp)
         }
         Text(legend, color = extra.dim, fontSize = 12.sp)
-        if (days.size <= 31 && valid.isNotEmpty()) {
+        if (valid.isNotEmpty()) {
             Gap(10.dp)
-            val offset = LocalDate.ofEpochDay(days.first()).dayOfWeek.value - 1
-            Row(Modifier.fillMaxWidth()) {
-                listOf("Пн","Вт","Ср","Чт","Пт","Сб","Вс").forEach {
-                    Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                        Text(it, color = extra.dim, fontSize = 11.sp)
+            val pages = if (days.size <= 31) 1 else (days.size + 29) / 30
+            val pager = key(days.first(), days.last()) { androidx.compose.foundation.pager.rememberPagerState(initialPage = pages - 1) { pages } }
+            val start = if (pages == 1) 0 else pager.currentPage * 30
+            val end = if (pages == 1) days.size else minOf(start + 30, days.size)
+            val selectedIndex = days.indexOf(picked).takeIf { it in start until end && numbers[it] != null }
+                ?: (start until end).lastOrNull { numbers[it] != null } ?: -1
+            if (pages > 1) Text("${Dates.short(days[start])} – ${Dates.short(days[end - 1])}  ·  ${pager.currentPage + 1} / $pages", fontSize = 13.sp)
+            androidx.compose.foundation.pager.HorizontalPager(pager, Modifier.fillMaxWidth(), userScrollEnabled = pages > 1) { page ->
+                val first = if (pages == 1) 0 else page * 30
+                val last = if (pages == 1) days.size else minOf(first + 30, days.size)
+                Column {
+                    val offset = LocalDate.ofEpochDay(days[first]).dayOfWeek.value - 1
+                    Row(Modifier.fillMaxWidth()) {
+                        listOf("Пн","Вт","Ср","Чт","Пт","Сб","Вс").forEach {
+                            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                                Text(it, color = extra.dim, fontSize = 11.sp)
+                            }
+                        }
                     }
-                }
-            }
-            val selectedIndex = days.indexOf(picked).takeIf { it >= 0 && numbers[it] != null }
-                ?: numbers.indexOfLast { it != null }
-            repeat((days.size + offset + 6) / 7) { week ->
-                Row(Modifier.fillMaxWidth()) {
-                    repeat(7) { col ->
-                        val i = week * 7 + col - offset
-                        val value = numbers.getOrNull(i)
-                        val shape = RoundedCornerShape(9.dp)
-                        val active = i == selectedIndex
-                        val intensity = if (value == null) 0f else if (high == low) .18f
-                            else .12f + .88f * ((value - low) / (high - low)).toFloat()
-                        val fill = lerp(extra.card, tint, intensity)
-                        Box(Modifier.weight(1f).padding(2.dp).heightIn(min = 34.dp).clip(shape)
-                            .background(fill)
-                            .then(if (active) Modifier.border(2.dp, scheme.onSurface, shape) else Modifier)
-                            .then(if (value == null) Modifier else Modifier.semantics {
-                                selected = active
-                                contentDescription = Dates.full(days[i]) + ", " + detail(i)
-                            }.clickable { picked = days[i] }), contentAlignment = Alignment.Center) {
-                            if (i in days.indices) Text(LocalDate.ofEpochDay(days[i]).dayOfMonth.toString(),
-                                fontWeight = FontWeight.SemiBold, fontSize = 12.sp,
-                                color = if (value == null) extra.dim else if (fill.luminance() > .18f) Color.Black else Color.White)
+                    repeat((last - first + offset + 6) / 7) { week ->
+                        Row(Modifier.fillMaxWidth().traceChart(days.size, selectedIndex, "Выбор дня", { i ->
+                            if (i in first until last && numbers[i] != null) picked = days[i]
+                        }, enabled = pages == 1) { pos, bounds ->
+                            val i = first + week * 7 + (pos.x / bounds.width * 7).toInt().coerceIn(0, 6) - offset
+                            if (i in first until last) i else -1
+                        }) {
+                            repeat(7) { col ->
+                                val i = first + week * 7 + col - offset
+                                val value = numbers.getOrNull(i)?.takeIf { i in first until last }
+                                val shape = RoundedCornerShape(9.dp)
+                                val active = value != null && i == selectedIndex
+                                val intensity = if (value == null) 0f else if (high == low) .18f
+                                    else .12f + .88f * ((value - low) / (high - low)).toFloat()
+                                val fill = lerp(extra.card, tint, intensity)
+                                Box(Modifier.weight(1f).padding(2.dp).heightIn(min = 34.dp).clip(shape)
+                                    .background(fill)
+                                    .then(if (active) Modifier.border(2.dp, scheme.onSurface, shape) else Modifier)
+                                    .then(if (value == null) Modifier else Modifier.semantics {
+                                        selected = active
+                                        contentDescription = Dates.full(days[i]) + ", " + detail(i)
+                                    }.clickable { picked = days[i] }), contentAlignment = Alignment.Center) {
+                                    if (i in first until last) Text(LocalDate.ofEpochDay(days[i]).dayOfMonth.toString(),
+                                        fontWeight = FontWeight.SemiBold, fontSize = 12.sp,
+                                        color = if (value == null) extra.dim else if (fill.luminance() > .18f) Color.Black else Color.White)
+                                }
+                            }
                         }
                     }
                 }
             }
             Gap(8.dp)
-            Text(Dates.short(days[selectedIndex]) + " · " + detail(selectedIndex), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            Text(if (selectedIndex < 0) "Нет записей" else Dates.short(days[selectedIndex]) + " · " + detail(selectedIndex), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
         }
     }
 }

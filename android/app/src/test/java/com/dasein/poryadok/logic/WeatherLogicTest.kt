@@ -13,7 +13,21 @@ class WeatherLogicTest {
         val result = WeatherLogic.parse(raw, "Город", 1L)
         assertEquals(listOf("2026-02-27"), result.history.map { it.date })
         assertEquals(listOf("2026-03-01", "2026-03-02"), result.days.map { it.date })
-        assertTrue(WeatherLogic.forecastUrl(0.0, 0.0).contains("past_days=30"))
+        assertTrue(WeatherLogic.forecastUrl(0.0, 0.0).contains("past_days=90"))
+    }
+
+    @Test fun ninetyCompletedDaysStaySeparateFromForecast() {
+        val today = java.time.LocalDate.of(2026, 12, 28)
+        val dates = (-91L..0L).joinToString { "\"${today.plusDays(it)}\"" }
+        val series = (0..91).joinToString { it.toString() }
+        val raw = """{"current":{"time":"${today}T10:00","temperature_2m":3,"weather_code":0,"is_day":1},
+            "daily":{"time":[$dates],"temperature_2m_min":[$series],"temperature_2m_max":[$series],
+            "precipitation_sum":[$series],"wind_speed_10m_max":[$series]}}"""
+        val result = WeatherLogic.parse(raw, "Город", 1L)
+        assertEquals(90, result.history.size)
+        assertEquals(today.minusDays(90).toString(), result.history.first().date)
+        assertEquals(today.minusDays(1).toString(), result.history.last().date)
+        assertEquals(today.toString(), result.days.single().date)
     }
 
     @Test fun lakeUsesForecastZoneAndSunTimes() {

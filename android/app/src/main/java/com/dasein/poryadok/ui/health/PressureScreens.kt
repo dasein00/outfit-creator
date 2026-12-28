@@ -399,7 +399,7 @@ private fun TrendChart(rs: List<Pressure.Reading>, t: Pressure.Target) {
     val line = extra.line
     Canvas(Modifier.fillMaxWidth().height(180.dp)) {
         fun y(v: Int) = size.height * (1f - (v - lo).toFloat() / (hi - lo))
-        fun x(tm: Long) = size.width * ((tm - t0).toFloat() / (t1 - t0))
+        fun x(tm: Long) = z.x(0f, (tm - t0).toFloat() / (t1 - t0))
         drawRect(Color(0xFF3E9B5B).copy(alpha = .14f), Offset(0f, y(t.sysHigh)), Size(size.width, y(t.sysLow) - y(t.sysHigh)))
         drawRect(Color(0xFF3E9B5B).copy(alpha = .10f), Offset(0f, y(t.diaHigh)), Size(size.width, y(t.diaLow) - y(t.diaHigh)))
         listOf(140, 90).forEach { v ->
@@ -423,8 +423,8 @@ private fun PulseChart(rs: List<Pressure.Reading>) {
     val meter = androidx.compose.ui.text.rememberTextMeasurer()
     val ink = MaterialTheme.colorScheme.onSurface
     val surface = MaterialTheme.colorScheme.surface
-    Canvas(Modifier.fillMaxWidth().height(180.dp).chartGestures(z, pts, 0f, 1f) { pos ->
-        val whenMs = t0 + (pos.x / z.width * (t1 - t0)).toLong()
+    Canvas(Modifier.fillMaxWidth().height(180.dp).chartGestures(z, pts, 0f, (pts.size / 4f).coerceAtLeast(1f)) { pos ->
+        val whenMs = t0 + ((pos.x + z.shift) / (z.width * z.scale) * (t1 - t0)).toLong()
         pts.indices.minBy { kotlin.math.abs(pts[it].time - whenMs) }
     }) {
         val bottom = size.height - 31.dp.toPx()
