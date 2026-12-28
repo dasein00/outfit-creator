@@ -399,7 +399,7 @@ private fun TrendChart(rs: List<Pressure.Reading>, t: Pressure.Target) {
     val line = extra.line
     Canvas(Modifier.fillMaxWidth().height(180.dp)) {
         fun y(v: Int) = size.height * (1f - (v - lo).toFloat() / (hi - lo))
-        fun x(tm: Long) = z.x(0f, (tm - t0).toFloat() / (t1 - t0))
+        fun x(tm: Long) = size.width * ((tm - t0).toFloat() / (t1 - t0))
         drawRect(Color(0xFF3E9B5B).copy(alpha = .14f), Offset(0f, y(t.sysHigh)), Size(size.width, y(t.sysLow) - y(t.sysHigh)))
         drawRect(Color(0xFF3E9B5B).copy(alpha = .10f), Offset(0f, y(t.diaHigh)), Size(size.width, y(t.diaLow) - y(t.diaHigh)))
         listOf(140, 90).forEach { v ->
@@ -429,7 +429,7 @@ private fun PulseChart(rs: List<Pressure.Reading>) {
     }) {
         val bottom = size.height - 31.dp.toPx()
         fun y(v: Int) = bottom - (bottom - 48.dp.toPx()) * (v - lo) / (hi - lo)
-        fun x(tm: Long) = size.width * ((tm - t0).toFloat() / (t1 - t0))
+        fun x(tm: Long) = z.x(0f, (tm - t0).toFloat() / (t1 - t0))
         drawRect(Color(0xFF3E9B5B).copy(alpha = .12f), Offset(0f, y(100)), Size(size.width, y(60) - y(100)))
         trendArea(pts.map { Offset(x(it.time), y(it.pulse!!)) }, bottom, Color(0xFFB0457A))
         pts.forEach { drawCircle(if (it.irregular) Color(0xFFC0262D) else Color(0xFFB0457A), if (it.irregular) 9f else 5f, Offset(x(it.time), y(it.pulse!!))) }
