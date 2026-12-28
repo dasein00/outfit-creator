@@ -171,13 +171,13 @@ fun PoryadokTheme(theme: String, accent: Int, content: @Composable () -> Unit) {
     }
     val systemDark = isSystemInDarkTheme()
     // Свой фон задаёт и светлоту темы: тёмный фон — тёмная тема.
-    val dark = if (minimal) look.eclipse == EclipseMode.Night else if (look.bgRgb != 0) Look.isDark(Look.color(look.bgRgb)) else when (theme) {
+    val dark = if (minimal) look.eclipse.dark else if (look.bgRgb != 0) Look.isDark(Look.color(look.bgRgb)) else when (theme) {
         "dark" -> true
         "light" -> false
         else -> systemDark
     }
     val acc = if (look.accentRgb != 0) Look.color(look.accentRgb) else Palette.accents.getOrNull(accent)?.second ?: Palette.Brass
-    val base = if (minimal) eclipseScheme(dark) else if (dark) baseDark(acc) else baseLight(acc)
+    val base = if (minimal) eclipseScheme(look.eclipse) else if (dark) baseDark(acc) else baseLight(acc)
     // Новогодний режим: фон глубокого клюквенно-красного цвета (тёмная тема) или нежно-розовый (светлая).
     // Тёмный и приглушённый, чтобы красные детали иконок и текст оставались на нём хорошо различимы.
     val holiday = Holiday.active && !look.contrast
@@ -235,11 +235,11 @@ fun PoryadokTheme(theme: String, accent: Int, content: @Composable () -> Unit) {
     }
     // Плашки полупрозрачные (холодное «матовое стекло»): сквозь них видно красный фон и снег.
     val extra = when {
-        minimal && look.contrast -> eclipseExtra(dark).copy(
+        minimal && look.contrast -> eclipseExtra(look.eclipse).copy(
             dim = scheme.onSurfaceVariant, card = scheme.surfaceContainer, cardHigh = scheme.surfaceContainerHigh,
             line = scheme.outlineVariant,
         )
-        minimal -> eclipseExtra(dark)
+        minimal -> eclipseExtra(look.eclipse)
         holiday -> extra0.copy(card = Holiday.card().let { if (dark) it.dark else it.light })
         halloween -> extra0.copy(card = Halloween.card().let { if (dark) it.dark else it.light })
         cardOver != null -> extra0.copy(card = cardOver)

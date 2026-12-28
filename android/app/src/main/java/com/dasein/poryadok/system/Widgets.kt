@@ -270,12 +270,14 @@ object WidgetRing {
 
         val bold = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; typeface = bold }
-        val badge = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFF3E9D6.toInt() }
         val src = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-
-        // Кроссовок на светлом кружке — чтобы тёмный силуэт был виден на тёмном фоне.
-        c.drawCircle(cx, 112f, 44f, badge)
-        icon(ctx, "sport/19")?.let { c.drawBitmap(it, null, RectF(cx - 36, 76f, cx + 36, 148f), src) }
+        icon(ctx, "sport/19")?.let {
+            if (IconSets.resolve("sport/19") == "sport/19" && !IconSets.isEdited(ctx, "sport/19")) {
+                src.colorFilter = android.graphics.PorterDuffColorFilter(ringStyle.steps, android.graphics.PorterDuff.Mode.SRC_IN)
+            }
+            c.drawBitmap(it, null, RectF(cx - 45, 67f, cx + 45, 157f), src)
+            src.colorFilter = null
+        }
 
         val stepsText = steps.toString().reversed().chunked(3).joinToString(" ").reversed()
         text.color = ringStyle.steps

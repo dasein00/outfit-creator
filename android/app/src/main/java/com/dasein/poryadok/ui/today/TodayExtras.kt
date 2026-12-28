@@ -294,7 +294,7 @@ fun DayMetrics(nav: NavHostController, currency: String) {
             "на неделе · ${workoutsWeek.sumOf { it.minutes }} мин",
         ) { nav.navigate(Routes.training(4)) },
         Metric(
-            "steps", "ui:stats", "Шаги в среднем", "$stepsAvg", "в день за 7 дней",
+            "steps", "sport/19", "Шаги в среднем", "$stepsAvg", "в день за 7 дней",
             stepsAvg / (profile?.stepsGoal ?: 8000).coerceAtLeast(1).toFloat(), extra.ok,
         ) { nav.navigate(Routes.STEPS) },
         Metric(

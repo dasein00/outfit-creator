@@ -165,7 +165,7 @@ private fun presetBg(p: LookPreset, systemDark: Boolean): Color = when {
 private fun PresetBadge(p: LookPreset, modifier: Modifier) {
     val systemDark = androidx.compose.foundation.isSystemInDarkTheme()
     val shown = p.look.forDisplay()
-    val scheme = if (shown.eclipse != EclipseMode.Off) eclipseScheme(shown.eclipse == EclipseMode.Night) else null
+    val scheme = if (shown.eclipse != EclipseMode.Off) eclipseScheme(shown.eclipse) else null
     val bg = scheme?.background ?: presetBg(p, systemDark)
     val dark = Look.isDark(bg)
     val g = Look.gradient(shown, bg)

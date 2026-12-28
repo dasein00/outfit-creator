@@ -246,6 +246,11 @@ object WidgetModels {
     private fun thousands(n: Int) = n.toString().reversed().chunked(3).joinToString(" ").reversed()
 
     fun icon(ctx: Context, key: String, colors: WColors): Bitmap? {
+        if (key == "sport/19" && IconSets.resolve(key) == key && !IconSets.isEdited(ctx, key)) {
+            return IconSets.builtinSource(ctx, key)?.also { bitmap ->
+                android.graphics.Canvas(bitmap).drawColor(colors.text, android.graphics.PorterDuff.Mode.SRC_IN)
+            }
+        }
         if (!key.startsWith("wx:")) return IconSets.widgetBitmap(ctx, key, accentOf(ctx))
         val fields = key.split(':')
         val code = fields.getOrNull(1)?.toIntOrNull() ?: 2
@@ -286,7 +291,7 @@ object WidgetModels {
             when (b.type) {
                 "weather" -> {
                     val w = Weather.cached(ctx)
-                    if (w == null) rows += WRow(0, "wx:2:1", "Погода", "", "нажмите, чтобы загрузить", TONE_DIM, route = Routes.WEATHER)
+                    if (w == null) rows += WRow(0, "wx:2:1", "Погода", "", "Загрузить", TONE_DIM, route = Routes.WEATHER)
                     else {
                         val n = w.now
                         val sub = "ветер ${n.windMs.roundToInt()} м/с · " + WeatherLogic.describe(n.code).lowercase()

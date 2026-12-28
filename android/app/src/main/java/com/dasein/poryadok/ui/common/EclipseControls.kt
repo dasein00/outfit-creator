@@ -18,6 +18,11 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.dasein.poryadok.ui.theme.*
 
+internal fun cinemaGlass() = Brush.linearGradient(
+    0f to Color(0xFF446EB0), .13f to Color(0xFF244376), .32f to Color(0xFF533744),
+    .55f to Color(0xFF172B4C), .85f to Color(0xFF29518B), 1f to Color(0xFF494356),
+)
+
 internal val isEclipse: Boolean
     @Composable get() = LocalLook.current.eclipse != EclipseMode.Off
 
@@ -30,6 +35,29 @@ internal fun Modifier.eclipseFinish(
     if (!isEclipse || !enabled) return this
     val dark = LocalExtra.current.dark
     val primary = MaterialTheme.colorScheme.primary
+    val mode = LocalLook.current.eclipse
+    if (mode.colored) {
+        val cs = MaterialTheme.colorScheme
+        val custom = base.isSpecified && base.alpha > 0f && base != primary
+        val fill = when {
+            custom -> base
+            solid -> primary
+            else -> cs.surfaceVariant
+        }
+        val brush = if (solid && !custom && mode == EclipseMode.Cinema) cinemaGlass()
+            else Brush.verticalGradient(listOf(
+                Look.mix(fill, cs.onSurface, if (solid) .045f else .09f),
+                fill, Look.mix(fill, cs.background, .14f)))
+        val edge = Brush.linearGradient(listOf(cs.onSurface.copy(.45f), cs.outlineVariant, cs.onSurface.copy(.26f)))
+        val finish = background(brush, shape, if (subtle) .62f else 1f)
+        val glass = if (mode == EclipseMode.Cinema && solid && !custom) {
+            val density = androidx.compose.ui.platform.LocalDensity.current.density
+            finish.background(Brush.radialGradient(listOf(Color(0xFFFFB554), Color.Transparent),
+                center = Offset(9f * density, 51f * density), radius = 37f * density), shape)
+                .background(Brush.verticalGradient(listOf(Color(0x50FFFFFF), Color.Transparent, Color(0x16FFFFFF))), shape)
+        } else finish
+        return glass.border(1.dp, edge, shape)
+    }
     val colors = remember(dark, solid, primary, base) {
         when {
             base.isSpecified && base.alpha > 0f && (!solid || base != primary) ->
@@ -50,7 +78,7 @@ internal fun Modifier.eclipseFinish(
 
 @Composable
 fun Switch(checked: Boolean, onCheckedChange: ((Boolean) -> Unit)?, modifier: Modifier = Modifier, enabled: Boolean = true) {
-    if (!isEclipse) {
+    if (!isEclipse || LocalLook.current.eclipse.colored) {
         androidx.compose.material3.Switch(checked, onCheckedChange, modifier, enabled = enabled)
         return
     }
@@ -160,7 +188,7 @@ fun FloatingActionButton(
     CompositionLocalProvider(LocalLabelHolder provides holder) {
         androidx.compose.material3.FloatingActionButton(onClick, action, shape,
             if (minimal) Color.Transparent else containerColor,
-            if (minimal) MaterialTheme.colorScheme.onPrimary else contentColor, elevation, source, content)
+            if (LocalLook.current.eclipse == EclipseMode.Cinema) Color.White else if (minimal) MaterialTheme.colorScheme.onPrimary else contentColor, elevation, source, content)
     }
 }
 

@@ -5,8 +5,11 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
 
-enum class EclipseMode {
-    Off, Day, Night;
+enum class EclipseMode(val title: String, val dark: Boolean = false) {
+    Off("Выберите стиль"), Day("Дневной"), Night("Ночной", true),
+    Cinema("Кино", true), Iris("Ирис", true), Lagoon("Лагуна", true), Sage("Шалфей");
+
+    val colored get() = this != Off && this != Day && this != Night
 
     companion object {
         fun parse(value: String?) = entries.firstOrNull { it.name == value } ?: Off
@@ -15,7 +18,7 @@ enum class EclipseMode {
 
 // Проекция для отрисовки. В настройках и пресетах остаётся полное пользовательское оформление.
 internal fun LookSettings.forDisplay() = if (eclipse == EclipseMode.Off) this else LookSettings(
-    scale = scale, contrast = contrast, icons = 1, cardRound = 20, eclipse = eclipse, thumbBar = thumbBar,
+    scale = scale, contrast = contrast, icons = 1, cardRound = 20, eclipse = eclipse, thumbBar = thumbBar || eclipse == EclipseMode.Cinema,
 )
 
 private val pearl = Extra(
@@ -55,3 +58,42 @@ private val dayScheme by lazy { makeScheme(false) }
 private val nightScheme by lazy { makeScheme(true) }
 
 internal fun eclipseScheme(dark: Boolean) = if (dark) nightScheme else dayScheme
+
+private fun palette(mode: EclipseMode, bg: Long, surface: Long, raised: Long, ink: Long,
+                    muted: Long, accent: Long, secondary: Long): ColorScheme {
+    val base = eclipseScheme(mode.dark)
+    val panel = Color(surface)
+    val text = Color(ink)
+    return base.copy(
+        background = Color(bg), surface = Color(bg), surfaceContainerLowest = Color(bg), surfaceDim = Color(bg),
+        onBackground = text, onSurface = text, onSurfaceVariant = Color(muted),
+        surfaceContainer = panel, surfaceVariant = panel, surfaceContainerLow = panel,
+        surfaceContainerHigh = Color(raised), surfaceContainerHighest = Color(raised), surfaceBright = Color(raised),
+        primary = Color(accent), onPrimary = Color(bg), secondary = Color(secondary), onSecondary = Color(bg),
+        primaryContainer = Color(raised), onPrimaryContainer = text, secondaryContainer = Color(raised),
+        onSecondaryContainer = text, outline = text.copy(alpha = .37f), outlineVariant = text.copy(alpha = .17f),
+        inverseSurface = text, inverseOnSurface = Color(bg),
+    )
+}
+
+private val styles by lazy {
+    mapOf(
+        EclipseMode.Cinema to palette(EclipseMode.Cinema, 0xFF07090F, 0xFF15171F, 0xFF30384E,
+            0xFFFCFCFF, 0xFFB6BAC8, 0xFFA8C9FF, 0xFFFFB766),
+        EclipseMode.Iris to palette(EclipseMode.Iris, 0xFF100E19, 0xFF1E1A2C, 0xFF39304D,
+            0xFFF6F3FF, 0xFFC5BCD8, 0xFFC3ABFF, 0xFFF6B5CC),
+        EclipseMode.Lagoon to palette(EclipseMode.Lagoon, 0xFF061718, 0xFF102829, 0xFF203F42,
+            0xFFE7FFFA, 0xFFA8C9C4, 0xFF78E0C9, 0xFFF5CE89),
+        EclipseMode.Sage to palette(EclipseMode.Sage, 0xFFF2F6EE, 0xFFFBFDF8, 0xFFDCE8D8,
+            0xFF182A22, 0xFF4F6357, 0xFF245B48, 0xFF854829),
+    )
+}
+
+internal fun eclipseScheme(mode: EclipseMode) = styles[mode] ?: eclipseScheme(mode.dark)
+internal fun eclipseExtra(mode: EclipseMode): Extra {
+    val scheme = eclipseScheme(mode)
+    return if (!mode.colored) eclipseExtra(mode.dark) else eclipseExtra(mode.dark).copy(
+        dim = scheme.onSurfaceVariant, warn = scheme.secondary, card = scheme.surfaceContainer,
+        cardHigh = scheme.surfaceContainerHigh, line = scheme.outlineVariant,
+    )
+}

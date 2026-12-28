@@ -187,7 +187,9 @@ fun Button(
         val frame = modifier.buttonSpacing()
         val (holder, m) = rememberHolderModifier(if (enabled) frame.pressFeedback(source) else frame, enabled, shape)
         val finish = m.eclipseFinish(shape, solid = true, enabled = enabled, base = colors.containerColor)
-        val paint = if (isEclipse) colors.copy(containerColor = Color.Transparent) else colors
+        val cinema = com.dasein.poryadok.ui.theme.LocalLook.current.eclipse == com.dasein.poryadok.ui.theme.EclipseMode.Cinema
+        val paint = if (isEclipse) colors.copy(containerColor = Color.Transparent,
+            contentColor = if (cinema && colors.containerColor == androidx.compose.material3.MaterialTheme.colorScheme.primary) Color.White else colors.contentColor) else colors
         androidx.compose.material3.Button(onClick = onClick, modifier = finish, enabled = enabled, shape = shape, colors = paint, elevation = elevation, border = border, contentPadding = contentPadding, interactionSource = source) {
             ButtonContent(holder, this, content)
         }

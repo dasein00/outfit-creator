@@ -36,13 +36,17 @@ internal object EclipseSymbols {
     }
 
     // Available in every theme, including the first frame before the symbol tables load.
-    private val kitchen = mapOf(
+    private const val trainer = "M1.5 6H4 M1.5 14.6H5 M3 18H7 M6.3 13 C4.5 11.6 3.8 9.5 5.3 7.9 L10.1 3.1 Q11.3 1.8 12 3.6 C12.8 6.1 14 6.3 16 6.4 Q17.7 6.5 18.5 8.3 L20.4 12.3 Q20.9 13.4 21.6 13.9 C23.5 15 23.2 20 20.7 20 H15.4 Q13.4 20 11.8 18.5 L9 16 M5.3 8 L13.7 15.9 Q14.9 17 16.7 17 H22.6 M17.9 7.7 L14 9.8 M19.2 10.4 L15.6 12.3"
+    private val fixedIcons = mapOf(
+        "sport/19" to trainer, "d08/04" to trainer,
         "ui:fridge" to "M8 2H16Q18 2 18 4V20Q18 22 16 22H8Q6 22 6 20V4Q6 2 8 2Z M6 9H18 M9.5 5V7 M9.5 12V15.5 M8 22V23 M16 22V23",
         "ui:cart" to "M0 0m2.05 2.05 1.099-.028a1 1 0 0 1 1.008.815l2.69 14.347A1 1 0 0 0 7.83 18H18 M4.563 5h16.435a1 1 0 0 1 .981 1.204l-1.026 6.226A2 2 0 0 1 18.962 14H6.25 M16 20a2 2 0 1 0 4 0a2 2 0 1 0 -4 0Z M6 20a2 2 0 1 0 4 0a2 2 0 1 0 -4 0Z",
     )
 
-    fun kitchenBitmap(key: String): android.graphics.Bitmap? {
-        val path = kitchen[key]?.let { androidx.core.graphics.PathParser.createPathFromPathData(it) } ?: return null
+    fun fixed(key: String) = key in fixedIcons
+
+    fun fixedBitmap(key: String): android.graphics.Bitmap? {
+        val path = fixedIcons[key]?.let { androidx.core.graphics.PathParser.createPathFromPathData(it) } ?: return null
         return android.graphics.Bitmap.createBitmap(144, 144, android.graphics.Bitmap.Config.ARGB_8888).also {
             val canvas = android.graphics.Canvas(it)
             canvas.scale(6f, 6f)
@@ -50,13 +54,14 @@ internal object EclipseSymbols {
                 style = android.graphics.Paint.Style.STROKE
                 strokeCap = android.graphics.Paint.Cap.ROUND
                 strokeJoin = android.graphics.Paint.Join.ROUND
+                color = android.graphics.Color.WHITE
                 strokeWidth = 1.65f
             })
         }
     }
 
     fun path(key: String): Path? {
-        val d = kitchen[key] ?: data[key] ?: return null
+        val d = fixedIcons[key] ?: data[key] ?: return null
         return cache.get(d) ?: androidx.core.graphics.PathParser.createPathFromPathData(d)?.asComposePath()?.also { cache.put(d, it) }
     }
 }

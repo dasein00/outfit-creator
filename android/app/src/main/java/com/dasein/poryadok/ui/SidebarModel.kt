@@ -44,7 +44,10 @@ internal fun sidebarTarget(progress: Float, velocityDp: Float, opening: Boolean)
 
 /** Сохраняем рисунок и оттенок пользовательского фона для обратного переключения. */
 internal fun sidebarLook(look: LookSettings, night: Boolean, previous: LookSettings?): LookSettings {
-    if (look.eclipse != EclipseMode.Off) return look.copy(eclipse = if (night) EclipseMode.Night else EclipseMode.Day)
+    if (look.eclipse != EclipseMode.Off) {
+        val alternate = previous?.eclipse?.takeIf { it.colored && it.dark == night }
+        return look.copy(eclipse = alternate ?: if (night) EclipseMode.Night else EclipseMode.Day)
+    }
     if (look.bgRgb != 0 && Look.isDark(Look.color(look.bgRgb)) != night) {
         return look.copy(bgRgb = 0, bgStyle = -1, bgFx = -1)
     }

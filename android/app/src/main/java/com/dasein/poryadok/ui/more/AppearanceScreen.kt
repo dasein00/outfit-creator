@@ -578,7 +578,8 @@ private fun Swatch(color: Color?, label: String, selected: Boolean, auto: Boolea
 
 /** Свой цвет: тон, насыщенность, яркость и код #RRGGBB. */
 @Composable
-fun ColorPickerDialog(start: Int, onDismiss: () -> Unit, onPick: (Int) -> Unit) {
+fun ColorPickerDialog(start: Int, onDismiss: () -> Unit, title: String = "Свой цвет",
+                      onAuto: (() -> Unit)? = null, onPick: (Int) -> Unit) {
     val hsv = remember { FloatArray(3).also { android.graphics.Color.colorToHSV(start or (0xFF shl 24), it) } }
     var h by remember { mutableStateOf(hsv[0]) }
     var sat by remember { mutableStateOf(hsv[1]) }
@@ -587,9 +588,10 @@ fun ColorPickerDialog(start: Int, onDismiss: () -> Unit, onPick: (Int) -> Unit) 
     var hex by remember { mutableStateOf("%06X".format(start and 0xFFFFFF)) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(btnLabel("Свой цвет")) },
+        title = { Text(btnLabel(title)) },
         text = {
-            Column {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                if (onAuto != null) TextButton(onClick = onAuto) { Text("Вернуть цвет темы") }
                 Box(Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(RoundedCornerShape(14.dp)).background(Look.color(rgb)))
                 Text(btnLabel("Тон"), fontSize = 12.sp, modifier = Modifier.padding(top = 10.dp))
                 Box(Modifier.fillMaxWidth().heightIn(min = 10.dp).clip(RoundedCornerShape(5.dp)).background(androidx.compose.ui.graphics.Brush.horizontalGradient((0..6).map { Color.hsv(it * 60f % 360f, 1f, 1f) })))
@@ -606,7 +608,7 @@ fun ColorPickerDialog(start: Int, onDismiss: () -> Unit, onPick: (Int) -> Unit) 
                 }, "Код цвета #RRGGBB")
             }
         },
-        confirmButton = { TextButton(onClick = { onPick(rgb) }) { Text(btnLabel("Выбрать")) } },
+        confirmButton = { TextButton(enabled = hex.length == 6, onClick = { onPick(rgb) }) { Text(btnLabel("Выбрать")) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(btnLabel("Отмена")) } },
     )
 }

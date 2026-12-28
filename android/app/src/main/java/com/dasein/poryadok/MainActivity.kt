@@ -79,7 +79,7 @@ class MainActivity : FragmentActivity() {
                         val bars = androidx.core.view.WindowCompat.getInsetsController(window, window.decorView)
                         val status = bars.isAppearanceLightStatusBars
                         val navigation = bars.isAppearanceLightNavigationBars
-                        val light = eclipse == com.dasein.poryadok.ui.theme.EclipseMode.Day
+                        val light = !eclipse.dark
                         bars.isAppearanceLightStatusBars = light
                         bars.isAppearanceLightNavigationBars = light
                         onDispose {

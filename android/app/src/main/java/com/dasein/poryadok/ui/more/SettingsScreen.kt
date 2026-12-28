@@ -106,6 +106,7 @@ fun SettingsScreen(nav: NavHostController, s: Settings) {
                     s.theme, { v -> upd { it.copy(theme = v) } })
                 EclipseMode.Day -> Text("Минимализм · Дневной стиль")
                 EclipseMode.Night -> Text("Минимализм · Ночной стиль")
+                else -> Text("Минимализм · " + LocalLook.current.eclipse.title)
             }
             Gap(10.dp)
             Button(onClick = { nav.navigate(APPEARANCE_ROUTE) }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {

@@ -19,6 +19,8 @@ import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import com.dasein.poryadok.ui.common.Button
@@ -69,7 +71,7 @@ private fun metalTexture(id: Int): ImageBitmap? {
 internal fun EclipsePanel(mode: EclipseMode, onSelect: (EclipseMode) -> Unit) {
     val enabled = mode != EclipseMode.Off
     val dark = LocalExtra.current.dark
-    val scheme = eclipseScheme(dark)
+    val scheme = if (enabled) eclipseScheme(mode) else eclipseScheme(dark)
     val motion = LocalMotion.current && ValueAnimator.areAnimatorsEnabled()
     val reveal = rememberEclipseReveal()
     val shape = RoundedCornerShape(22.dp)
@@ -84,7 +86,7 @@ internal fun EclipsePanel(mode: EclipseMode, onSelect: (EclipseMode) -> Unit) {
     Box(Modifier.padding(top = 6.dp).fillMaxWidth().clip(shape).background(scheme.background)
         .border(1.dp, scheme.outlineVariant, shape)) {
         Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(173.dp)) {
-            (if (dark) graphite else pearl)?.let {
+            if (!mode.colored) (if (dark) graphite else pearl)?.let {
                 Image(it, contentDescription = null, modifier = Modifier.matchParentSize(),
                     contentScale = ContentScale.Crop, alignment = Alignment.BottomCenter)
             }
@@ -98,11 +100,7 @@ internal fun EclipsePanel(mode: EclipseMode, onSelect: (EclipseMode) -> Unit) {
                 horizontalAlignment = Alignment.CenterHorizontally) {
                 Text("Минимализм", color = scheme.onBackground, fontFamily = EclipseInter,
                     fontWeight = FontWeight.SemiBold, fontSize = 22.sp, lineHeight = 27.sp, letterSpacing = (-1).sp)
-                Text(when (mode) {
-                    EclipseMode.Day -> "Дневной стиль"
-                    EclipseMode.Night -> "Ночной стиль"
-                    EclipseMode.Off -> "Выберите стиль"
-                }, Modifier.padding(top = 2.dp), color = scheme.onSurfaceVariant, fontFamily = EclipseInter, fontSize = 14.sp)
+                Text(mode.title, Modifier.padding(top = 2.dp), color = scheme.onSurfaceVariant, fontFamily = EclipseInter, fontSize = 14.sp)
                 Spacer(Modifier.height(6.dp))
                 Button(onClick = { choose(if (enabled) EclipseMode.Off else current) },
                     modifier = Modifier.widthIn(min = 116.dp),
@@ -111,11 +109,43 @@ internal fun EclipsePanel(mode: EclipseMode, onSelect: (EclipseMode) -> Unit) {
                     shape = CircleShape) {
                     OnBackground(scheme.primary) {
                         Text(btnLabel(if (enabled) "Выключить" else "Включить"),
-                            color = scheme.onPrimary, fontFamily = EclipseInter, fontSize = 14.sp)
+                            color = if (mode == EclipseMode.Cinema) Color.White else scheme.onPrimary, fontFamily = EclipseInter, fontSize = 14.sp)
                     }
                 }
                 Spacer(Modifier.height(12.dp))
                 DayNightSwitch(dark, motion, reveal, ::choose)
+            }
+        }
+    }
+    Column(Modifier.fillMaxWidth().padding(top = 12.dp).selectableGroup(),
+        verticalArrangement = Arrangement.spacedBy(9.dp)) {
+        EclipseMode.entries.drop(1).chunked(2).forEach { pair ->
+            Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                pair.forEach { option ->
+                    val colors = eclipseScheme(option)
+                    val picked = option == mode
+                    val frame = RoundedCornerShape(18.dp)
+                    val fill = if (option == EclipseMode.Cinema) com.dasein.poryadok.ui.common.cinemaGlass()
+                        else Brush.horizontalGradient(listOf(colors.primary, Look.mix(colors.primary, colors.secondary, .36f)))
+                    Column(Modifier.weight(1f).clip(frame).background(colors.background)
+                        .border(if (picked) 2.dp else 1.dp, if (picked) scheme.primary else colors.outlineVariant, frame)
+                        .selectable(picked, role = Role.RadioButton) { choose(option) }.padding(13.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(option.title, Modifier.weight(1f), fontFamily = EclipseInter, fontSize = 15.sp,
+                                color = colors.onBackground, fontWeight = FontWeight.SemiBold)
+                            if (picked) Text("✓", color = colors.primary, fontWeight = FontWeight.Bold)
+                        }
+                        Spacer(Modifier.height(13.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Box(Modifier.weight(1f).height(24.dp).background(fill, CircleShape)
+                                .border(1.dp, colors.outline, CircleShape))
+                            Box(Modifier.size(24.dp).background(colors.primaryContainer, CircleShape)
+                                .border(1.dp, colors.outlineVariant, CircleShape), contentAlignment = Alignment.Center) {
+                                Box(Modifier.size(10.dp).background(colors.secondary, CircleShape))
+                            }
+                        }
+                    }
+                }
             }
         }
     }

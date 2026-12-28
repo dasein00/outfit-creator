@@ -9,6 +9,16 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class EclipseTest {
+    @Test fun palettesFollowTheirLightOrDarkMode() {
+        val modes = EclipseMode.entries.filter { it != EclipseMode.Off }
+        assertEquals(modes.size, modes.map { eclipseScheme(it).background }.distinct().size)
+        modes.forEach {
+            assertEquals(it.dark, eclipseExtra(it).dark)
+            assertEquals(it.dark, Look.isDark(eclipseScheme(it).background))
+            assertEquals(it, LookSettings(eclipse = it).forDisplay().eclipse)
+        }
+    }
+
     @Test fun lensFollowsFingerWithoutAJoltAtRelease() {
         for (i in -100..100) {
             val x = i / 100f

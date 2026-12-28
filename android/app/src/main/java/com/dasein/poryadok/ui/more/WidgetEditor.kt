@@ -29,8 +29,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import com.dasein.poryadok.ui.common.AlertDialog
 import com.dasein.poryadok.ui.common.Checkbox
-import com.dasein.poryadok.ui.common.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import com.dasein.poryadok.ui.common.Icon
 import com.dasein.poryadok.ui.common.IconButton
 import androidx.compose.material.icons.Icons
@@ -56,6 +54,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -93,13 +94,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
-/** Цвета на выбор для текста и фона виджета. */
-private val SWATCHES = listOf(
-    0xFFFFFFFF, 0xFFF0ECE3, 0xFFD5CDBF, 0xFFA79E90, 0xFF7A7064, 0xFF3D362C, 0xFF211D18, 0xFF000000,
-    0xFFE0A04A, 0xFFC79246, 0xFFFFA24C, 0xFFE06A4B, 0xFFD27A63, 0xFFE06A9A, 0xFFB06FC4, 0xFF7C6FE0,
-    0xFF5B8DD2, 0xFF4FB3D9, 0xFF4BA38C, 0xFF8CC46E, 0xFFC7D95B, 0xFFE0B040,
-)
-
 /** Настройка виджета на рабочем столе: что показывать, в каком виде, цвета, подписи и размеры. Предпросмотр обновляется сразу. */
 @Composable
 fun WidgetEditorScreen(nav: NavHostController, exit: androidx.compose.runtime.MutableState<(() -> Unit)?>) {
@@ -114,9 +108,16 @@ fun WidgetEditorScreen(nav: NavHostController, exit: androidx.compose.runtime.Mu
     }
     var cfg by androidx.compose.runtime.saveable.rememberSaveable(stateSaver = draftSaver) { mutableStateOf(saved) }
     val dirty = cfg != saved
-    var sizeIdx by remember { mutableStateOf(0) }
+    val compact = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 540
+    var sizeIdx by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(0) }
+    var section by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(0) }
     var editBlock by remember { mutableStateOf<Int?>(null) }
-    val model by produceState<WidgetModel?>(null, cfg) { value = withContext(Dispatchers.IO) { runCatching { WidgetModels.load(ctx, cfg) }.getOrNull() } }
+    var unavailable by remember { mutableStateOf(false) }
+    val model by produceState<WidgetModel?>(null, cfg) {
+        val next = withContext(Dispatchers.IO) { runCatching { WidgetModels.load(ctx, cfg) }.getOrNull() }
+        unavailable = next == null
+        value = next
+    }
 
     // История правок: кнопки «назад» и «вперёд» сверху всегда под рукой.
     val past = remember { mutableStateListOf<WidgetConfig>() }
@@ -171,14 +172,37 @@ fun WidgetEditorScreen(nav: NavHostController, exit: androidx.compose.runtime.Mu
                 Segments(listOf(0 to "4×2", 1 to "4×3", 2 to "2×2"), sizeIdx, { sizeIdx = it })
                 Gap(8.dp)
                 val (w, h) = when (sizeIdx) { 1 -> 340 to 250; 2 -> 170 to 170; else -> 340 to 170 }
-                val sc = (180f / h).coerceAtMost(1f)
-                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                if (!compact) BoxWithConstraints(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
+                    .background(Brush.linearGradient(listOf(Color(0xFF33435E), Color(0xFF697B8B), Color(0xFF493C50))))
+                    .padding(10.dp), contentAlignment = Alignment.Center) {
+                    val sc = minOf(maxWidth.value / w, 164f / h, 1f)
                     Box(Modifier.size((w * sc).dp, (h * sc).dp), contentAlignment = Alignment.Center) {
-                        Box(Modifier.requiredSize(w.dp, h.dp).graphicsLayer(scaleX = sc, scaleY = sc)) { model?.let { WidgetPreview(it, w, h) } }
+                        Box(Modifier.requiredSize(w.dp, h.dp).graphicsLayer(scaleX = sc, scaleY = sc),
+                            contentAlignment = Alignment.Center) {
+                            model?.let { WidgetPreview(it.copy(cfg = cfg), w, h) }
+                                ?: Text(if (unavailable) "Предпросмотр недоступен" else "Загрузка…", color = Color.White)
+                        }
                     }
                 }
                 TextButton(onClick = { saveDraft() }, enabled = dirty, modifier = Modifier.fillMaxWidth()) {
                     Text(btnLabel(if (dirty) "Сохранить изменения" else "Изменения сохранены"))
+                }
+                val colors = MaterialTheme.colorScheme
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(extra.cardHigh)
+                    .padding(3.dp).selectableGroup()) {
+                    listOf("Стиль", "Кольцо", "Блоки").forEachIndexed { index, label ->
+                        val active = section == index
+                        Box(Modifier.weight(1f).clip(RoundedCornerShape(11.dp))
+                            .background(if (active) colors.surface else Color.Transparent)
+                            .selectable(active, role = androidx.compose.ui.semantics.Role.Tab) {
+                                editBlock = null
+                                section = index
+                                scope.launch { scroll.scrollTo(0) }
+                            }.heightIn(min = 42.dp), contentAlignment = Alignment.Center) {
+                            Text(label, color = if (active) colors.onSurface else extra.dim,
+                                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium, fontSize = 14.sp)
+                        }
+                    }
                 }
                 Gap(6.dp)
             }
@@ -206,33 +230,6 @@ fun WidgetEditorScreen(nav: NavHostController, exit: androidx.compose.runtime.Mu
                     TextButton(onClick = { setBlock(i) { WidgetBlock(it.type, it.style, it.count, it.on) } }) { Text(btnLabel("Сбросить оформление блока")) }
                 }
             }
-            Hint(
-                "widget_help",
-                "Предпросмотр обновляется сразу. На рабочем столе изменения появятся после сохранения. Чтобы добавить виджет: удерживайте палец на пустом месте рабочего стола → «Виджеты» → DASEIN. Размер меняется, если подержать виджет и потянуть за рамку.",
-                title = "Как добавить виджет",
-            )
-            val mgr = remember { AppWidgetManager.getInstance(ctx) }
-            if (android.os.Build.VERSION.SDK_INT >= 26 && mgr.isRequestPinAppWidgetSupported) {
-                OutlinedButton(onClick = { mgr.requestPinAppWidget(ComponentName(ctx, TodayWidgetReceiver::class.java), null, null) }, modifier = Modifier.padding(top = 8.dp)) {
-                    Text(btnLabel("Добавить виджет на рабочий стол"))
-                }
-            }
-
-            SectionTitle("Тема")
-            FlowRow(Modifier.fillMaxWidth().selectableGroup(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                val colors = MaterialTheme.colorScheme
-                listOf("Тёмная", "Светлая", "Прозрачная").forEachIndexed { index, label ->
-                    val selected = index == cfg.theme
-                    Text(label, Modifier.clip(CircleShape)
-                        .background(if (selected) colors.primary else colors.surfaceVariant)
-                        .selectable(selected, role = androidx.compose.ui.semantics.Role.RadioButton) {
-                            update(cfg.copy(theme = index))
-                        }.padding(horizontal = 12.dp, vertical = 13.dp),
-                        fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
-                        color = if (selected) colors.onPrimary else colors.onSurfaceVariant)
-                }
-            }
             @Composable
             fun Toggle(title: String, sub: String, on: Boolean, set: (Boolean) -> Unit) {
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { set(!on) }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -244,91 +241,122 @@ fun WidgetEditorScreen(nav: NavHostController, exit: androidx.compose.runtime.Mu
                 }
             }
 
-            SectionTitle("Цвета")
-            val pal = cfg.colors()
-            ElementColors(listOf(
-                ColorItem("Фон", cfg.bgColor, pal.bg) { update(cfg.copy(bgColor = it)) },
-                ColorItem("Основной текст", cfg.textColor, pal.text) { update(cfg.copy(textColor = it)) },
-                ColorItem("Подписи и второстепенный текст", cfg.dimColor, pal.dim) { update(cfg.copy(dimColor = it)) },
-                ColorItem("Акцент (полосы, отметки)", cfg.accentColor, pal.accent) { update(cfg.copy(accentColor = it)) },
-                ColorItem("«Хорошо» (цель выполнена)", cfg.goodColor, pal.good) { update(cfg.copy(goodColor = it)) },
-                ColorItem("«Плохо» (перебор, просрочено)", cfg.badColor, pal.bad) { update(cfg.copy(badColor = it)) },
-            ))
-            SliderRow("Непрозрачность фона", cfg.bgAlpha.toFloat(), 0f..100f, "${cfg.bgAlpha}%") { update(cfg.copy(bgAlpha = it.roundToInt())) }
-            SliderRow("Скругление углов", cfg.radius.toFloat(), 0f..32f, "${cfg.radius} dp") { update(cfg.copy(radius = it.roundToInt())) }
-
-            SectionTitle("Текст")
-            Toggle("Крупный шрифт", "Удобно читать издалека", cfg.large) { update(cfg.copy(large = it)) }
-            SliderRow("Размер всего текста", cfg.textScale, 0.7f..1.6f, "${(cfg.textScale * 100).roundToInt()}%") { update(cfg.copy(textScale = it)) }
-
-            SectionTitle("Заголовок")
-            Toggle("Показывать заголовок", "Надпись, дата и привычки сверху", cfg.header) { update(cfg.copy(header = it)) }
-            if (cfg.header) {
-                TextInput(cfg.title, { update(cfg.copy(title = it.take(24))) }, "Текст заголовка (можно оставить пустым)")
-                Toggle("Дата", "День недели и число рядом с заголовком", cfg.showDate) { update(cfg.copy(showDate = it)) }
-                SliderRow("Размер заголовка", cfg.titleScale, 0.7f..1.6f, "${(cfg.titleScale * 100).roundToInt()}%") { update(cfg.copy(titleScale = it)) }
-            }
-
-            SectionTitle("Кольцо шагов и калорий")
-            Toggle("Показывать кольцо", "Большое кольцо слева", cfg.ring) { update(cfg.copy(ring = it)) }
-            if (cfg.ring) {
-                val rs = cfg.ringStyle()
-                SliderRow("Размер кольца", cfg.ringScale, 0.5f..1.5f, "${(cfg.ringScale * 100).roundToInt()}%") { update(cfg.copy(ringScale = it)) }
-                ElementColors(listOf(
-                    ColorItem("Полоса прогресса", cfg.ringColor, rs.progress) { update(cfg.copy(ringColor = it)) },
-                    ColorItem("Полоса, когда цель выполнена", cfg.ringDoneColor, rs.done) { update(cfg.copy(ringDoneColor = it)) },
-                    ColorItem("Фон кольца", cfg.ringTrackColor, rs.track) { update(cfg.copy(ringTrackColor = it)) },
-                    ColorItem("Число шагов", cfg.ringStepsColor, rs.steps) { update(cfg.copy(ringStepsColor = it)) },
-                    ColorItem("Число калорий", cfg.ringKcalColor, rs.kcal) { update(cfg.copy(ringKcalColor = it)) },
-                ))
-                Toggle("Цель шагов", "Строка «из 8000» под числом шагов", cfg.ringGoal) { update(cfg.copy(ringGoal = it)) }
-                TextInput(cfg.kcalLabel, { update(cfg.copy(kcalLabel = it.take(12))) }, "Подпись под калориями")
-            }
-
-            SectionTitle("Блоки справа — сверху вниз")
-            Text(
-                "Отметьте, что показывать, выберите вид и порядок. «Настроить» — своя подпись, цвета, размер и иконка блока. " +
-                    "Если блоки не помещаются, лишние скрываются — увеличьте виджет.",
-                fontSize = 12.sp, color = extra.dim,
-            )
-            Gap(6.dp)
-            cfg.blocks.forEachIndexed { i, b ->
-                val type = WIDGET_BLOCK_TYPES.firstOrNull { it.type == b.type } ?: return@forEachIndexed
-                Tile(Modifier.padding(bottom = 6.dp), padding = 10.dp) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(b.on, { on -> setBlock(i) { it.copy(on = on) } })
-                        Column(Modifier.weight(1f)) {
-                            Text(type.title, fontWeight = FontWeight.Medium, color = if (b.on) MaterialTheme.colorScheme.onSurface else extra.dim)
-                            if (b.label.isNotBlank()) Text("подпись: «${b.label}»", fontSize = 11.sp, color = extra.dim)
-                        }
-                        Text(btnLabel("↑"), fontSize = 18.sp, modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable(enabled = i > 0) {
-                            update(cfg.copy(blocks = cfg.blocks.toMutableList().also { l -> val x = l.removeAt(i); l.add(i - 1, x) }))
-                        }.padding(8.dp))
-                        Text(btnLabel("↓"), fontSize = 18.sp, modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable(enabled = i < cfg.blocks.lastIndex) {
-                            update(cfg.copy(blocks = cfg.blocks.toMutableList().also { l -> val x = l.removeAt(i); l.add(i + 1, x) }))
-                        }.padding(8.dp))
+            if (section == 0) {
+                SectionTitle("Тема")
+                FlowRow(Modifier.fillMaxWidth().selectableGroup(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    val colors = MaterialTheme.colorScheme
+                    listOf("Тёмная", "Светлая", "Прозрачная").forEachIndexed { index, label ->
+                        val selected = index == cfg.theme
+                        Text(label, Modifier.clip(CircleShape)
+                            .background(if (selected) colors.primary else colors.surfaceVariant)
+                            .selectable(selected, role = androidx.compose.ui.semantics.Role.RadioButton) {
+                                update(cfg.copy(theme = index))
+                            }.padding(horizontal = 12.dp, vertical = 13.dp),
+                            fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                            color = if (selected) colors.onPrimary else colors.onSurfaceVariant)
                     }
-                    if (b.on) {
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(start = 12.dp, bottom = 4.dp)) {
-                            if (type.styles.size > 1) type.styles.forEachIndexed { si, sname -> Pill(sname, b.style == si) { setBlock(i) { it.copy(style = si) } } }
-                            if (type.counted) (1..5).forEach { n -> Pill("$n", b.count == n) { setBlock(i) { it.copy(count = n) } } }
-                            if (b.type == "weather") {
-                                val on = b.weatherFields()
-                                Pill("Будет ли дождь сегодня", b.rain, glyph = "ui:rain") { setBlock(i) { it.copy(rain = !it.rain) } }
-                                Text(btnLabel("Подробности:"), fontSize = 12.sp, color = extra.dim, modifier = Modifier.padding(top = 6.dp))
-                                WEATHER_FIELDS.forEach { (key, name) ->
-                                    Pill(name, key in on) {
-                                        val next = WEATHER_FIELDS.map { it.first }.filter { k -> if (k == key) k !in on else k in on }
-                                        setBlock(i) { it.copy(fields = next.joinToString(",").ifEmpty { "-" }) }
+                }
+                SectionTitle("Цвета")
+                val pal = cfg.colors()
+                ElementColors(listOf(
+                    ColorItem("Фон", cfg.bgColor, pal.bg) { update(cfg.copy(bgColor = it)) },
+                    ColorItem("Основной текст", cfg.textColor, pal.text) { update(cfg.copy(textColor = it)) },
+                    ColorItem("Подписи и второстепенный текст", cfg.dimColor, pal.dim) { update(cfg.copy(dimColor = it)) },
+                    ColorItem("Акцент (полосы, отметки)", cfg.accentColor, pal.accent) { update(cfg.copy(accentColor = it)) },
+                    ColorItem("«Хорошо» (цель выполнена)", cfg.goodColor, pal.good) { update(cfg.copy(goodColor = it)) },
+                    ColorItem("«Плохо» (перебор, просрочено)", cfg.badColor, pal.bad) { update(cfg.copy(badColor = it)) },
+                ))
+                SliderRow("Непрозрачность фона", cfg.bgAlpha.toFloat(), 0f..100f, "${cfg.bgAlpha}%") { update(cfg.copy(bgAlpha = it.roundToInt())) }
+                SliderRow("Скругление углов", cfg.radius.toFloat(), 0f..32f, "${cfg.radius} dp") { update(cfg.copy(radius = it.roundToInt())) }
+
+                SectionTitle("Текст")
+                Toggle("Крупный шрифт", "Удобно читать издалека", cfg.large) { update(cfg.copy(large = it)) }
+                SliderRow("Размер всего текста", cfg.textScale, 0.7f..1.6f, "${(cfg.textScale * 100).roundToInt()}%") { update(cfg.copy(textScale = it)) }
+
+                SectionTitle("Заголовок")
+                Toggle("Показывать заголовок", "Надпись, дата и привычки сверху", cfg.header) { update(cfg.copy(header = it)) }
+                if (cfg.header) {
+                    TextInput(cfg.title, { update(cfg.copy(title = it.take(24))) }, "Текст заголовка (можно оставить пустым)")
+                    Toggle("Дата", "День недели и число рядом с заголовком", cfg.showDate) { update(cfg.copy(showDate = it)) }
+                    SliderRow("Размер заголовка", cfg.titleScale, 0.7f..1.6f, "${(cfg.titleScale * 100).roundToInt()}%") { update(cfg.copy(titleScale = it)) }
+                }
+
+                Hint(
+                    "widget_help",
+                    "Предпросмотр обновляется сразу. На рабочем столе изменения появятся после сохранения. Чтобы добавить виджет: удерживайте палец на пустом месте рабочего стола → «Виджеты» → DASEIN. Размер меняется, если подержать виджет и потянуть за рамку.",
+                    title = "Как добавить виджет",
+                )
+                val mgr = remember { AppWidgetManager.getInstance(ctx) }
+                if (android.os.Build.VERSION.SDK_INT >= 26 && mgr.isRequestPinAppWidgetSupported) {
+                    OutlinedButton(onClick = { mgr.requestPinAppWidget(ComponentName(ctx, TodayWidgetReceiver::class.java), null, null) }, modifier = Modifier.padding(top = 8.dp)) {
+                        Text(btnLabel("Добавить виджет на рабочий стол"))
+                    }
+                }
+
+            } else if (section == 1) {
+                SectionTitle("Кольцо шагов и калорий")
+                Toggle("Показывать кольцо", "Большое кольцо слева", cfg.ring) { update(cfg.copy(ring = it)) }
+                if (cfg.ring) {
+                    val rs = cfg.ringStyle()
+                    SliderRow("Размер кольца", cfg.ringScale, 0.5f..1.5f, "${(cfg.ringScale * 100).roundToInt()}%") { update(cfg.copy(ringScale = it)) }
+                    ElementColors(listOf(
+                        ColorItem("Полоса прогресса", cfg.ringColor, rs.progress) { update(cfg.copy(ringColor = it)) },
+                        ColorItem("Полоса, когда цель выполнена", cfg.ringDoneColor, rs.done) { update(cfg.copy(ringDoneColor = it)) },
+                        ColorItem("Фон кольца", cfg.ringTrackColor, rs.track) { update(cfg.copy(ringTrackColor = it)) },
+                        ColorItem("Число шагов", cfg.ringStepsColor, rs.steps) { update(cfg.copy(ringStepsColor = it)) },
+                        ColorItem("Число калорий", cfg.ringKcalColor, rs.kcal) { update(cfg.copy(ringKcalColor = it)) },
+                    ))
+                    Toggle("Цель шагов", "Строка «из 8000» под числом шагов", cfg.ringGoal) { update(cfg.copy(ringGoal = it)) }
+                    TextInput(cfg.kcalLabel, { update(cfg.copy(kcalLabel = it.take(12))) }, "Подпись под калориями")
+                }
+
+            } else {
+                SectionTitle("Блоки справа — сверху вниз")
+                Text(
+                    "Отметьте, что показывать, выберите вид и порядок. «Настроить» — своя подпись, цвета, размер и иконка блока. " +
+                        "Если блоки не помещаются, лишние скрываются — увеличьте виджет.",
+                    fontSize = 12.sp, color = extra.dim,
+                )
+                Gap(6.dp)
+                cfg.blocks.forEachIndexed { i, b ->
+                    val type = WIDGET_BLOCK_TYPES.firstOrNull { it.type == b.type } ?: return@forEachIndexed
+                    Tile(Modifier.padding(bottom = 6.dp), padding = 10.dp) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(b.on, { on -> setBlock(i) { it.copy(on = on) } })
+                            Column(Modifier.weight(1f)) {
+                                Text(type.title, fontWeight = FontWeight.Medium, color = if (b.on) MaterialTheme.colorScheme.onSurface else extra.dim)
+                                if (b.label.isNotBlank()) Text("подпись: «${b.label}»", fontSize = 11.sp, color = extra.dim)
+                            }
+                            Text(btnLabel("↑"), fontSize = 18.sp, modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable(enabled = i > 0) {
+                                update(cfg.copy(blocks = cfg.blocks.toMutableList().also { l -> val x = l.removeAt(i); l.add(i - 1, x) }))
+                            }.padding(8.dp))
+                            Text(btnLabel("↓"), fontSize = 18.sp, modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable(enabled = i < cfg.blocks.lastIndex) {
+                                update(cfg.copy(blocks = cfg.blocks.toMutableList().also { l -> val x = l.removeAt(i); l.add(i + 1, x) }))
+                            }.padding(8.dp))
+                        }
+                        if (b.on) {
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(start = 12.dp, bottom = 4.dp)) {
+                                if (type.styles.size > 1) type.styles.forEachIndexed { si, sname -> Pill(sname, b.style == si) { setBlock(i) { it.copy(style = si) } } }
+                                if (type.counted) (1..5).forEach { n -> Pill("$n", b.count == n) { setBlock(i) { it.copy(count = n) } } }
+                                if (b.type == "weather") {
+                                    val on = b.weatherFields()
+                                    Pill("Будет ли дождь сегодня", b.rain, glyph = "ui:rain") { setBlock(i) { it.copy(rain = !it.rain) } }
+                                    Text(btnLabel("Подробности:"), fontSize = 12.sp, color = extra.dim, modifier = Modifier.padding(top = 6.dp))
+                                    WEATHER_FIELDS.forEach { (key, name) ->
+                                        Pill(name, key in on) {
+                                            val next = WEATHER_FIELDS.map { it.first }.filter { k -> if (k == key) k !in on else k in on }
+                                            setBlock(i) { it.copy(fields = next.joinToString(",").ifEmpty { "-" }) }
+                                        }
                                     }
                                 }
+                                Pill("Настроить…", false) { editBlock = i; scope.launch { scroll.animateScrollTo(0) } }
                             }
-                            Pill("Настроить…", false) { editBlock = i; scope.launch { scroll.animateScrollTo(0) } }
                         }
                     }
                 }
             }
-            OutlinedButton(onClick = { update(WidgetConfig().normalized()) }, modifier = Modifier.padding(vertical = 12.dp)) { Text(btnLabel("Как было по умолчанию")) }
+            OutlinedButton(onClick = { update(WidgetConfig().normalized()) }, modifier = Modifier.padding(vertical = 12.dp)) { Text(btnLabel("Сбросить весь виджет")) }
             HowTo("widget")
             Gap(24.dp)
             }
@@ -349,89 +377,40 @@ private fun SliderRow(title: String, value: Float, range: ClosedFloatingPointRan
     }
 }
 
-/** Выбор цвета: «Авто» (как в теме), готовые цвета и свой в формате #RRGGBB. */
-@Composable
-private fun ColorRow(title: String, value: Long, effective: Int, onChange: (Long) -> Unit) {
-    val extra = LocalExtra.current
-    Column(Modifier.padding(vertical = 4.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(18.dp).clip(CircleShape).background(Color(effective)).border(1.dp, extra.dim, CircleShape))
-            HGap(8.dp)
-            Text(title, Modifier.weight(1f), fontSize = 14.sp)
-            Text(if (value == 0L) "авто" else "#%06X".format(value.toInt() and 0xFFFFFF), fontSize = 12.sp, color = extra.dim)
-        }
-        ColorPalette(title, value, onChange)
-    }
-}
-
-/** Ряд готовых цветов («Авто», образцы, «Свой…») для одного элемента. */
-@Composable
-private fun ColorPalette(title: String, value: Long, onChange: (Long) -> Unit) {
-    val extra = LocalExtra.current
-    var custom by remember { mutableStateOf(false) }
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 6.dp)) {
-            Text(
-                "Авто", fontSize = 12.sp,
-                modifier = Modifier.clip(RoundedCornerShape(12.dp)).border(if (value == 0L) 2.dp else 1.dp, if (value == 0L) MaterialTheme.colorScheme.primary else extra.dim, RoundedCornerShape(12.dp))
-                    .clickable { onChange(0) }.padding(horizontal = 8.dp, vertical = 4.dp),
-            )
-            SWATCHES.forEach { c ->
-                Box(
-                    Modifier.size(26.dp).clip(CircleShape).background(Color(c.toInt()))
-                        .border(if (value == c) 3.dp else 1.dp, if (value == c) MaterialTheme.colorScheme.primary else extra.dim.copy(alpha = .5f), CircleShape)
-                        .clickable { onChange(c) },
-                )
-            }
-            Text(
-                "Свой…", fontSize = 12.sp,
-                modifier = Modifier.clip(RoundedCornerShape(12.dp)).border(1.dp, extra.dim, RoundedCornerShape(12.dp)).clickable { custom = true }.padding(horizontal = 8.dp, vertical = 4.dp),
-            )
-        }
-
-    if (custom) {
-        // Та же палитра, что в «Оформлении»: тон, насыщенность, яркость и код #RRGGBB.
-        ColorPickerDialog(
-            start = if (value == 0L) 0x808080 else value.toInt() and 0xFFFFFF,
-            onDismiss = { custom = false },
-            onPick = { rgb -> onChange(0xFF000000L or (rgb.toLong() and 0xFFFFFF)); custom = false },
-        )
-    }
-}
-
 private class ColorItem(val title: String, val value: Long, val effective: Int, val onChange: (Long) -> Unit)
 
-/** Выбор элемента из списка и один общий ряд цветов: не нужно листать десяток одинаковых палитр, предпросмотр закреплён сверху. */
 @Composable
 private fun ElementColors(items: List<ColorItem>) {
+    var editing by remember { mutableStateOf<Int?>(null) }
     val extra = LocalExtra.current
-    var sel by remember { mutableStateOf(0) }
-    var menu by remember { mutableStateOf(false) }
-    val cur = items[sel.coerceIn(0, items.lastIndex)]
-    val shape = RoundedCornerShape(12.dp)
-    Box(Modifier.padding(vertical = 4.dp)) {
-        Row(Modifier.fillMaxWidth().clip(shape).border(1.dp, extra.line, shape).clickable { menu = true }.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(18.dp).clip(CircleShape).background(Color(cur.effective)).border(1.dp, extra.dim, CircleShape))
-            HGap(8.dp)
-            Text(cur.title, Modifier.weight(1f), fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(if (cur.value == 0L) "авто" else "#%06X".format(cur.value.toInt() and 0xFFFFFF), fontSize = 12.sp, color = extra.dim)
-            Text(btnLabel("  ▾"), color = extra.dim)
-        }
-        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-            items.forEachIndexed { i, item ->
-                DropdownMenuItem(
-                    text = {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.size(16.dp).clip(CircleShape).background(Color(item.effective)).border(1.dp, extra.dim, CircleShape))
-                            HGap(8.dp)
-                            Text(item.title, fontSize = 14.sp)
-                        }
-                    },
-                    onClick = { sel = i; menu = false },
-                )
+    val shape = RoundedCornerShape(16.dp)
+    Column(Modifier.fillMaxWidth().clip(shape).background(extra.card).border(1.dp, extra.line, shape)) {
+        items.forEachIndexed { i, item ->
+            val color = if (item.value == 0L) item.effective else item.value.toInt()
+            if (i > 0) Box(Modifier.padding(horizontal = 14.dp).fillMaxWidth().height(1.dp).background(extra.line))
+            Row(Modifier.fillMaxWidth().clickable { editing = i }.heightIn(min = 54.dp)
+                .padding(horizontal = 14.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                val swatch = RoundedCornerShape(8.dp)
+                Box(Modifier.size(30.dp).background(Color(color), swatch).border(1.dp, extra.line, swatch))
+                HGap(11.dp)
+                Text(item.title, Modifier.weight(1f), fontSize = 14.sp)
+                HGap(8.dp)
+                Text(if (item.value == 0L) "Авто" else "#%06X".format(color and 0xFFFFFF),
+                    fontSize = 12.sp, color = extra.dim)
+                Text("  ›", color = extra.dim, fontSize = 20.sp)
             }
         }
     }
-    ColorPalette(cur.title, cur.value, cur.onChange)
+    editing?.let { index ->
+        val item = items[index]
+        ColorPickerDialog(
+            start = (if (item.value == 0L) item.effective else item.value.toInt()) and 0xFFFFFF,
+            title = item.title,
+            onAuto = if (item.value == 0L) null else ({ item.onChange(0L); editing = null }),
+            onDismiss = { editing = null },
+            onPick = { rgb -> item.onChange(0xFF000000L or (rgb.toLong() and 0xFFFFFF)); editing = null },
+        )
+    }
 }
 
 /** Предпросмотр: те же строки, цвета и правила размещения, что у настоящего виджета. */
@@ -509,7 +488,9 @@ private fun PreviewRow(r: WRow, p: WColors, k0: Float) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (hasIcon) {
                 if (icon!!.startsWith("wx:")) icon.split(':').let { WeatherIcon(it.getOrNull(1)?.toIntOrNull() ?: 2, it.getOrNull(2) != "0", (22 * k).dp, p.darkBackground) }
-                else Glyph(icon, (22 * k).dp, badge = false)
+                else androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides valueColor) {
+                    Glyph(icon, (22 * k).dp, badge = false)
+                }
                 HGap(6.dp)
             }
             if (r.value.isBlank()) Text(

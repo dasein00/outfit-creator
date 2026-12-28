@@ -18,6 +18,8 @@ class IngredientIconsTest {
         assertEquals("dish/ingredients/mixed_pork_beef_mince", IngredientIcons.find("Фарш свино-говяжий"))
         assertEquals("dish/ingredients/mixed_fresh_herbs", IngredientIcons.find("Зелень"))
         assertEquals("dish/ingredients/powdered_sugar_haas_pack", IngredientIcons.find("Сахарная пудра"))
+        assertEquals("dish/ingredients/crispbread_cereal_mix_dr_korner", IngredientIcons.find("Хлебцы хрустящие Dr. Korner злаковый микс"))
+        assertEquals("dish/ingredients/coffee_monarch_caramel_4in1_sachet", IngredientIcons.find("Кофе Монарх карамель 4 в 1"))
         assertNull(IngredientIcons.find("Яблочный сок"))
     }
 
@@ -40,7 +42,7 @@ class IngredientIconsTest {
 
     @Test fun ingredientsArePackaged() {
         val folder = File("src/main/assets/dishes/ingredients")
-        assertTrue(folder.listFiles()!!.size >= 381)
+        assertTrue(folder.listFiles()!!.size >= 395)
         File("src/main/assets/recipes/ingredients.tsv").readLines().drop(1).forEach {
             val name = it.split('\t')[1]
             val key = IngredientIcons.find(name) ?: return@forEach

@@ -310,7 +310,9 @@ fun AppRoot(settings: Settings, deepLink: MutableState<String?>) {
     }) {
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).onSizeChanged { rootH = it.height }.editorModeHold()) {
         // Полоса режима редактора — сверху, подальше от системных кнопок Android внизу.
-        if (com.dasein.poryadok.data.UiTexts.editorMode.value) EditorModeStrip()
+        if (com.dasein.poryadok.data.UiTexts.editorMode.value) EditorModeStrip {
+            navigateFromSection { nav.navigate(com.dasein.poryadok.ui.more.APPEARANCE_ROUTE) { launchSingleTop = true } }
+        }
         com.dasein.poryadok.ui.health.ScaleWeighingDialog()
         // Под экранами вкладок стоит нижняя панель, и отступ от кнопок Android даёт она сама — экранам он не нужен,
         // иначе над панелью остаётся пустая полоса.
@@ -614,13 +616,14 @@ private fun Modifier.editorModeHold(): Modifier = pointerInput(Unit) {
 
 /** Полоса «Режим редактора» сверху экрана: напоминает, как править текст, и выключает режим. */
 @Composable
-private fun EditorModeStrip() {
+private fun EditorModeStrip(openStyles: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.primary.copy(alpha = .14f))
             .windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.statusBars).padding(start = 14.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text("✎ Режим редактора: удерживайте кнопку или текст", Modifier.weight(1f), fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
+        Text("Редактор", Modifier.weight(1f), fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
+        com.dasein.poryadok.ui.common.TextButton(onClick = openStyles) { Text("Минимализм", fontSize = 12.sp) }
         com.dasein.poryadok.ui.common.TextButton(onClick = { com.dasein.poryadok.data.UiTexts.setEditorMode(false) }) { Text("Выключить", fontSize = 12.sp) }
     }
 }

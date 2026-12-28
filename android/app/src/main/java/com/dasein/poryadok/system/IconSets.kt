@@ -67,8 +67,8 @@ object IconSets {
 
     /** Встроенная картинка как в приложении, без правок. */
     fun builtinSource(ctx: Context, key: String): Bitmap? = runCatching {
-        if (key.startsWith("ui:")) com.dasein.poryadok.ui.common.EclipseSymbols.kitchenBitmap(key)
-            ?: android.graphics.BitmapFactory.decodeResource(ctx.resources, com.dasein.poryadok.ui.common.Ic.byName(key.removePrefix("ui:")))
+        com.dasein.poryadok.ui.common.EclipseSymbols.fixedBitmap(key)
+            ?: if (key.startsWith("ui:")) android.graphics.BitmapFactory.decodeResource(ctx.resources, com.dasein.poryadok.ui.common.Ic.byName(key.removePrefix("ui:")))
         else ctx.assets.open(com.dasein.poryadok.ui.common.Glyphs.assetPath(key)).use { android.graphics.BitmapFactory.decodeStream(it) }
     }.getOrNull()
 
@@ -411,6 +411,7 @@ object IconSets {
         val raw = runCatching {
             when {
                 key.startsWith("/") -> android.graphics.BitmapFactory.decodeFile(key)
+                com.dasein.poryadok.ui.common.EclipseSymbols.fixed(key) && !isEdited(ctx, key) -> builtinSource(ctx, key)
                 else -> com.dasein.poryadok.ui.common.Glyphs.bitmap(ctx, key)
             }
         }.getOrNull() ?: return null
