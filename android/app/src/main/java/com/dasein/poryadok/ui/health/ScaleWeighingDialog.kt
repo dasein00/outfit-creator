@@ -57,6 +57,13 @@ fun ScaleWeighingDialog() {
     // Пульс приходит через пару секунд после остальных данных — подставляем, если поле ещё пустое.
     LaunchedEffect(m.heartRate) { if (m.heartRate != null && text["hr"].isNullOrBlank()) text["hr"] = show(m.heartRate) }
 
+    LaunchedEffect(m.fatPct) {
+        if (m.fatPct != null && text["fat"].isNullOrBlank()) {
+            text["fat"] = show(m.fatPct)
+            if (text["fatKg"].isNullOrBlank()) text["fatKg"] = show(m.fatKg)
+        }
+    }
+
     AlertDialog(
         onDismissRequest = {},
         title = { Text("Взвешивание") },

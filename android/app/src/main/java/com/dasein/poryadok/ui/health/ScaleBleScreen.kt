@@ -6,9 +6,7 @@ import android.content.Context
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -29,80 +27,142 @@ import androidx.navigation.NavHostController
 import com.dasein.poryadok.system.ScaleBle
 import com.dasein.poryadok.ui.common.Button
 import com.dasein.poryadok.ui.common.Gap
-import com.dasein.poryadok.ui.common.HGap
+import com.dasein.poryadok.ui.common.Tile
+import com.dasein.poryadok.ui.common.TextButton
+import com.dasein.poryadok.system.ScaleProtocol.Kind
+import com.dasein.poryadok.system.ScaleProtocol.Mode
 import com.dasein.poryadok.ui.common.OutlinedButton
 import com.dasein.poryadok.ui.common.Screen
 import com.dasein.poryadok.ui.common.Text
 import com.dasein.poryadok.ui.common.btnLabel
 import com.dasein.poryadok.ui.theme.LocalExtra
 
-/** Подключение весов по Bluetooth: поиск, подключение и журнал обмена (по нему подгоняется формат конкретных весов). */
+/** Выбор весов и проверка устройств с неизвестным профилем. */
 @Composable
 fun ScaleBleScreen(nav: NavHostController) {
     val ctx = LocalContext.current
     val extra = LocalExtra.current
     var granted by remember { mutableStateOf(ScaleBle.hasPermissions(ctx)) }
-    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted = ScaleBle.hasPermissions(ctx); if (granted) ScaleBle.scan(ctx) }
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        granted = ScaleBle.hasPermissions(ctx)
+        if (granted) ScaleBle.scan(ctx) else ScaleBle.say("Для поиска разрешите доступ к устройствам поблизости.")
+    }
     val saved = ScaleBle.savedAddress(ctx)
-    var savedNow by remember { mutableStateOf(saved) }
-    // Открыли экран с уже выбранными весами — ждём их и подключаемся сами.
-    androidx.compose.runtime.LaunchedEffect(granted) { if (granted && !ScaleBle.connected.value) ScaleBle.autoConnect(ctx) }
-    DisposableEffect(Unit) { onDispose { ScaleBle.stopScan(ctx) } }
+    val connected = ScaleBle.connected.value
+    val scanning = ScaleBle.scanning.value
+    val listening = ScaleBle.listening.value
+    val checking = ScaleBle.checking.value
+    var others by remember { mutableStateOf(false) }
+    var journal by remember { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(granted) { if (granted) ScaleBle.autoConnect(ctx) }
+    DisposableEffect(Unit) { onDispose { if (ScaleBle.scanning.value) ScaleBle.stopScan(ctx) } }
 
-    Screen("Подключение весов по Bluetooth", onBack = { nav.popBackStack() }) { pad ->
+    Screen("Весы по Bluetooth", onBack = { nav.popBackStack() }) { pad ->
         Column(Modifier.padding(pad).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp)) {
-            Text(
-                "Включите Bluetooth, нажмите «Найти весы» и встаньте на весы — они проснутся и появятся в списке. У своих весов нажмите " +
-                    "«Синхронизировать»: приложение запомнит их и дальше будет подключаться само, пока открыто. После взвешивания появится карточка " +
-                    "с показателями — их можно поправить, сохранить или удалить.",
-                fontSize = 13.sp, color = extra.dim,
-            )
-            Gap(10.dp)
-            Row {
-                Button(
-                    onClick = { if (!granted) ask.launch(ScaleBle.permissions()) else if (ScaleBle.scanning.value) ScaleBle.stopScan(ctx) else ScaleBle.scan(ctx) },
-                    modifier = Modifier.weight(1f),
-                ) { Text(btnLabel(if (ScaleBle.scanning.value) "Остановить поиск" else "Найти весы")) }
-                if (savedNow != null) {
-                    HGap(8.dp)
-                    OutlinedButton(onClick = { ScaleBle.forget(ctx); savedNow = null }, modifier = Modifier.weight(1f)) { Text(btnLabel("Забыть весы")) }
-                }
-            }
-            if (savedNow != null) Text(
-                "Выбраны: ${ScaleBle.savedName(ctx).orEmpty().ifBlank { "весы" }} ($savedNow)" + if (ScaleBle.connected.value) " — подключены" else "",
-                fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp),
-            )
-            Text(ScaleBle.status.value, fontSize = 13.sp, color = extra.dim, modifier = Modifier.padding(top = 4.dp))
-
-            if (ScaleBle.found.isNotEmpty()) {
-                Gap(8.dp)
-                Text("Найденные устройства", fontWeight = FontWeight.SemiBold)
-                ScaleBle.found.sortedByDescending { it.rssi }.forEach { d ->
-                    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(d.name.ifBlank { "Без имени" }, fontWeight = FontWeight.Medium)
-                            Text("${d.address} · сигнал ${d.rssi}", fontSize = 12.sp, color = extra.dim)
-                        }
-                        HGap(8.dp)
-                        if (d.address == savedNow) Text("Синхронизированы", fontSize = 12.sp, color = extra.dim)
-                        else Button(onClick = { ScaleBle.connect(ctx, d.address); savedNow = d.address }) { Text(btnLabel("Синхронизировать")) }
+            if (saved != null) {
+                Tile(Modifier.fillMaxWidth()) {
+                    Text("Мои весы", color = extra.dim, fontSize = 13.sp)
+                    Text(ScaleBle.savedName(ctx).orEmpty().ifBlank { "Весы" }, fontWeight = FontWeight.SemiBold)
+                    Text(saved, fontSize = 12.sp, color = extra.dim)
+                    Text(when {
+                        connected -> "Подключены"
+                        listening == saved -> "Ожидают взвешивания"
+                        checking == saved -> "Проверка соединения…"
+                        ScaleBle.savedMode(ctx) == null -> "Нужна проверка совместимости"
+                        else -> "Сохранены · нет соединения"
+                    }, color = if (connected) extra.ok else extra.dim, fontSize = 14.sp)
+                    Gap(8.dp)
+                    if (listening != null || connected) {
+                        OutlinedButton(onClick = { ScaleBle.stopScan(ctx); ScaleBle.disconnect(); ScaleBle.say("Приём остановлен") },
+                            modifier = Modifier.fillMaxWidth()) { Text(btnLabel("Отключить")) }
+                    } else if (checking == null && !scanning && granted) {
+                        Button(onClick = { ScaleBle.autoConnect(ctx) }, modifier = Modifier.fillMaxWidth()) { Text(btnLabel("Подключить")) }
                     }
+                    TextButton(onClick = { ScaleBle.forget(ctx) }) { Text(btnLabel("Забыть весы")) }
                 }
+                Gap(12.dp)
             }
-
+            Text("Нажмите на платформу, чтобы разбудить весы. Если они подключены к другому приложению, закройте его.",
+                fontSize = 14.sp, color = extra.dim)
+            Gap(10.dp)
+            Button(onClick = {
+                when {
+                    !ScaleBle.hasPermissions(ctx) -> ask.launch(ScaleBle.permissions())
+                    checking != null -> { ScaleBle.disconnect(); ScaleBle.say("Проверка отменена") }
+                    scanning -> { ScaleBle.stopScan(ctx); ScaleBle.say("Поиск остановлен") }
+                    else -> { others = false; ScaleBle.scan(ctx) }
+                }
+            }, modifier = Modifier.fillMaxWidth()) {
+                Text(btnLabel(when {
+                    checking != null -> "Отменить проверку"
+                    scanning -> "Остановить поиск"
+                    saved != null -> "Найти другие весы"
+                    else -> "Найти весы"
+                }))
+            }
+            Text(ScaleBle.status.value, fontSize = 13.sp, color = extra.dim, modifier = Modifier.padding(vertical = 8.dp))
+            val available = ScaleBle.found.filterNot { it.address == saved && (connected || listening == saved) }
+            val (scales, other) = available.partition { it.kind != Kind.OTHER && it.kind != Kind.UNKNOWN }
+            if (scales.isNotEmpty()) {
+                Text("Весы поблизости", fontWeight = FontWeight.SemiBold)
+                scales.sortedBy { it.kind.ordinal }.forEach { d ->
+                    DeviceCard(d, checking) { ScaleBle.select(ctx, d) }
+                }
+            } else if (available.isNotEmpty()) {
+                Text("Весы пока не распознаны. Если у них нет имени, проверьте список других устройств.", fontSize = 14.sp)
+            }
+            if (other.isNotEmpty()) {
+                Gap(10.dp)
+                OutlinedButton(onClick = { others = !others }, modifier = Modifier.fillMaxWidth()) {
+                    Text(if (others) "Скрыть другие устройства" else "Другие устройства · ${other.size}")
+                }
+                if (others) other.forEach { d -> DeviceCard(d, checking) { ScaleBle.select(ctx, d) } }
+            }
             Gap(12.dp)
-            Row {
-                Text("Журнал", fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            TextButton(onClick = { journal = !journal }) { Text(if (journal) "Скрыть журнал" else "Журнал подключения") }
+            if (journal) {
                 OutlinedButton(onClick = {
                     (ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("scale log", ScaleBle.logText()))
                     Toast.makeText(ctx, "Журнал скопирован", Toast.LENGTH_SHORT).show()
                 }) { Text(btnLabel("Скопировать журнал")) }
+                Text(ScaleBle.log.takeLast(120).joinToString("\n").ifBlank { "Пока пусто." },
+                    fontSize = 11.sp, fontFamily = FontFamily.Monospace, color = extra.dim, modifier = Modifier.padding(top = 6.dp))
             }
-            Text(
-                ScaleBle.log.takeLast(120).joinToString("\n").ifBlank { "Пока пусто." },
-                fontSize = 11.sp, fontFamily = FontFamily.Monospace, color = extra.dim, modifier = Modifier.padding(top = 6.dp),
-            )
             Gap(24.dp)
+        }
+    }
+}
+
+@Composable
+internal fun DeviceCard(d: ScaleBle.Dev, checking: String?, select: () -> Unit) {
+    val extra = LocalExtra.current
+    val passive = d.mode?.broadcast == true
+    val supported = d.kind == Kind.SUPPORTED && (d.connectable || passive)
+    Gap(8.dp)
+    Tile(Modifier.fillMaxWidth()) {
+        Text(d.name.ifBlank { d.mode?.label ?: "Без имени" }, fontWeight = FontWeight.SemiBold)
+        Text("${d.address} · ${d.rssi} дБм", fontSize = 12.sp, color = extra.dim)
+        Gap(4.dp)
+        Text(when {
+            checking == d.address -> "Проверяю совместимость…"
+            d.kind == Kind.OTHER -> "Другое устройство · не весы"
+            d.kind == Kind.UNSUPPORTED -> "Синхронизация не поддерживается"
+            supported -> "Весы · ${d.mode?.label} · можно синхронизировать"
+            !d.connectable -> "Нет доступного подключения или данных о весе"
+            d.mode != null -> "Весы · ${d.mode.label} · нужен пробный замер"
+            d.kind == Kind.SCALE -> "Весы · проверьте совместимость"
+            d.kind == Kind.POSSIBLE -> "Возможно, весы · требуется проверка"
+            else -> "Тип устройства неизвестен"
+        }, fontSize = 14.sp, color = if (supported) extra.ok else extra.dim)
+        if (d.mode == Mode.FIT) Text("Для расчёта состава тела весам передаются рост, возраст и пол.",
+            fontSize = 13.sp, color = extra.dim)
+        if (d.kind != Kind.OTHER && d.kind != Kind.UNSUPPORTED && (d.connectable || passive)) {
+            Gap(8.dp)
+            if (supported) Button(onClick = select, enabled = checking == null, modifier = Modifier.fillMaxWidth()) {
+                Text(btnLabel("Синхронизировать"))
+            } else OutlinedButton(onClick = select, enabled = checking == null, modifier = Modifier.fillMaxWidth()) {
+                Text(btnLabel(if (d.mode == null) "Проверить" else "Пробное взвешивание"))
+            }
         }
     }
 }

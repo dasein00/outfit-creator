@@ -40,6 +40,32 @@ class IngredientIconsTest {
         assertTrue(IngredientCatalog.missingIllustrated(added + custom).isEmpty())
     }
 
+    @Test fun atlas36AddsProductsAndReusesPreviousArtwork() {
+        val cards = IngredientCatalog.missingIllustrated(emptyList())
+        val atlas = listOf(
+            "Масло сливочное Магнит Крестьянское 72,5% 180 г" to "butter_72_5_my_price_green_pack",
+            "Зелёный лук М Свежесть 50 г" to "green_onion_photo_variant",
+            "Петрушка М Свежесть 50 г" to "fresh_parsley",
+            "Укроп М Свежесть 50 г" to "fresh_dill",
+            "Кинза М Свежесть 50 г" to "fresh_cilantro",
+            "Мюсли ОГО! запечённые с малиной и черникой" to "muesli_raspberry_blueberry_ogo_pack",
+            "Шоколадный маффин" to "chocolate_muffin",
+            "Продукт рассольный Сиртаки Original 55% 200 г" to "sirtaki_original_55_pack",
+            "Макароны Barilla спирали Джирандоле 450 г" to "girandole_barilla_pack",
+            "Макароны Barilla Улитки Пипе Ригате 450 г" to "pipe_rigate_barilla_pack",
+            "Виноград Шайн Мускат без косточки" to "shine_muscat_grapes",
+        )
+        atlas.forEach { (name, slug) ->
+            val icon = "dish/ingredients/$slug"
+            assertEquals(icon, IngredientIcons.find(name))
+            assertEquals(icon, Kitchen.pickerProducts(name, cards).first().icon)
+            assertEquals(1, cards.count { it.icon == icon })
+        }
+        assertEquals(setOf("green_onion_photo_variant", "fresh_parsley", "fresh_dill", "fresh_cilantro"),
+            Kitchen.pickerProducts("М Свежесть 50 г", cards).map { it.icon!!.substringAfterLast('/') }.toSet())
+        assertEquals("Крупы", Kitchen.category("Мюсли ОГО! запечённые с малиной и черникой"))
+    }
+
     @Test fun atlas35AndEarlierIllustrationsComeFirst() {
         val cards = IngredientCatalog.missingIllustrated(emptyList())
         val names = listOf(
