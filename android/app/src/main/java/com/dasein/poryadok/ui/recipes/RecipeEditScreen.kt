@@ -507,8 +507,6 @@ fun ProductPickerDialog(onDismiss: () -> Unit, onPick: ((FoodProduct) -> Unit)? 
     var q by remember { mutableStateOf("") }
     var edit by remember { mutableStateOf<FoodProduct?>(null) }
     val extra = LocalExtra.current
-    val list = remember(products, q) { Kitchen.pickerProducts(q, products) }
-    val results = androidx.compose.runtime.key(q) { androidx.compose.foundation.lazy.rememberLazyListState() }
     edit?.let { current ->
         ProductEditor(current, { edit = null }) { saved ->
             edit = null
@@ -522,8 +520,15 @@ fun ProductPickerDialog(onDismiss: () -> Unit, onPick: ((FoodProduct) -> Unit)? 
         title = { Text(if (onPick == null) "Ингредиенты" else btnLabel("База продуктов")) },
         text = {
             Column {
-                com.dasein.poryadok.ui.common.OrbitSearch(q, { q = it }, "Поиск продукта", list.size)
-                LazyColumn(Modifier.heightIn(max = 354.dp), state = results) {
+                // Read the query in the dialog together with the rows and their count.
+                val query = q
+                val list = remember(products, query) { Kitchen.pickerProducts(query, products) }
+                com.dasein.poryadok.ui.common.OrbitSearch(query, { q = it }, "Поиск продукта", list.size)
+                val results = androidx.compose.runtime.key(query) { androidx.compose.foundation.lazy.rememberLazyListState() }
+                LazyColumn(Modifier.height(354.dp), state = results) {
+                    if (list.isEmpty() && query.isNotBlank()) item {
+                        Text("Ничего не найдено", Modifier.padding(vertical = 12.dp), color = extra.dim)
+                    }
                     items(list, key = { it.id }) { p ->
                         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable {
                             if (onPick != null) onPick(p) else edit = p

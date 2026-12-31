@@ -366,7 +366,7 @@ internal fun ShoppingItemDialog(s0: ShoppingItem, onDismiss: () -> Unit) {
     var amount by remember { mutableStateOf(if (s0.amount > 0) Cooking.amount(s0.amount) else "") }
     var auto by remember { mutableStateOf(s0.category == "Другое" || s0.category == Kitchen.category(s0.name)) }
     val products by observe(emptyList()) { Graph.extra.products() }
-    val category = if (auto) products.firstOrNull { it.name.equals(s.name.trim(), true) }?.category
+    fun category() = if (auto) products.firstOrNull { it.name.equals(s.name.trim(), true) }?.category
         ?: Kitchen.category(s.name) else s.category
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -378,7 +378,7 @@ internal fun ShoppingItemDialog(s0: ShoppingItem, onDismiss: () -> Unit) {
                     auto = true
                 }
                 KitchenAmount(amount, s.unit, { amount = it }, { s = s.copy(unit = it) })
-                KitchenPick("Категория", category, listOf("Автоматически") + SHOP_CATEGORIES) {
+                KitchenPick("Категория", category(), listOf("Автоматически") + SHOP_CATEGORIES) {
                     auto = it == "Автоматически"
                     if (!auto) s = s.copy(category = it)
                 }
@@ -393,7 +393,8 @@ internal fun ShoppingItemDialog(s0: ShoppingItem, onDismiss: () -> Unit) {
                 TextButton(onClick = {
                     val n = s.name.trim()
                     val u = Kitchen.unit(s.unit)
-                    io { Kitchen.saveItem(s.copy(name = n, unit = u, category = category, amount = amount.num() ?: 0.0, key = Cooking.key(n, u))) }
+                    val item = s.copy(name = n, unit = u, category = category(), amount = amount.num() ?: 0.0, key = Cooking.key(n, u))
+                    io { Kitchen.saveItem(item) }
                     onDismiss()
                 }, enabled = s.name.isNotBlank() && (amount.isBlank() || amount.num()?.let { it > 0 && it.isFinite() } == true)) { Text(btnLabel("Сохранить")) }
             }

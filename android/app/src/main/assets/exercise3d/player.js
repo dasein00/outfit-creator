@@ -9,9 +9,10 @@
     let running=!reduced,view=reduced?-1:0,phase=.06,yaw=.78,tilt=.20,scale=1,rate=1;
     document.body.classList.toggle('still',reduced);
     let turn=null;
-    let last=0,request=0,drag=null,scrubbing=false,inFrame=true,active=true,draw;
+    let last=0,request=0,drag=null,scrubbing=false,active=true,draw;
+    let sized=false,ready=false;
     function wake(){
-        if(active && draw && inFrame && !document.hidden && !request)request=requestAnimationFrame(tick);
+        if(active && sized && draw && !document.hidden && !request)request=requestAnimationFrame(tick);
     }
     function sync(){
         play.textContent=running?'Ⅱ':'▶';
@@ -22,7 +23,7 @@
     function tick(now){
         request=0;
         const dt=last?Math.min(60,now-last):0;last=now;
-        if(!active||!inFrame||document.hidden)return;
+        if(!active||!sized||document.hidden)return;
         if(running&&!scrubbing){
             phase=(phase+dt*rate/duration)%1;
             if(!view&&!drag&&!turn&&!reduced)yaw=(yaw+dt*.00049)%(Math.PI*2);
@@ -34,6 +35,7 @@
             if(f===1)turn=null;
         }
         draw(pose(id,phase),yaw,tilt,scale);
+        if(!ready){ready=true;document.title='ready'}
         if((running&&!scrubbing)||turn)wake();
     }
     buttons.forEach((b,i)=>b.onclick=()=>{
@@ -85,17 +87,30 @@
     };
     canvas.onpointerup=canvas.onlostpointercapture=canvas.onpointercancel=()=>{drag=null};
     function size(){
-        const d=Math.min(2,devicePixelRatio);
-        canvas.width=Math.max(1,Math.round(canvas.clientWidth*d));
-        canvas.height=Math.max(1,Math.round(canvas.clientHeight*d));wake();
+        const w=canvas.clientWidth,h=canvas.clientHeight;
+        sized=w>0 && h>0;
+        if(!sized)return;
+        const d=Math.min(2,devicePixelRatio || 1);
+        const width=Math.round(w*d),height=Math.round(h*d);
+        if(canvas.width!==width)canvas.width=width;
+        if(canvas.height!==height)canvas.height=height;
+        wake();
     }
+    window.setFigureSize=(width,height)=>{
+        if(!(width>0 && height>0))return;
+        const d=devicePixelRatio || 1;
+        const root=document.documentElement;
+        root.style.width=width/d+'px';
+        root.style.height=height/d+'px';
+        size();
+    };
+    // Compose tracks visibility in the scrolling exercise card. The CSS viewport
+    // can be empty in WebView even when the native view is on screen.
     window.setActive=value=>{active=value;last=0;wake()};
     new ResizeObserver(size).observe(canvas);
-    new IntersectionObserver(([entry])=>{inFrame=entry.isIntersecting;wake()}).observe(canvas);
     document.addEventListener('visibilitychange',wake);
-    canvas.addEventListener('webglcontextlost',()=>{document.title='unavailable';running=false});
+    canvas.addEventListener('webglcontextlost',()=>{active=false;document.title='unavailable';running=false});
     draw=await renderer(canvas);
     size();seek.value=Math.round(phase*1000);
-    draw(pose(id,phase),yaw,tilt,scale);
-    sync();document.title='ready';
+    sync();
 })().catch(err=>{document.title='unavailable';console.error(err)});

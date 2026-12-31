@@ -3,9 +3,8 @@ package com.dasein.poryadok.ui.recipes
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.window.PopupProperties
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.ui.text.style.TextOverflow
 import com.dasein.poryadok.data.FoodProduct
 import com.dasein.poryadok.data.Kitchen
@@ -71,37 +70,35 @@ internal fun IngredientField(value: String, label: String, products: List<FoodPr
     onType: (String) -> Unit, onPick: (FoodProduct) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<FoodProduct?>(null) }
-    var width by remember { mutableIntStateOf(0) }
     val focus = LocalFocusManager.current
-    val matches = remember(value, products, expanded) { if (expanded) Kitchen.pickerProducts(value, products) else emptyList() }
-    var limit by remember(value, expanded) { mutableIntStateOf(12) }
-    val exact = remember(products, value) { products.firstOrNull { Fridge.norm(it.name) == Fridge.norm(value) } }
-    val density = LocalDensity.current
-    Box(Modifier.fillMaxWidth().onSizeChanged { width = it.width }) {
+    val matches = remember(value, products, expanded) {
+        if (expanded && value.isNotBlank()) Kitchen.pickerProducts(value, products) else emptyList()
+    }
+    val exact = remember(products, value) {
+        val name = Fridge.norm(value)
+        if (name.isBlank()) null else products.firstOrNull { Fridge.norm(it.name) == name }
+    }
+    Column(Modifier.fillMaxWidth()) {
         TextInput(value, {
             onType(it)
             expanded = true
         }, label, Modifier.onFocusChanged { expanded = it.hasFocus })
-        androidx.compose.material3.DropdownMenu(
-            expanded = expanded && matches.isNotEmpty(),
-            onDismissRequest = { expanded = false },
-            properties = PopupProperties(focusable = false),
-            modifier = Modifier.width(with(density) { width.toDp() }).heightIn(max = 205.dp),
-            scrollState = key(value) { androidx.compose.foundation.rememberScrollState() }
-        ) {
-            matches.take(limit).forEach { product ->
-                DropdownMenuItem(
-                    leadingIcon = { GroceryArt(product.name, Modifier.size(32.dp), product.icon) },
-                    text = { Text(product.name, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis) },
-                    onClick = {
+        // Keep suggestions inside the scrollable form, above the dialog actions.
+        if (matches.isNotEmpty()) key(value) {
+            LazyColumn(Modifier.fillMaxWidth().heightIn(max = 192.dp)) {
+                items(matches, key = { it.id }) { product ->
+                    Row(Modifier.fillMaxWidth().clickable {
                         expanded = false
                         onPick(product)
                         focus.clearFocus()
-                    })
+                    }.heightIn(min = 48.dp).padding(horizontal = 8.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        GroceryArt(product.name, Modifier.size(32.dp), product.icon)
+                        HGap(10.dp)
+                        Text(product.name, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    }
+                }
             }
-            if (matches.size > limit) DropdownMenuItem(
-                text = { Text("Показать ещё · осталось ${matches.size - limit}") },
-                onClick = { limit += 24 })
         }
     }
     if (value.isNotBlank()) {

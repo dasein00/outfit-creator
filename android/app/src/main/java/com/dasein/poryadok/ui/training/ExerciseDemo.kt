@@ -31,6 +31,7 @@ import com.dasein.poryadok.ui.common.LocalMotion
 import com.dasein.poryadok.ui.common.Text
 import com.dasein.poryadok.ui.common.TextButton
 import com.dasein.poryadok.ui.common.TextInput
+import com.dasein.poryadok.ui.common.sendFigureSize
 
 internal data class Demo(val id: String, val title: String)
 
@@ -156,7 +157,9 @@ internal fun DemoPlayer(demo: Demo) = key(demo.id, LocalMotion.current) {
                         settings.javaScriptEnabled = true
                         settings.allowFileAccess = false
                         settings.allowContentAccess = false
+                        addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> sendFigureSize() }
                         webViewClient = object : WebViewClient() {
+                            override fun onPageFinished(view: WebView, url: String?) = view.sendFigureSize()
                             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) = true
                             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest) =
                                 assets.shouldInterceptRequest(request.url)

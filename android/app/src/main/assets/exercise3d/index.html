@@ -6,20 +6,21 @@
 <title>loading</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#101115;color:#dedee5;font:14px system-ui,sans-serif;user-select:none;--gold:#e5b16b}
-main{position:relative;background:radial-gradient(ellipse at 50% 70%,#2c3039,transparent 71%);height:calc(100vh - 94px)}
-canvas{display:block;width:100%;height:100%;touch-action:none;background:radial-gradient(ellipse 42% 6% at 50% 89%,#0007,transparent)}
+html,body{height:100%;overflow:hidden}
+body{position:relative;display:flex;flex-direction:column;margin:0;background:#101115;color:#dedee5;font:14px system-ui,sans-serif;user-select:none;--gold:#e5b16b}
+main{position:relative;background:radial-gradient(ellipse at 50% 70%,#2c3039,transparent 71%);flex:1;min-height:0}
+canvas{position:absolute;inset:0;display:block;width:100%;height:100%;touch-action:none;background:radial-gradient(ellipse 42% 6% at 50% 89%,#0007,transparent)}
 button{font:inherit;background:none;border:none;color:#b9bbc4;min-height:46px;min-width:44px;padding:0 3px}
 button:active{opacity:.6}
 button[aria-pressed=true],#speed,#play{color:var(--gold);font-weight:600}
-nav,footer{display:flex;padding:0 6px;align-items:center}
+nav,footer{flex:none;display:flex;padding:0 6px;align-items:center}
 nav{border-top:1px solid #ffffff0f}
 nav button{flex:1;font-size:clamp(11px,3.55vw,14px)}
 #seek{flex:1;min-width:0;accent-color:var(--gold);height:35px}
 #zoom{position:absolute;right:4px;top:0;font-size:22px}
 #play{font-size:17px}
 small{position:absolute;top:14px;left:15px;color:#acaebb;letter-spacing:1px;pointer-events:none}
-#rates{position:fixed;z-index:2;right:6px;bottom:2px;pointer-events:none}
+#rates{position:absolute;z-index:2;right:6px;bottom:2px;pointer-events:none}
 #rates button{width:46px;background:#24262e;color:white;border:1px solid #fff4;position:absolute;right:0;bottom:0;
     border-radius:50%;visibility:hidden;opacity:0;transform:translate(0,0) scale(.32)}
 #rates button[aria-pressed=true]{background:#ffc478;color:#15161a}

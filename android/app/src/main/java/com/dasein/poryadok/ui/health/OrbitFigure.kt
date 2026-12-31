@@ -35,13 +35,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.webkit.WebViewAssetLoader
 import com.dasein.poryadok.ui.common.Text
+import com.dasein.poryadok.ui.common.sendFigureSize
 import org.json.JSONObject
-
-private fun WebView.sendFigureSize() {
-    if (width > 0 && height > 0) {
-        evaluateJavascript("window.setFigureSize && window.setFigureSize($width,$height)", null)
-    }
-}
 
 /** Модель и текстуры читаются из APK. Горизонтальный жест обрабатывает Compose рядом с вкладками. */
 @SuppressLint("SetJavaScriptEnabled")
