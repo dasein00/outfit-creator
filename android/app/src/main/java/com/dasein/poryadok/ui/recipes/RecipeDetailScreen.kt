@@ -164,7 +164,7 @@ fun RecipeDetailScreen(nav: NavHostController, id: Long) {
     val shown = if (perServing) total / servD else total
 
     Screen(
-        title = r.name,
+        title = "Рецепт",
         onBack = { nav.popBackStack() },
         actions = {
             IconAction(Ic.heart, if (r.favorite) "Убрать из избранного" else "В избранное") { io { x.setFavorite(r.id, !r.favorite) } }
@@ -201,56 +201,49 @@ fun RecipeDetailScreen(nav: NavHostController, id: Long) {
                 Image(it, null, Modifier.fillMaxWidth().height(200.dp).clip(RoundedCornerShape(18.dp)).clickable { changeIcon = true }, contentScale = ContentScale.Crop)
                 Gap(10.dp)
             }
-            // Шапка карточки: категория, название, время и сложность чипами, приёмы пищи, видео и теги.
-            // С обложкой иконка блюда не повторяется.
             val accent = MaterialTheme.colorScheme.primary
-            Tile(padding = 14.dp) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (img == null && cover == null) {
-                        Box(Modifier.clip(RoundedCornerShape(16.dp)).clickable { changeIcon = true }) { RecipeThumb(r, if (r.photo.startsWith("dish/") || RecipeIcons.isIcon(r.photo)) 88.dp else 56.dp) }
-                        HGap(14.dp)
-                    }
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            (r.category + if (r.custom) " · мой рецепт" else "").uppercase(), color = accent, fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold, letterSpacing = 1.2.sp,
-                        )
-                        Text(r.name, fontSize = 20.sp, fontWeight = FontWeight.Bold, lineHeight = 25.sp, modifier = Modifier.padding(top = 2.dp))
-                    }
+            Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(r.category + if (r.custom) "  ·  Мой рецепт" else "", color = accent,
+                        fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                    Text(r.name, fontSize = 25.sp, fontWeight = FontWeight.Bold, lineHeight = 29.sp,
+                        modifier = Modifier.padding(top = 5.dp))
                 }
-                FlowRow(
-                    Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    MetaChip("Подготовка ${minutes(r.prepMin)}")
-                    MetaChip(if (r.cookMin > 0) "готовка ${minutes(r.cookMin)}" else "без готовки")
-                    val diff = r.difficulty.coerceIn(1, 3)
-                    MetaChip("●".repeat(diff) + "○".repeat(3 - diff) + "  " + DIFFICULTY.getOrElse(r.difficulty - 1) { "" }.lowercase())
-                }
-                val meals = MealType.parse(r.meals)
-                if (meals.isNotEmpty()) Text(
-                    btnLabel("Подходит: ") + meals.joinToString { MealType.name(it).lowercase() }, fontSize = 12.sp, color = extra.dim,
-                    modifier = Modifier.padding(top = 10.dp),
-                )
-                val videoCount = RecipeVideos.list(r).size
-                Text(
-                    if (videoCount > 0) "▶ Видео рецепта: $videoCount — смотреть" else "▶ Добавить видео рецепта",
-                    color = accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.padding(top = 10.dp).clip(RoundedCornerShape(50)).background(accent.copy(alpha = .12f))
-                        .clickable { if (videoCount > 0) scope.launch { scroll.animateScrollTo(videoY) } else nav.navigate(Routes.recipeEdit(r.id)) }
-                        .padding(horizontal = 12.dp, vertical = 6.dp),
-                )
-                if (r.tagList().isNotEmpty()) {
-                    FlowRow(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        r.tagList().forEach {
-                            Text(
-                                "#$it", fontSize = 12.sp, color = accent,
-                                modifier = Modifier.clip(RoundedCornerShape(50)).border(1.dp, accent.copy(alpha = .35f), RoundedCornerShape(50)).padding(horizontal = 10.dp, vertical = 4.dp),
-                            )
-                        }
+                if (img == null && cover == null) {
+                    HGap(12.dp)
+                    Box(Modifier.clip(RoundedCornerShape(14.dp)).clickable(onClickLabel = "Изменить иллюстрацию") { changeIcon = true }) {
+                        RecipeThumb(r, 112.dp)
                     }
                 }
             }
-
+            androidx.compose.material3.HorizontalDivider(color = extra.line)
+            Row(Modifier.fillMaxWidth().padding(vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(
+                    "Подготовка" to if (r.prepMin > 0) minutes(r.prepMin) else "—",
+                    "Готовка" to if (r.cookMin > 0) minutes(r.cookMin) else "Без готовки",
+                    "Сложность" to DIFFICULTY.getOrElse(r.difficulty - 1) { "—" },
+                ).forEach { (label, value) ->
+                    Column(Modifier.weight(1f)) {
+                        Text(label, color = extra.dim, fontSize = 12.sp)
+                        Text(value, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
+            val mealNames = MealType.parse(r.meals).map { MealType.name(it) }
+            val details = (mealNames + r.tagList()).distinctBy { it.lowercase() }
+            if (details.isNotEmpty()) {
+                var more by rememberSaveable(r.id) { mutableStateOf(false) }
+                Text((if (more) details else details.take(3)).joinToString("  ·  ") +
+                    if (!more && details.size > 3) "  +${details.size - 3}" else "",
+                    color = extra.dim, fontSize = 13.sp,
+                    modifier = if (details.size <= 3) Modifier else Modifier.fillMaxWidth().clickable(
+                        onClickLabel = if (more) "Свернуть теги" else "Все теги"
+                    ) { more = !more }.padding(vertical = 12.dp))
+            }
+            val videoCount = RecipeVideos.list(r).size
+            if (videoCount > 0) TextButton(onClick = { scope.launch { scroll.animateScrollTo(videoY) } }) {
+                Text("Смотреть видео ($videoCount)")
+            }
             Gap(12.dp)
             Tile {
                 Segments(listOf(true to "На 1 порцию", false to "На весь рецепт"), perServing, { perServing = it })
@@ -343,6 +336,9 @@ fun RecipeDetailScreen(nav: NavHostController, id: Long) {
             RecipeDescription(r)
 
             // Видео — между описанием и шагами: посмотрели, как готовят, и сразу к этапам.
+            if (videoCount == 0) TextButton(onClick = { nav.navigate(Routes.recipeEdit(r.id)) }) {
+                Text("Добавить видео рецепта")
+            }
             Column(Modifier.onGloballyPositioned { videoY = it.positionInParent().y.toInt() }) { RecipeVideosSection(r) }
 
             // Шаги: кратко, как в рецепте, или подробно для новичка (расписывает ИИ, сохраняется на телефоне).
@@ -578,14 +574,6 @@ private fun TranslationBanner(nav: NavHostController, r: Recipe, ingredients: Li
             Text(btnLabel("Переведено ИИ · вернуть оригинал"))
         }
     }
-}
-
-@Composable
-private fun MetaChip(text: String) {
-    Text(
-        text, fontSize = 13.sp, fontWeight = FontWeight.Medium,
-        modifier = Modifier.clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.onSurface.copy(alpha = .06f)).padding(horizontal = 12.dp, vertical = 6.dp),
-    )
 }
 
 @Composable

@@ -73,16 +73,16 @@ internal fun IngredientField(value: String, label: String, products: List<FoodPr
     var editing by remember { mutableStateOf<FoodProduct?>(null) }
     var width by remember { mutableIntStateOf(0) }
     val focus = LocalFocusManager.current
-    val matches = remember(value, products) { Kitchen.suggestions(value, products) }
-    val exact = matches.firstOrNull { Fridge.norm(it.name) == Fridge.norm(value) }
+    val matches = remember(value, products, expanded) { if (expanded) Kitchen.pickerProducts(value, products) else emptyList() }
+    val exact = remember(products, value) { products.firstOrNull { Fridge.norm(it.name) == Fridge.norm(value) } }
     val density = LocalDensity.current
     Box(Modifier.fillMaxWidth().onSizeChanged { width = it.width }) {
         TextInput(value, {
             onType(it)
-            expanded = it.isNotBlank()
-        }, label, Modifier.onFocusChanged { if (!it.hasFocus) expanded = false })
+            expanded = true
+        }, label, Modifier.onFocusChanged { expanded = it.hasFocus })
         androidx.compose.material3.DropdownMenu(
-            expanded = expanded && value.isNotBlank() && matches.isNotEmpty(),
+            expanded = expanded && matches.isNotEmpty(),
             onDismissRequest = { expanded = false },
             properties = PopupProperties(focusable = false),
             modifier = Modifier.width(with(density) { width.toDp() }).heightIn(max = 205.dp),

@@ -707,11 +707,22 @@ fun ExerciseScreen(nav: NavHostController, id: Long) {
     val setupVer = com.dasein.poryadok.data.ExercisePrefs.version.intValue
     val setup = remember(id, setupVer) { if (id != 0L) com.dasein.poryadok.data.ExercisePrefs.setup(id) else null }
     val ex = e
+    var demoChoice by rememberSaveable(id) { mutableStateOf<String?>(null) }
 
     fun save(back: Boolean) {
         val cur = e ?: return
         if (cur.name.isBlank()) return
-        io { t.upsertExercise(cur) }
+        val picked = demoChoice
+        if (picked != null && cur.id != 0L) {
+            ExerciseDemos.set(cur, picked)
+            demoChoice = null
+        }
+        io {
+            val inserted = t.upsertExercise(cur)
+            if (picked != null && cur.id == 0L) withContext(Dispatchers.Main) {
+                ExerciseDemos.set(cur.copy(id = inserted), picked)
+            }
+        }
         if (back) nav.popBackStack()
     }
     fun startNow(x: Exercise, s: com.dasein.poryadok.data.ExerciseSetup) = io {
@@ -743,7 +754,7 @@ fun ExerciseScreen(nav: NavHostController, id: Long) {
         },
     ) { pad ->
         if (ex == null) return@Screen
-        if (edit) ExerciseEditBody(Modifier.padding(pad), ex, id, onChange = { e = it }, onDone = { if (id == 0L) save(true) else { save(false); edit = false } })
+        if (edit) ExerciseEditBody(Modifier.padding(pad), ex, id, demoChoice ?: ExerciseDemos.preference(ex), { demoChoice = it }, onChange = { e = it }, onDone = { if (id == 0L) save(true) else { save(false); edit = false } })
         else ExerciseViewBody(
             Modifier.padding(pad), nav, ex, setup, TrainingRepo.history(sets, sessions),
             onStart = { if (setup == null) setupFor = true else startNow(ex, setup) },
@@ -780,8 +791,15 @@ private fun ExerciseViewBody(
     }
     val media = listOfNotNull(clip) + personal
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
-        // Видео и фото техники — крупно, на всю ширину.
-        if (media.isEmpty()) {
+        val demo = remember(ex, ExerciseDemos.version.intValue) { ExerciseDemos.selected(ex) }
+        var showModel by rememberSaveable(ex.id, demo?.id) { mutableStateOf(personal.isEmpty() || ExerciseDemos.preference(ex).isNotBlank()) }
+        if (demo != null && media.isNotEmpty()) Row {
+            TextButton(onClick = { showModel = true }) { Text("3D") }
+            TextButton(onClick = { showModel = false }) { Text("Видео и фото") }
+        }
+        if (demo != null && (showModel || media.isEmpty())) {
+            DemoPlayer(demo)
+        } else if (media.isEmpty()) {
             Box(
                 Modifier.fillMaxWidth().height(170.dp).clip(RoundedCornerShape(com.dasein.poryadok.ui.theme.LocalLook.current.cardRound.dp))
                     .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(MaterialTheme.colorScheme.primary.copy(alpha = .3f), extra.card))),
@@ -793,7 +811,8 @@ private fun ExerciseViewBody(
                 silentLoop = m == clip)
             else MediaView(m, Modifier.fillMaxWidth().heightIn(max = 380.dp).clip(RoundedCornerShape(12.dp)), crop = false)
         }
-        Gap(16.dp)
+        DemoChooser(ex, ExerciseDemos.preference(ex)) { ExerciseDemos.set(ex, it) }
+        Gap(8.dp)
         Text(ex.name, style = MaterialTheme.typography.headlineSmall)
         Gap(8.dp)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -894,7 +913,7 @@ private fun InfoChip(text: String, glyph: String?) {
 
 /** Режим правки карточки: видео и фото, название, мышцы, инвентарь, как считать, техника. */
 @Composable
-private fun ExerciseEditBody(modifier: Modifier, ex: Exercise, id: Long, onChange: (Exercise) -> Unit, onDone: () -> Unit) {
+private fun ExerciseEditBody(modifier: Modifier, ex: Exercise, id: Long, demoChoice: String, onDemo: (String) -> Unit, onChange: (Exercise) -> Unit, onDone: () -> Unit) {
     val t = Graph.training
     val ctx = LocalContext.current
     val extra = LocalExtra.current
@@ -902,6 +921,9 @@ private fun ExerciseEditBody(modifier: Modifier, ex: Exercise, id: Long, onChang
     val addMedia = rememberMediaPicker("training", video = true) { path -> onChange(cur.copy(media = (cur.media.lines().filter { it.isNotBlank() } + path).joinToString("\n"))) }
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
         val media = ex.media.lines().filter { it.isNotBlank() }
+        val demo = ExerciseDemos.selected(ex, demoChoice)
+        DemoChooser(ex, demoChoice, onDemo)
+        if (demo != null) DemoPlayer(demo)
         SectionTitle("Видео и фото техники")
         media.forEach { m ->
             // Видео можно смонтировать заново (обрезка, куски, скорость), заменить другим или убрать — и после сохранения тоже.
@@ -1128,6 +1150,8 @@ fun SessionScreen(nav: NavHostController, id: Long) {
                     }
                     val video = personalVideo ?: builtInVideo
                     var showVideo by remember(exId) { mutableStateOf(false) }
+                    val demo = remember(e, ExerciseDemos.version.intValue) { e?.let { ExerciseDemos.selected(it) } }
+                    var showModel by remember(exId) { mutableStateOf(false) }
                     Tile(padding = 12.dp) {
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { nav.navigate(Routes.exercise(exId)) }) {
                             val first = e?.media?.lines()?.firstOrNull { it.isNotBlank() }
@@ -1143,9 +1167,12 @@ fun SessionScreen(nav: NavHostController, id: Long) {
                                     fontSize = 12.sp, color = extra.dim,
                                 )
                             }
+                            if (demo != null) TextButton(onClick = { showModel = !showModel; showVideo = false }) {
+                                Text(if (showModel) "Скрыть" else "3D")
+                            }
                             if (video != null) Text(
                                 if (showVideo) "Скрыть" else "▶ Видео", fontSize = 13.sp, color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { showVideo = !showVideo }.padding(horizontal = 8.dp, vertical = 4.dp),
+                                modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { showVideo = !showVideo; showModel = false }.padding(horizontal = 8.dp, vertical = 4.dp),
                             )
                         }
                         // Подсказка на сегодня по прошлой тренировке — для упражнений не из программы.
@@ -1168,6 +1195,7 @@ fun SessionScreen(nav: NavHostController, id: Long) {
                                 }
                             }
                         }
+                        if (showModel && demo != null) DemoPlayer(demo)
                         if (showVideo && video != null) {
                             Gap(6.dp)
                             VideoPlayer(video, Modifier.fillMaxWidth(), maxHeight = 420.dp, silentLoop = personalVideo == null)

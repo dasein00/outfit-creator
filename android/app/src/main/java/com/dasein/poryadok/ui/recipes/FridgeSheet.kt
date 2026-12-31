@@ -32,6 +32,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.dasein.poryadok.logic.Fridge
 import com.dasein.poryadok.Graph
+import androidx.compose.foundation.layout.size
+import com.dasein.poryadok.logic.IngredientIcons
 import com.dasein.poryadok.data.Kitchen
 import com.dasein.poryadok.logic.Dates
 import com.dasein.poryadok.ui.common.observe
@@ -128,7 +130,7 @@ fun FridgeSheet(
             shape = RoundedCornerShape(14.dp),
         )
         val nq = Fridge.norm(q)
-        val shown = products.filter { nq.isEmpty() || nq in Fridge.norm(it.first) }
+        val shown = remember(products, nq) { IngredientIcons.preferred(products, nq) { it.first } }
         LazyColumn(Modifier.height(340.dp).padding(top = 4.dp)) {
             items(shown, key = { it.first }) { (name, n) ->
                 val mark = when (name) { in main -> "★"; in have -> "✓"; in missing -> "✕"; else -> "" }
@@ -140,7 +142,8 @@ fun FridgeSheet(
                         mark, Modifier.width(26.dp), fontSize = 16.sp, fontWeight = FontWeight.Bold,
                         color = when (mark) { "✕" -> extra.warn; "" -> extra.dim; else -> scheme.primary },
                     )
-                    Text(name, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                    GroceryArt(name, Modifier.size(36.dp))
+                    Text(name, fontSize = 15.sp, modifier = Modifier.weight(1f).padding(horizontal = 8.dp))
                     Text("$n блюд", fontSize = 12.sp, color = extra.dim)
                 }
             }

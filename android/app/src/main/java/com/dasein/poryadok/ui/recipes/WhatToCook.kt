@@ -90,7 +90,7 @@ fun WhatToCookScreen(nav: NavHostController) {
     var excludeInput by remember { mutableStateOf("") }
     val nq = Fridge.norm(input.substringAfterLast(','))
     val suggest = remember(nq, products, have) {
-        if (nq.length < 2) emptyList() else products.filter { nq in Fridge.norm(it) && it !in have }.take(8)
+        if (nq.length < 2) emptyList() else com.dasein.poryadok.logic.IngredientIcons.preferred(products, nq) { it }.filterNot { it in have }.take(8)
     }
     /** «курица, рис, помидоры» → продукты из базы (по совпадению начала слова), остальное — как написано. */
     fun parse(text: String): List<String> = text.split(',', ';', '\n').map { it.trim() }.filter { it.length >= 2 }.map { p ->
@@ -183,7 +183,9 @@ fun WhatToCookScreen(nav: NavHostController) {
                 Gap(8.dp)
                 Text("Частые продукты", fontSize = 12.sp, color = extra.dim)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 4.dp)) {
-                    products.filter { it !in have }.take(24).forEach { p -> Pill(p, false) { save(have + p) } }
+                    remember(products, have) {
+                        com.dasein.poryadok.logic.IngredientIcons.preferred(products, "") { it }.filterNot { it in have }.take(24)
+                    }.forEach { p -> Pill(p, false) { save(have + p) } }
                 }
                 if (have.isNotEmpty() && aiOn) {
                     Gap(10.dp)

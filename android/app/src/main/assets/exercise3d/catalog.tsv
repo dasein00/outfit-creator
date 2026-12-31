@@ -1,0 +1,120 @@
+squat_bb	Приседания со штангой	squat_bb|movekit:38	Приседания со штангой
+goblet	Гоблет-присед с гантелью	goblet|home:h_goblet|movekit:106	Гоблет-присед с гантелью
+bw_squat	Приседания без веса	bw_squat|home:h_squat|movekit:56	Приседания без веса|Приседания с собственным весом
+lunges	Выпады с гантелями	lunges|home:h_lunges|movekit:88|movekit:570|movekit:475	Выпады с гантелями
+rdl	Румынская тяга	rdl|movekit:223|movekit:40	Румынская тяга
+deadlift	Становая тяга	deadlift|movekit:24	Становая тяга
+hip_thrust	Ягодичный мост со штангой	hip_thrust|movekit:221	Ягодичный мост со штангой
+glute_bridge	Ягодичный мост	glute_bridge|home:h_bridge_wear|movekit:280	Ягодичный мост|Ягодичный мост с утяжелителями
+leg_press	Жим ногами	leg_press|movekit:184	Жим ногами
+calf	Подъёмы на носки	calf	Подъёмы на носки
+wall_sit	Стульчик у стены	wall_sit|movekit:206	Стульчик у стены
+bench	Жим штанги лёжа	bench|movekit:19	Жим штанги лёжа
+db_bench	Жим гантелей лёжа	db_bench|movekit:89	Жим гантелей лёжа
+incline_db	Жим гантелей на наклонной скамье	incline_db|movekit:109	Жим гантелей на наклонной скамье|Incline Dumbbell Press|Жим гантелей лёжа на наклонной скамье
+pushups	Отжимания	pushups|home:h_pushups|movekit:198	Отжимания
+dips	Отжимания на брусьях	dips|movekit:195	Отжимания на брусьях
+pullups	Подтягивания	pullups|movekit:197	Подтягивания
+inverted_row	Австралийские подтягивания	inverted_row	Австралийские подтягивания
+lat_pulldown	Тяга верхнего блока	lat_pulldown|movekit:303|movekit:405	Тяга верхнего блока
+bb_row	Тяга штанги в наклоне	bb_row|movekit:20|movekit:219|movekit:398	Тяга штанги в наклоне
+db_row	Тяга гантели одной рукой	db_row|home:h_row_chair|movekit:130|movekit:120	Тяга гантели одной рукой|Тяга гантели в наклоне с опорой на стул
+ohp	Жим штанги стоя	ohp|movekit:30	Жим штанги стоя
+db_press	Жим гантелей сидя	db_press|home:h_press_seated|movekit:122	Жим гантелей сидя|Жим гантелей сидя на стуле
+lateral	Махи гантелями в стороны	lateral|home:h_lateral|movekit:114	Махи гантелями в стороны
+face_pull	Тяга каната к лицу	face_pull|movekit:62	Тяга каната к лицу
+biceps	Сгибания рук с гантелями	biceps|home:h_curl|movekit:94	Сгибания рук с гантелями
+triceps	Разгибания рук на блоке	triceps|movekit:63	Разгибания рук на блоке
+plank	Планка	plank|home:h_plank|movekit:278|movekit:517	Планка|Планка на предплечьях
+side_plank	Боковая планка	side_plank|movekit:144	Боковая планка
+crunch	Скручивания	crunch|home:h_crunch|movekit:567	Скручивания|Скручивания на коврике
+leg_raise	Подъёмы ног лёжа	leg_raise|home:h_leg_raise_wear|movekit:687	Подъёмы ног лёжа|Подъёмы ног лёжа с утяжелителями
+burpee	Бёрпи	burpee|home:h_burpee|movekit:59	Бёрпи
+mountain	Скалолаз	mountain|movekit:193	Скалолаз
+jump_rope	Скакалка	jump_rope|movekit:296	Скакалка
+kb_swing	Махи гирей	kb_swing|movekit:174	Махи гирей
+stepper	Ходьба на степпере	home:h_stepper	Ходьба на степпере
+walk	Быстрая ходьба на беговой дорожке	home:h_tread_walk	Быстрая ходьба на беговой дорожке
+run	Бег на беговой дорожке	home:h_tread_run|movekit:397	Бег на беговой дорожке
+bike	Велотренажёр	home:h_bike|movekit:294	Велотренажёр
+wheel	Раскатка колеса для пресса с колен	home:h_wheel_knees	Раскатка колеса для пресса с колен
+wheel_hold	Планка на колесе для пресса	home:h_wheel_plank	Планка на колесе для пресса
+rdl_db	Румынская тяга с гантелями	home:h_rdl|movekit:471	Румынская тяга с гантелями
+floor	Жим гантелей лёжа на полу	home:h_floor_press|movekit:274	Жим гантелей лёжа на полу
+french	Французский жим с гантелью сидя	home:h_french|movekit:123	Французский жим с гантелью сидя
+chair_dips	Обратные отжимания от стула	home:h_chair_dips|movekit:44	Обратные отжимания от стула
+stepup	Зашагивания на стул	home:h_stepups|movekit:596|movekit:693	Зашагивания на стул
+bulgarian	Болгарские выпады с опорой на стул	home:h_bulgarian|movekit:58	Болгарские выпады с опорой на стул
+kickback	Махи ногой назад с утяжелителями	home:h_kickback|movekit:623	Махи ногой назад с утяжелителями
+side_raise	Отведение ноги в сторону лёжа с утяжелителями	home:h_side_raise	Отведение ноги в сторону лёжа с утяжелителями
+superman	Супермен на коврике	home:h_superman|movekit:204	Супермен на коврике
+incline_bb	Жим штанги на наклонной скамье	movekit:28	-
+steep_bb	Жим штанги на скамье с большим наклоном	movekit:27	-
+steep_db	Жим гантелей нейтральным хватом на высокой наклонной скамье	movekit:462	-
+decline_db	Жим гантелей лёжа головой вниз	movekit:95	-
+decline_bb	Жим штанги лёжа головой вниз	movekit:257	-
+fly	Разведение гантелей лёжа	movekit:91	-
+fly_up	Разведение гантелей на наклонной скамье		-
+fly_down	Разведение гантелей лёжа головой вниз	movekit:96	-
+close	Жим штанги лёжа узким хватом	movekit:22	-
+wide	Жим штанги лёжа широким хватом	movekit:403	-
+one_press	Жим одной гантели лёжа на скамье	movekit:529|movekit:128	-
+neutral	Жим гантелей лёжа нейтральным хватом	movekit:321	-
+floor_bb	Жим штанги лёжа на полу	movekit:220	-
+skull	Французский жим гантелей лёжа	movekit:133	-
+skull_bb	Французский жим штанги лёжа	movekit:435|movekit:478	-
+pullover	Пуловер с гантелью	movekit:463	-
+pullover_bb	Пуловер со штангой	movekit:32	-
+squat_db	Приседания с гантелями	movekit:470	-
+front	Фронтальные приседания со штангой	movekit:279	-
+front_db	Фронтальные приседания с гантелями	movekit:266|movekit:267	-
+sumo_db	Приседания сумо с гантелью	movekit:137	-
+box_squat	Приседание на ящик	movekit:47	-
+lunge	Выпады вперёд	movekit:147|movekit:53|movekit:46	-
+lunge_bb	Выпады со штангой	movekit:592|movekit:433|movekit:37|movekit:222	-
+bulgarian_db	Болгарские приседания с гантелями		-
+bulgarian_bb	Болгарские выпады со штангой	movekit:591	-
+goblet_bulgarian	Болгарские выпады с гантелью у груди	movekit:102	-
+goblet_lunge	Выпады вперёд с гантелью у груди	movekit:103|movekit:104|movekit:105	-
+dead_db	Становая тяга с гантелями	movekit:265	-
+bw_hinge	Становая тяга без веса	movekit:48	-
+goodmorning	Наклоны «доброе утро» со штангой	movekit:148	-
+sumo	Становая тяга сумо	movekit:582	-
+row_pair	Тяга двух гантелей к поясу	movekit:119|movekit:461	-
+rear_fly	Разведение гантелей на задние дельты	movekit:118	-
+kick_db	Разгибание руки с гантелью назад	movekit:140	-
+knee_push	Отжимания с колен	movekit:52	-
+high_plank	Планка на прямых руках	movekit:149	-
+wide_push	Отжимания широким хватом	movekit:563|movekit:564	-
+diamond	Отжимания узким хватом	movekit:87	-
+incline_push	Отжимания от скамьи		-
+situp	Подъёмы корпуса лёжа	movekit:576	-
+bridge_bar	Ягодичный мост со штангой на полу	movekit:430	-
+single_bridge	Ягодичный мост на одной ноге	movekit:358	-
+single_thrust	Подъём таза с опорой на одну ногу	movekit:359	-
+bicycle	Скручивания «велосипед»	movekit:438	-
+chin	Подтягивания обратным хватом	movekit:85	-
+wide_pull	Подтягивания широким хватом	movekit:406	-
+hang	Вис на перекладине	movekit:256	-
+hang_raise	Подъём ног в висе	movekit:682	-
+hang_knee	Подъём коленей в висе	movekit:150	-
+jog	Длительный бег	movekit:305|movekit:344|movekit:390	-
+stepup_db	Зашагивание с гантелями на низкую опору	movekit:272	-
+seat_bb	Армейский жим штанги сидя	movekit:519	-
+seat_raise	Махи гантелями в стороны сидя	movekit:465	-
+seat_curl	Сгибания рук с гантелями сидя	movekit:347	-
+seat_shrug	Шраги с гантелями сидя	movekit:125	-
+stand_db	Жим гантелей стоя	movekit:545	-
+single_ohp	Жим гантели над головой одной рукой	movekit:351	-
+alt_ohp	Попеременный жим гантелей стоя	movekit:544	-
+bb_curl	Сгибания рук со штангой	movekit:23	-
+bb_raise	Подъём штанги перед собой	movekit:593	-
+bb_shrug	Шраги со штангой	movekit:34	-
+upright_bb	Тяга штанги к подбородку	movekit:42|movekit:606	-
+single_calf	Подъём на носок одной ноги стоя	movekit:362	-
+raise	Подъём гантелей перед собой	movekit:100	-
+upright	Тяга гантелей к подбородку	movekit:141	-
+shrug	Шраги с гантелями	movekit:126	-
+hammer	Сгибания «молот» с гантелями	movekit:107	-
+alt_curl	Попеременные сгибания «молот»	movekit:415	-
+single_curl	Сгибание одной руки с гантелью стоя	movekit:135	-

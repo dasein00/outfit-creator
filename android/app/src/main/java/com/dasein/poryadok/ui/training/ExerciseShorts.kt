@@ -94,6 +94,10 @@ internal fun ExerciseShorts(exercises: List<Exercise>, sets: List<SetLog>, onAdd
     var muscles by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(emptySet<String>()) }
     var favOnly by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     var origin by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(ExerciseOrigin.ALL) }
+    var models by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    val modelIds = remember(exercises, ExerciseDemos.version.intValue) {
+        exercises.filter { ExerciseDemos.selected(it) != null }.mapTo(hashSetOf()) { it.id }
+    }
     var videos by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     // Фильтр «Архив»: вместо ленты — убранные в архив упражнения (вернуть или удалить насовсем).
     var archOnly by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
@@ -114,9 +118,9 @@ internal fun ExerciseShorts(exercises: List<Exercise>, sets: List<SetLog>, onAdd
             }
         }
     }
-    val active = remember(exercises, archivedIds, origin, videos, mediaOf) {
+    val active = remember(exercises, archivedIds, origin, videos, mediaOf, models, modelIds) {
         exercises.filter { e ->
-            e.id !in archivedIds && origin.includes(e) && (!videos || mediaOf[e.id]?.let(Media::isVideo) == true)
+            e.id !in archivedIds && origin.includes(e) && (!models || e.id in modelIds) && (!videos || mediaOf[e.id]?.let(Media::isVideo) == true)
         }
     }
     val fitting = remember(active, onlyMine, gear) { if (onlyMine) active.filter { com.dasein.poryadok.logic.HomeGear.fits(it.equipment, gear) } else active }
@@ -180,17 +184,19 @@ internal fun ExerciseShorts(exercises: List<Exercise>, sets: List<SetLog>, onAdd
                 MuscleFilter(muscles, fitting, { muscles = it }) {
                     ExerciseOrigin.entries.forEach { option ->
                         Pill(option.label, origin == option && !archOnly && (option != ExerciseOrigin.ALL ||
-                            !videos && muscles.isEmpty() && !favOnly)) {
+                            !models && !videos && muscles.isEmpty() && !favOnly)) {
                             origin = option
                             archOnly = false
                             favOnly = false
                             if (option == ExerciseOrigin.ALL) {
                                 videos = false
+                                models = false
                                 muscles = emptySet()
                             }
                         }
                     }
-                    Pill("С видео", videos) { videos = !videos; archOnly = false }
+                    Pill("3D", models) { models = !models; videos = false; archOnly = false }
+                    Pill("С видео", videos) { videos = !videos; models = false; archOnly = false }
                     Pill("Избранное", favOnly, glyph = Glyphs.FAV_ON) { favOnly = !favOnly; if (favOnly) archOnly = false }
                     Pill("Архив" + if (archivedList.isNotEmpty()) " (${archivedList.size})" else "", archOnly) {
                         archOnly = !archOnly
@@ -198,6 +204,7 @@ internal fun ExerciseShorts(exercises: List<Exercise>, sets: List<SetLog>, onAdd
                             favOnly = false
                             origin = ExerciseOrigin.ALL
                             videos = false
+                            models = false
                         }
                     }
                 }
@@ -226,7 +233,7 @@ internal fun ExerciseShorts(exercises: List<Exercise>, sets: List<SetLog>, onAdd
                 Glyph("sport/15", 56.dp, badge = false)
                 Text(btnLabel("Своих упражнений пока нет"), fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
                 Text(
-                    "Нажмите «+ Упражнение», дайте название, выберите мышцы и снаряд и добавьте видео или GIF — здесь оно будет крутиться по кругу без звука.",
+                    "Нажмите «+ Упражнение», дайте название, выберите мышцы и снаряд и выберите движение в 3D или добавьте видео.",
                     fontSize = 13.sp, color = extra.dim, modifier = Modifier.padding(top = 4.dp),
                 )
             }
@@ -298,6 +305,7 @@ private val SCRIM = Brush.verticalGradient(0f to Color.Black.copy(alpha = .45f),
 @Composable
 private fun ShortCard(e: Exercise, media: String?, play: Boolean, index: Int, total: Int, doneSets: Int, fav: Boolean, onFav: () -> Unit, onArchive: () -> Unit, onOpen: () -> Unit) {
     val entry = MoveKit.catalog.find(e)
+    val hasDemo = remember(e, ExerciseDemos.version.intValue) { ExerciseDemos.selected(e) != null }
     if (entry != null && (media == null || Media.isVideo(media))) {
         Tile(onClick = onOpen, padding = 12.dp) {
             if (media != null) {
@@ -309,7 +317,7 @@ private fun ShortCard(e: Exercise, media: String?, play: Boolean, index: Int, to
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Glyph(e.glyph, 36.dp, badge = false)
                 Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
-                    Text(e.name, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                    Text((if (hasDemo) "3D  ·  " else "") + e.name, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                     Text(listOf(e.muscle, e.equipment, entry.level).filter { it.isNotBlank() }.joinToString(" · "),
                         fontSize = 13.sp, color = LocalExtra.current.dim)
                     if (doneSets > 0) Text("Выполнено подходов — $doneSets", fontSize = 12.sp)
@@ -380,7 +388,7 @@ private fun ShortCard(e: Exercise, media: String?, play: Boolean, index: Int, to
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text("▶", color = Color(0xFF1B1813), fontSize = 14.sp)
-                    Text(btnLabel("  Смотреть"), color = Color(0xFF1B1813), fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                    Text(btnLabel(if (hasDemo) "  Смотреть в 3D" else "  Смотреть"), color = Color(0xFF1B1813), fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
                 }
                 if (media != null && Media.isVideo(media)) {
                     val dur by produceState(durations[media], media) { if (value == null) value = withContext(Posters.io) { durationMs(media) } }

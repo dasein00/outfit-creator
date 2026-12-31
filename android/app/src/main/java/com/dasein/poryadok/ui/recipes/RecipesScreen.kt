@@ -129,10 +129,6 @@ fun RecipesScreen(nav: NavHostController, initialTab: Int, initialMode: Int, emb
         },
     ) { pad ->
         Column(Modifier.padding(pad).fillMaxSize()) {
-            Text(
-                "Кулинарная книга: ${book.recipes.size} рецептов, меню и планирование питания", fontSize = 13.sp, color = LocalExtra.current.dim,
-                modifier = Modifier.padding(horizontal = 16.dp),
-            )
             val sections = rememberSectionPages(RECIPE_TABS.indices.toList(), tab, { tab = it })
             SectionTabs(
                 RECIPE_TABS, RECIPE_TAB_GLYPHS, sections,
@@ -360,16 +356,10 @@ private fun Catalog(nav: NavHostController, book: RecipeBook, only: String = ALL
     LazyColumn(modifier = Modifier.cardViewport(), state = listState, contentPadding = PaddingValues(bottom = com.dasein.poryadok.ui.common.listBottom(32.dp))) {
         item {
             Gap(8.dp)
-            SearchField(q, { q = it }, "Блюдо, ингредиенты, тег: «курица рис -грибы»")
-            Gap(8.dp)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { nav.navigate(Routes.FRIDGE) }, Modifier.weight(1f)) { Text(btnLabel("Холодильник")) }
-                OutlinedButton(onClick = { nav.navigate(Routes.SHOPPING) }, Modifier.weight(1f)) { Text(btnLabel("Покупки")) }
+            SearchField(q, { q = it }, "Блюдо, продукт или тег")
+            if (only == ALL) TextButton(onClick = { nav.navigate(WHAT_TO_COOK_ROUTE) }) {
+                Text("Что приготовить из моих продуктов?")
             }
-            Gap(6.dp)
-            // «+ Рецепт» — плавающая кнопка внизу, здесь не дублируется. «Создать меню» — в подразделе «Меню».
-            // «Что приготовить» — в начале списка и уезжает вместе с ним при прокрутке.
-            OutlinedButton(onClick = { nav.navigate(WHAT_TO_COOK_ROUTE) }, Modifier.fillMaxWidth()) { Text("Что приготовить из того, что есть дома?") }
             if (only == MINE) { Gap(8.dp); RecipeShareButtons(source.sortedByDescending { it.createdAt })
                 MissingIngredientIcons(book)
             }
@@ -385,9 +375,8 @@ private fun Catalog(nav: NavHostController, book: RecipeBook, only: String = ALL
                 }
             }
             PageInfo(list.size, p, size, { size = it; page = 0 }, "рецептов")
-            PageBar(p, pages, go)
-            Text("Значок архива рядом с сердечком убирает блюдо из каталога", fontSize = 12.sp, color = LocalExtra.current.dim, modifier = Modifier.padding(top = 6.dp))
-            Gap(6.dp)
+            if (p > 0) PageBar(p, pages, go)
+            androidx.compose.material3.HorizontalDivider(color = LocalExtra.current.line)
         }
         if (list.isEmpty() && source.isEmpty() && only == FAV) item {
             Empty(Ic.heart, "Избранного пока нет", "Отмечайте сердечком блюда, которые готовите чаще всего, — они будут под рукой и первыми в подборе меню.")

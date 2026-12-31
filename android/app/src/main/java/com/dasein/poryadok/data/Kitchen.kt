@@ -7,6 +7,7 @@ import com.dasein.poryadok.Graph
 import com.dasein.poryadok.logic.Cooking
 import com.dasein.poryadok.logic.Fridge
 import com.dasein.poryadok.logic.Ingr
+import com.dasein.poryadok.logic.IngredientIcons
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -120,24 +121,32 @@ object Kitchen {
     fun legacyShelf(name: String, category: String): Int =
         shelf(name, category).takeIf { it >= CABINET } ?: 3
 
-    fun suggestions(query: String, products: List<FoodProduct>): List<FoodProduct> {
+    private fun FoodProduct.atlasIcon() =
+        icon?.takeIf { it in IngredientIcons.products } ?: IngredientIcons.find(name)
+
+    fun pickerProducts(query: String, products: List<FoodProduct>): List<FoodProduct> {
+        if (query.isNotBlank()) return suggestions(query, products, includeCategory = true)
+        val (illustrated, rest) = products.partition { it.atlasIcon() != null }
+        return illustrated.sortedByDescending { it.custom } + rest.sortedByDescending { it.custom }
+    }
+
+    fun suggestions(query: String, products: List<FoodProduct>, includeCategory: Boolean = false): List<FoodProduct> {
         val key = Fridge.norm(query).replace("чебупелл", "чебупел")
         if (key.isEmpty()) return emptyList()
         val words = key.split(' ').filter(String::isNotEmpty)
-        // A catalog entry can have a shorter name than the package (e.g. «Сахарная пудра Haas»).
-        val illustrated = com.dasein.poryadok.logic.IngredientIcons
-        val matchingIcons = illustrated.products.filterValues { label ->
-            val normalized = Fridge.norm(label)
-            words.all { it in normalized }
-        }.keys
+        val matchingIcons = IngredientIcons.matching(key)
         return products.mapNotNull { product ->
             val n = Fridge.norm(product.name).replace("чебупелл", "чебупел")
-            when {
-                n.startsWith(key) -> 0 to product
-                words.all { it in n } -> 1 to product
-                matchingIcons.isNotEmpty() && illustrated.find(n) in matchingIcons -> 2 to product
-                else -> null
+            val icon = product.atlasIcon()
+            val rank = when {
+                n == key -> 0
+                n.startsWith(key) -> 1
+                words.all { it in n } -> 2
+                icon != null && icon in matchingIcons -> 3
+                includeCategory && key in Fridge.norm(product.category) -> 4
+                else -> return@mapNotNull null
             }
+            (if (icon == null) rank + 5 else rank) to product
         }.sortedWith(compareBy({ it.first }, { it.second.name.length }, { it.second.name })).map { it.second }
     }
 

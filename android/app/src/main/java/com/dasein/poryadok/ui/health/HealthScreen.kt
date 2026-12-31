@@ -352,7 +352,7 @@ private fun FoodDialog(e0: FoodEntry, history: List<FoodEntry>, onDismiss: () ->
             fun hit(n: String) = n.lowercase().replace('ё', 'е').contains(w)
             book.recipes.filter { hit(it.name) }.take(5).mapNotNull { r ->
                 Plate.per100(book.ingredients[r.id].orEmpty().map { it.toIngr() })?.let { Triple(r.name, it, Plate.recipeGrams(r.category)) to r.photo }
-            } + products.filter { hit(it.name) }.take(5).map { pr ->
+            } + com.dasein.poryadok.data.Kitchen.suggestions(q, products).take(5).map { pr ->
                 Triple(pr.name, Macros(pr.kcal, pr.protein, pr.fat, pr.carbs, pr.fiber), Plate.productGrams(pr.category)) to ""
             }
         }

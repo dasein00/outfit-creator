@@ -21,6 +21,35 @@ internal object IngredientIcons {
 
     fun find(name: String): String? = keys[normalized(name)]
 
+    private val searchable by lazy {
+        iconRows.associate { row ->
+            "dish/ingredients/" + row.first() to row.drop(1).map { normalized(it) }
+        }
+    }
+
+    /** All words must match the same product label or alias. */
+    fun matching(query: String): Set<String> {
+        val key = normalized(query)
+        if (key.length < 2) return emptySet()
+        val words = key.split(' ')
+        return searchable.filterValues { names -> names.any { name -> words.all { it in name } } }.keys
+    }
+
+    // Recipe-only selectors have no FoodProduct id. Keep frequency order within each group.
+    fun <T> preferred(items: List<T>, query: String, name: (T) -> String): List<T> {
+        val key = Fridge.norm(query)
+        val matches = matching(key)
+        val illustrated = mutableListOf<T>()
+        val plain = mutableListOf<T>()
+        for (item in items) {
+            val label = name(item)
+            val icon = find(label)
+            if (key.isNotEmpty() && key !in Fridge.norm(label) && (icon == null || icon !in matches)) continue
+            if (icon != null) illustrated.add(item) else plain.add(item)
+        }
+        return illustrated + plain
+    }
+
     private const val aliases = """
 almond|Миндаль|миндаль бланшированный|миндаль в меду|миндаль жареный|миндальный орех
 anise_seed|Анис|анис обыкновенный|семена аниса
@@ -194,7 +223,7 @@ ham|Ветчина|ветчина вареная
 ham_chopped_sausage_delikaiser_pack|Колбаса ветчинно-рубленая варёно-копчёная Deli Kaiser|ветчинно рубленая колбаса|деликейсер ветчинно рубленая
 hawaiian_mix_agama_pack|Гавайская смесь с рисом|agama гавайская смесь|замороженная овощная смесь с рисом
 herbes_de_provence|Прованские травы|смесь прованских трав
-herring_in_oil_pack|Сельдь слабосолёная филе-кусочки в масле|сельдь в масле|сельдь тихоокеанская слабосоленая|сельдь филе кусочки
+herring_in_oil_pack|Сельдь слабосолёная филе-кусочки в масле|сельдь в масле|сельдь тихоокеанская слабосоленая|сельдь филе кусочки|Сельдь Северная Гавань филе-кусочки в масле 150 г|сельдь Северная Гавань
 high_protein_chocolate_pudding|Пудинг высокопротеиновый Сверх (Hyper) шоколад 1,5%|hyper шоколадный пудинг 1 5|шоколадный протеиновый пудинг
 honey|Мёд|пчелиный мед
 honey_mushrooms|Опята|опенок|опята свежие
@@ -265,7 +294,7 @@ pickled_cucumbers|Маринованные огурцы|корнишоны ма�
 pickled_cucumbers_green_ribbon_jar|Огурцы маринованные Green Ribbon|грин риббон огурцы маринованные
 pickled_gherkins_green_ribbon_jar|Корнишоны маринованные Green Ribbon|green ribbon корнишоны|маринованные корнишоны
 pickled_mushrooms|Маринованные грибы|грибы маринованные|маринованные шампиньоны|шампиньоны маринованные
-picolini_bacon_smoked_sausage_pack|Колбаски сырокопчёные Пиколини со вкусом бекона|колбаски сырокопченые со вкусом бекона|пиколини бекон|пиколини со вкусом бекона
+picolini_bacon_smoked_sausage_pack|Колбаски сырокопчёные Пиколини со вкусом бекона|колбаски сырокопченые со вкусом бекона|пиколини бекон|пиколини со вкусом бекона|Колбаски сырокопчёные Дымов Пиколини Бекон 50 г
 pilaf_seasoning|Приправа для плова|смесь для плова|специи для плова
 pineapple|Ананас
 pistachios_semushka_pack|Фисташки в скорлупе|семушка фисташки|фисташки
@@ -413,5 +442,13 @@ crackers_tuc_mini_cheese_pack|Крекеры TUC Mini сыр|крекеры ту
 chips_lays_ridged_lobster_pack|Чипсы Lay’s рифлёные лобстер|чипсы лейс рифленые лобстер|чипсы lay s со вкусом лобстера|чипсы lays рифленые лобстер
 coffee_monarch_caramel_4in1_sachet|Кофейный напиток растворимый Monarch Caramel 4 в 1|кофе монарх карамель 4 в 1|monarch caramel 4 1|кофе 4 в 1 карамель
 mineral_water_aksinya_carbonated|Вода минеральная газированная Аксинья|вода аксинья газированная|аксинья минеральная вода|аксинья 1 5 л
+trout_steak_frozen_premiere_of_taste_pack|Форель Premiere Of Taste стейк свежемороженый 500 г|стейк форели замороженный|форель стейк Premiere Of Taste
+warsaw_smoked_sausage_cherkizovo_pack|Колбаса Черкизово полукопчёная Варшавская традиционная 350 г|Варшавская традиционная|колбаса Варшавская Черкизово
+gouda_landkaas_green_pack|Сыр Landkaas Гауда 45% 300 г|Гауда Landkaas|сыр Гауда зелёная упаковка
+dutch_cheese_landkaas_orange_pack|Сыр Landkaas Голландский 45% 300 г|Голландский Landkaas|сыр Голландский оранжевая упаковка
+tilsiter_landkaas_burgundy_pack|Сыр Landkaas Тильзитер 45% 300 г|Тильзитер Landkaas|сыр Тильзитер бордовая упаковка
+presizhn_ostankino_dry_smoked_sausage_pack|Колбаса Останкино Пресижн сырокопчёная 250 г|Пресижн Останкино|колбаса Пресижн
+red_split_lentils_premiere_of_taste_pack|Чечевица Premiere Of Taste красная колотая 450 г|чечевица красная Premiere Of Taste|чечевица красная колотая чёрная пачка
+garlic_sauce_heinz_pouch|Соус Heinz чесночный 200 г|чесночный соус Хайнц|Heinz чесночный соус|соус Хайнц чесночный
 """
 }

@@ -5,10 +5,14 @@ package com.dasein.poryadok.ui.recipes
 import com.dasein.poryadok.ui.common.MotionMessage
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.selection.selectable
+import com.dasein.poryadok.ui.common.motionColor
+import com.dasein.poryadok.ui.common.Reveal
+import com.dasein.poryadok.ui.common.LocalMotion
+import com.dasein.poryadok.ui.common.Motion
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.border
 import com.dasein.poryadok.ui.common.HowTo
 import com.dasein.poryadok.ui.common.btnLabel
 import android.net.Uri
@@ -114,7 +118,7 @@ class RecipeDraft : ViewModel() {
 const val PLATE_GRAMS = 300.0
 private val PLATE_SIZES = listOf("Полтарелки" to 150.0, "Тарелка" to 300.0, "Глубокая тарелка" to 350.0, "Большая" to 450.0)
 
-private val STEP_TITLES = listOf("Основное", "Ингредиенты", "Шаги", "Параметры", "Сохранение")
+private val STEP_TITLES = listOf("Основное", "Ингредиенты", "Приготовление", "Параметры", "Проверка")
 
 @Composable
 fun RecipeEditScreen(nav: NavHostController, id: Long, draft: String? = null) {
@@ -175,8 +179,12 @@ fun RecipeEditScreen(nav: NavHostController, id: Long, draft: String? = null) {
     val r = d.recipe
     val macros = RecipeRepo.macros(d.ingredients, r)
 
+    var saving by remember { mutableStateOf(false) }
+    LaunchedEffect(r.name) { if (r.name.isNotBlank()) error = null }
     fun save() {
+        if (saving) return
         if (r.name.isBlank()) { error = "Введите название рецепта"; d.step = 0; return }
+        saving = true
         scope.launch {
             val exact = RecipeRepo.exactServings(d.ingredients, r)
             val fixed = if (r.portionGrams > 0) r.copy(servings = Math.round(exact).toInt().coerceIn(1, 40)) else r
@@ -208,35 +216,36 @@ fun RecipeEditScreen(nav: NavHostController, id: Long, draft: String? = null) {
                 )
             }
             if (myDraft?.ai == 4) Text("ИИ не смог заполнить: ${myDraft?.aiError}", color = extra.danger, fontSize = 12.sp)
-            // Этапы карточки — степпер в одну строку: пройденные с галочкой, текущий выделен, нажатие — перейти.
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    btnLabel("Шаг ${d.step + 1} из ${STEP_TITLES.size}").uppercase(), fontSize = 11.sp, letterSpacing = 1.2.sp,
-                    fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f),
-                )
-                Text(
-                    "${macros.kcal.roundToInt()} ккал/порц.", fontSize = 12.sp, fontWeight = FontWeight.Medium,
-                    modifier = Modifier.clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.onSurface.copy(alpha = .07f)).padding(horizontal = 10.dp, vertical = 4.dp),
-                )
+            StepperBar(d.step) { d.step = it }
+            Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(STEP_TITLES[d.step], fontSize = 21.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                if (macros.kcal > 0) Text("${kcal(macros.kcal)} / порц.", color = extra.dim, fontSize = 12.sp)
             }
-            StepperBar(d.step, STEP_TITLES) { d.step = it }
-            MotionMessage(error) { Text(it, color = extra.danger, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp)) }
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-                Gap(8.dp)
-                when (d.step) {
-                    0 -> StepBasics(d)
-                    1 -> StepIngredients(d)
-                    2 -> StepSteps(d)
-                    3 -> StepParams(d)
-                    else -> StepFinish(d)
+            MotionMessage(error) { Text(it, color = extra.danger, fontSize = 13.sp) }
+            androidx.compose.runtime.key(d.step) {
+                val animated = LocalMotion.current
+                val opacity = remember { androidx.compose.animation.core.Animatable(if (animated) .65f else 1f) }
+                LaunchedEffect(animated) {
+                    if (animated) opacity.animateTo(1f, Motion.ease(Motion.Quick)) else opacity.snapTo(1f)
                 }
-                HowTo("recipe_edit")
-                Gap(24.dp)
+                Column(Modifier.weight(1f).graphicsLayer { alpha = opacity.value }.verticalScroll(rememberScrollState())) {
+                    when (d.step) {
+                        0 -> StepBasics(d)
+                        1 -> StepIngredients(d)
+                        2 -> StepSteps(d)
+                        3 -> StepParams(d)
+                        else -> StepFinish(d)
+                    }
+                    HowTo("recipe_edit")
+                    Gap(24.dp)
+                }
             }
             Row(Modifier.padding(vertical = 10.dp)) {
                 OutlinedButton(onClick = { if (d.step > 0) d.step-- else if (id == 0L) leave() else confirmExit = true }, Modifier.weight(1f)) { Text(if (d.step > 0) "Назад" else if (id == 0L) "В черновики" else "Отмена") }
                 HGap(8.dp)
-                Button(onClick = { if (d.step < 4) d.step++ else save() }, Modifier.weight(1f)) { Text(if (d.step < 4) "Далее" else "Сохранить") }
+                Button(onClick = { if (d.step < STEP_TITLES.lastIndex) d.step++ else save() }, Modifier.weight(1f), enabled = !saving) {
+                    Text(when (d.step) { 3 -> "Проверить"; STEP_TITLES.lastIndex -> "Сохранить"; else -> "Далее" })
+                }
             }
         }
     }
@@ -247,46 +256,39 @@ fun RecipeEditScreen(nav: NavHostController, id: Long, draft: String? = null) {
     )
 }
 
-/** Степпер этапов: кружки с номерами, соединённые линией; пройденные — с галочкой, текущий — крупнее и подписан жирным. */
 @Composable
-private fun StepperBar(step: Int, titles: List<String>, onPick: (Int) -> Unit) {
+private fun StepperBar(step: Int, onPick: (Int) -> Unit) {
     val accent = MaterialTheme.colorScheme.primary
     val extra = LocalExtra.current
-    Row(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 4.dp)) {
-        titles.forEachIndexed { i, t ->
-            val done = i < step
-            val current = i == step
-            Column(
-                Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).clickable { onPick(i) }.padding(vertical = 2.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Box(Modifier.fillMaxWidth().height(30.dp), contentAlignment = Alignment.Center) {
-                    // Линия к соседям: до текущего этапа — в цвет акцента.
-                    Row(Modifier.fillMaxWidth().height(2.dp)) {
-                        Box(Modifier.weight(1f).fillMaxSize().background(if (i == 0) androidx.compose.ui.graphics.Color.Transparent else if (i <= step) accent else extra.line))
-                        Box(Modifier.weight(1f).fillMaxSize().background(if (i == titles.lastIndex) androidx.compose.ui.graphics.Color.Transparent else if (i < step) accent else extra.line))
-                    }
-                    Box(
-                        Modifier.size(if (current) 30.dp else 24.dp).clip(CircleShape)
-                            .background(if (done || current) accent else MaterialTheme.colorScheme.background)
-                            .border(1.5.dp, if (done || current) accent else extra.line, CircleShape),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            if (done) "✓" else "${i + 1}", fontSize = if (current) 14.sp else 12.sp, fontWeight = FontWeight.Bold,
-                            color = if (done || current) MaterialTheme.colorScheme.onPrimary else extra.dim,
-                        )
-                    }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        listOf("Блюдо", "Состав", "Шаги", "Порции", "Итог").forEachIndexed { index, label ->
+            val selected = index == step
+            Column(Modifier.weight(1f).selectable(selected, role = androidx.compose.ui.semantics.Role.Tab,
+                onClick = { onPick(index) }), horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(Modifier.heightIn(min = 48.dp), contentAlignment = Alignment.Center) {
+                    Text(label, fontSize = 12.sp, color = motionColor(if (selected) accent else extra.dim),
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium)
                 }
-                Text(
-                    t, fontSize = 11.sp, lineHeight = 13.sp, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                    fontWeight = if (current) FontWeight.SemiBold else FontWeight.Normal,
-                    color = if (current) MaterialTheme.colorScheme.onSurface else extra.dim,
-                    modifier = Modifier.padding(top = 4.dp, start = 2.dp, end = 2.dp),
-                )
+                Box(Modifier.fillMaxWidth().height(3.dp).background(motionColor(when {
+                    selected -> accent
+                    index < step -> accent.copy(alpha = .46f)
+                    else -> extra.line
+                }), RoundedCornerShape(2.dp)))
             }
         }
     }
+}
+
+@Composable
+private fun OptionalFields(title: String, initiallyOpen: Boolean = false, content: @Composable () -> Unit) {
+    var open by rememberSaveable { mutableStateOf(initiallyOpen) }
+    androidx.compose.material3.HorizontalDivider(color = LocalExtra.current.line)
+    Row(Modifier.fillMaxWidth().clickable { open = !open }.heightIn(min = 52.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Text(title, Modifier.weight(1f), fontSize = 15.sp, fontWeight = FontWeight.Medium)
+        Text(if (open) "−" else "+", color = MaterialTheme.colorScheme.primary, fontSize = 20.sp)
+    }
+    Reveal(open) { Column { content(); Gap(12.dp) } }
 }
 
 @Composable
@@ -304,72 +306,73 @@ private fun StepBasics(d: RecipeDraft) {
     var recrop by remember { mutableStateOf(false) }
     // Поделились рецептом из Instagram или ИИ придумал блюдо — сразу открываем разбор этого текста.
     var fromText by remember { mutableStateOf(RecipeInbox.take()?.let { t -> d.recipe = d.recipe.copy(notes = t); true } ?: false) }
-    // Рецепт из подписи в Instagram: ингредиенты, порции и этапы разбираются сами.
-    Button(onClick = { fromText = true }, modifier = Modifier.fillMaxWidth()) {
-        com.dasein.poryadok.ui.common.GlyphLabel("cal/24", if (r.notes.isBlank()) "Рецепт из видео, Instagram или по ссылке" else "Описание блюда — разобрать заново")
-    }
     if (fromText) RecipeTextDialog(d) { fromText = false }
-    Gap(10.dp)
-    TextInput(r.name, { d.recipe = r.copy(name = it) }, "Название")
-    Gap(10.dp)
-    var pickIllustration by remember { mutableStateOf(false) }
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        if (r.photo.startsWith("dish/") || RecipeIcons.isIcon(r.photo)) { RecipeThumb(r, 72.dp); HGap(10.dp) }
-        else {
-            val img by rememberImage(r.photo.takeIf { it.isNotBlank() }, 400)
-            img?.let { Image(it, null, Modifier.size(72.dp).clip(RoundedCornerShape(14.dp)), contentScale = ContentScale.Crop); HGap(10.dp) }
-        }
-        Column {
-            OutlinedButton(onClick = { pickPhoto() }) { Text(if (r.photo.isBlank() || r.photo.startsWith("dish/")) "Своё фото" else "Заменить фото") }
-            if (r.photo.startsWith("/")) OutlinedButton(onClick = { recrop = true }) { Text(btnLabel("Кадр превью")) }
-            OutlinedButton(onClick = { pickIllustration = true }) { Text(btnLabel("Иллюстрация")) }
-        }
-        if (r.photo.isNotBlank()) TextButton(onClick = { d.recipe = r.copy(photo = "") }) { Text(btnLabel("Убрать")) }
+    TextInput(r.name, { d.recipe = d.recipe.copy(name = it) }, "Название блюда")
+    TextButton(onClick = { fromText = true }) {
+        Text(if (r.notes.isBlank()) "Импорт из текста, видео или ссылки" else "Разобрать описание заново")
     }
-    // Горизонтальная обложка сверху карточки блюда (необязательно).
-    val pickCover = com.dasein.poryadok.ui.common.rememberImagePickerWithCrop(16f / 9f, "recipes", outW = 1600) { d.recipe = d.recipe.copy(cover = it) }
-    Gap(8.dp)
-    if (r.cover.isNotBlank()) {
-        val cov by rememberImage(r.cover, 1200)
-        cov?.let { Image(it, null, Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(14.dp)), contentScale = ContentScale.Crop) }
-        Row {
-            OutlinedButton(onClick = { pickCover() }) { Text(btnLabel("Заменить обложку")) }
-            TextButton(onClick = { d.recipe = r.copy(cover = "") }) { Text(btnLabel("Убрать обложку")) }
+    var pickIllustration by remember { mutableStateOf(false) }
+    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.clickable(onClickLabel = "Выбрать иллюстрацию") { pickIllustration = true }) {
+            RecipeThumb(r, 102.dp)
         }
-    } else OutlinedButton(onClick = { pickCover() }) { Text(btnLabel("+ Обложка сверху карточки")) }
+        HGap(12.dp)
+        Column(Modifier.weight(1f)) {
+            FlowRow(verticalArrangement = Arrangement.Center) {
+                TextButton(onClick = { pickIllustration = true }) { Text(btnLabel("Иллюстрация")) }
+                TextButton(onClick = { pickPhoto() }) { Text(if (r.photo.startsWith("/")) "Заменить фото" else "Фото") }
+            }
+            if (r.photo.isNotBlank()) FlowRow {
+                if (r.photo.startsWith("/")) TextButton(onClick = { recrop = true }) { Text("Кадрировать") }
+                TextButton(onClick = { d.recipe = r.copy(photo = "") }) { Text("Убрать") }
+            }
+        }
+    }
     if (recrop) com.dasein.poryadok.ui.common.CropDialog(com.dasein.poryadok.ui.common.Crop.sourceFor(r.photo), 1f, "recipes", png = true, onDismiss = { recrop = false }) {
         recrop = false; setPhoto(it)
     }
-        if (pickIllustration) GlyphPickerDialog(r.photo, { pickIllustration = false }, dishes = true) { d.recipe = d.recipe.copy(photo = it) }
-    RecipeVideosEditor(
-        r.id, RecipeVideos.list(r), deleteFiles = false, source = RecipeVideos.source(r),
-        onSource = { url -> d.recipe = d.recipe.copy(videos = RecipeVideos.join(RecipeVideos.list(d.recipe), url)) },
-    ) { list -> d.recipe = d.recipe.copy(videos = RecipeVideos.join(list, RecipeVideos.source(d.recipe))) }
-    RecipeSourceButton(r)
-    SectionTitle("Категория")
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        RECIPE_CATEGORIES.forEach { c -> Pill(c, c == r.category) { d.recipe = r.copy(category = c) } }
-    }
+    if (pickIllustration) GlyphPickerDialog(r.photo, { pickIllustration = false }, dishes = true) { d.recipe = d.recipe.copy(photo = it) }
+    KitchenPick("Категория", r.category, RECIPE_CATEGORIES) { d.recipe = d.recipe.copy(category = it) }
     SectionTitle("Приём пищи")
-    MealTypeChips(MealType.parse(r.meals).toSet()) { set -> d.recipe = r.copy(meals = MealType.order.filter { it in set }.joinToString(",")) }
-    SectionTitle("Теги")
-    TextInput(r.tags, { d.recipe = r.copy(tags = it) }, "Через запятую: быстро, высокобелковые")
-    var tagsBusy by remember { mutableStateOf(false) }
-    com.dasein.poryadok.ui.common.TextButton(enabled = !tagsBusy, onClick = {
-        tagsBusy = true
-        scope.launch {
-            val got = aiTags(ctx, d)
-            d.recipe = d.recipe.copy(tags = (d.recipe.tagList() + got).map { it.trim() }.filter { it.isNotEmpty() }.distinct().take(10).joinToString(", "))
-            tagsBusy = false
-        }
-    }) { if (tagsBusy) Text("Подбираю теги…") else com.dasein.poryadok.ui.common.GlyphLabel("ui:v_spark", "Подобрать теги автоматически") }
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 6.dp)) {
-        listOf("быстро", "высокобелковые", "низкоуглеводные", "вегетарианские", "заготовка", "заморозка", "засолка", "копчение", "без сахара", "постное").forEach { t ->
-            val on = t in r.tagList()
-            Pill(t, on) {
-                val list = r.tagList().toMutableList()
-                if (on) list.remove(t) else list.add(t)
-                d.recipe = r.copy(tags = list.joinToString(", "))
+    MealTypeChips(MealType.parse(r.meals).toSet()) { set -> d.recipe = d.recipe.copy(meals = MealType.order.filter { it in set }.joinToString(",")) }
+    Gap(16.dp)
+    OptionalFields("Обложка, видео и источник") {
+        // Горизонтальная обложка сверху карточки блюда (необязательно).
+        val pickCover = com.dasein.poryadok.ui.common.rememberImagePickerWithCrop(16f / 9f, "recipes", outW = 1600) { d.recipe = d.recipe.copy(cover = it) }
+        Gap(8.dp)
+        if (r.cover.isNotBlank()) {
+            val cov by rememberImage(r.cover, 1200)
+            cov?.let { Image(it, null, Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(14.dp)), contentScale = ContentScale.Crop) }
+            FlowRow {
+                TextButton(onClick = { pickCover() }) { Text(btnLabel("Заменить обложку")) }
+                TextButton(onClick = { d.recipe = r.copy(cover = "") }) { Text(btnLabel("Убрать обложку")) }
+            }
+        } else TextButton(onClick = { pickCover() }) { Text(btnLabel("Добавить обложку")) }
+        RecipeVideosEditor(
+            r.id, RecipeVideos.list(r), deleteFiles = false, source = RecipeVideos.source(r),
+            onSource = { url -> d.recipe = d.recipe.copy(videos = RecipeVideos.join(RecipeVideos.list(d.recipe), url)) },
+        ) { list -> d.recipe = d.recipe.copy(videos = RecipeVideos.join(list, RecipeVideos.source(d.recipe))) }
+        RecipeSourceButton(r)
+    }
+    OptionalFields(if (r.tags.isBlank()) "Теги" else "Теги · ${r.tagList().size}") {
+        TextInput(r.tags, { d.recipe = r.copy(tags = it) }, "Через запятую: быстро, высокобелковые")
+        var tagsBusy by remember { mutableStateOf(false) }
+        com.dasein.poryadok.ui.common.TextButton(enabled = !tagsBusy, onClick = {
+            tagsBusy = true
+            scope.launch {
+                val got = aiTags(ctx, d)
+                d.recipe = d.recipe.copy(tags = (d.recipe.tagList() + got).map { it.trim() }.filter { it.isNotEmpty() }.distinct().take(10).joinToString(", "))
+                tagsBusy = false
+            }
+        }) { if (tagsBusy) Text("Подбираю теги…") else com.dasein.poryadok.ui.common.GlyphLabel("ui:v_spark", "Подобрать теги автоматически") }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 6.dp)) {
+            listOf("быстро", "высокобелковые", "низкоуглеводные", "вегетарианские", "заготовка", "заморозка", "засолка", "копчение", "без сахара", "постное").forEach { t ->
+                val on = t in r.tagList()
+                Pill(t, on) {
+                    val list = r.tagList().toMutableList()
+                    if (on) list.remove(t) else list.add(t)
+                    d.recipe = r.copy(tags = list.joinToString(", "))
+                }
             }
         }
     }
@@ -380,7 +383,6 @@ private fun StepIngredients(d: RecipeDraft) {
     val extra = LocalExtra.current
     var pickProduct by remember { mutableStateOf(false) }
     var edit by remember { mutableStateOf<Pair<Int, RecipeIngredient>?>(null) }
-    Text("Выберите продукты из базы или добавьте свой — КБЖУ посчитается автоматически.", color = extra.dim, fontSize = 13.sp)
     Gap(8.dp)
     Row {
         Button(onClick = { pickProduct = true }, Modifier.weight(1f)) { Text(btnLabel("+ Из базы")) }
@@ -389,16 +391,18 @@ private fun StepIngredients(d: RecipeDraft) {
     }
     Gap(8.dp)
     d.ingredients.forEachIndexed { i, ing ->
-        Tile(Modifier.padding(bottom = 6.dp), onClick = { edit = i to ing }, padding = 10.dp) {
+        Column(Modifier.fillMaxWidth().clickable { edit = i to ing }.padding(vertical = 6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                GroceryArt(ing.name, Modifier.size(32.dp))
+                GroceryArt(ing.name, Modifier.size(46.dp))
                 HGap(8.dp)
                 Column(Modifier.weight(1f)) {
-                    Text(ing.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(ing.name, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     val m = Cooking.macrosOf(ing.toIngrSafe())
                     Text("${Cooking.label(ing.toIngrSafe())} · ${m.kcal.roundToInt()} ккал · Б ${m.protein.roundToInt()} г", fontSize = 12.sp, color = extra.dim)
                 }
-                Text(btnLabel("✕"), color = extra.dim, modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { d.ingredients.removeAt(i) }.padding(8.dp))
+                androidx.compose.material3.IconButton(onClick = { d.ingredients.removeAt(i) }) {
+                    Text("×", color = extra.dim, fontSize = 20.sp)
+                }
             }
         }
     }
@@ -503,10 +507,8 @@ fun ProductPickerDialog(onDismiss: () -> Unit, onPick: ((FoodProduct) -> Unit)? 
     var q by remember { mutableStateOf("") }
     var edit by remember { mutableStateOf<FoodProduct?>(null) }
     val extra = LocalExtra.current
-    val list = remember(products, q) {
-        if (q.isBlank()) products.sortedByDescending { it.custom }
-        else (Kitchen.suggestions(q, products) + products.filter { it.category.contains(q.trim(), true) }).distinctBy { it.id }
-    }
+    val list = remember(products, q) { Kitchen.pickerProducts(q, products) }
+    val results = androidx.compose.runtime.key(q) { androidx.compose.foundation.lazy.rememberLazyListState() }
     edit?.let { current ->
         ProductEditor(current, { edit = null }) { saved ->
             edit = null
@@ -521,7 +523,7 @@ fun ProductPickerDialog(onDismiss: () -> Unit, onPick: ((FoodProduct) -> Unit)? 
         text = {
             Column {
                 TextInput(q, { q = it }, "Поиск продукта")
-                LazyColumn(Modifier.heightIn(max = 354.dp)) {
+                LazyColumn(Modifier.heightIn(max = 354.dp), state = results) {
                     items(list, key = { it.id }) { p ->
                         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable {
                             if (onPick != null) onPick(p) else edit = p
@@ -620,11 +622,9 @@ internal fun ProductEditor(initial: FoodProduct, onDismiss: () -> Unit, onSaved:
 @Composable
 private fun StepSteps(d: RecipeDraft) {
     val extra = LocalExtra.current
-    Text("Каждый шаг — отдельный блок. При готовке их можно отмечать.", color = extra.dim, fontSize = 13.sp)
     Gap(8.dp)
     d.steps.forEachIndexed { i, s ->
         Row(verticalAlignment = Alignment.Top, modifier = Modifier.padding(bottom = 8.dp)) {
-            Text("${i + 1}.", Modifier.padding(top = 18.dp, end = 6.dp), color = extra.dim)
             OutlinedTextField(
                 s, { d.steps[i] = it }, Modifier.weight(1f), minLines = 2, shape = RoundedCornerShape(14.dp),
                 label = { Text("Шаг ${i + 1}") },
@@ -717,49 +717,54 @@ private fun StepParams(d: RecipeDraft) {
 private fun StepFinish(d: RecipeDraft) {
     val r = d.recipe
     val extra = LocalExtra.current
-    TextInput(r.notes, { d.recipe = r.copy(notes = it) }, "Описание (ваши заметки и исходный текст)", singleLine = false, minLines = 2)
-    Gap(8.dp)
-    TextInput(r.tips, { d.recipe = r.copy(tips = it) }, "Советы", singleLine = false, minLines = 2)
-    Gap(8.dp)
-    TextInput(r.swaps, { d.recipe = r.copy(swaps = it) }, "Замены ингредиентов (свои)", singleLine = false, minLines = 2)
-    SectionTitle("Проверка")
-    Tile {
-        Text(r.name.ifBlank { "Без названия" }, style = MaterialTheme.typography.titleMedium)
-        Text("${r.category} · ${r.servings} порц. · ${minutes(r.prepMin + r.cookMin)}", color = extra.dim, fontSize = 13.sp)
-        Text("${d.ingredients.size} ингредиентов · ${d.steps.count { it.isNotBlank() }} шагов", color = extra.dim, fontSize = 13.sp)
-        Gap(6.dp)
-        MacroLine(RecipeRepo.macros(d.ingredients, r))
-        if (d.ingredients.isEmpty()) Text(btnLabel("Без ингредиентов КБЖУ будет нулевым."), color = extra.warn, fontSize = 12.sp)
+    val oneServing = RecipeRepo.macros(d.ingredients, r)
+    RecipeSummary(r, oneServing)
+    Gap(12.dp)
+    if (d.ingredients.isEmpty()) Text("Добавьте продукты для расчёта КБЖУ.", color = extra.warn, fontSize = 13.sp)
+    else MacroLine(oneServing)
+    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        TextButton(onClick = { d.step = 1 }) { Text("Состав · ${d.ingredients.size}") }
+        TextButton(onClick = { d.step = 2 }) { Text("Шаги · ${d.steps.count { it.isNotBlank() }}") }
+        TextButton(onClick = { d.step = 3 }) { Text("Порции") }
     }
-    SectionTitle("Съели сейчас?")
-    Tile {
-        val one = RecipeRepo.macros(d.ingredients, r)
-        Text(
-            "Укажите, сколько порций съели, — при сохранении они запишутся в питание за сегодня. " +
-                "Порция ${if (r.portionGrams > 0) "${Cooking.amount(r.portionGrams)} г" else "из рецепта"}: ${one.kcal.roundToInt()} ккал.",
-            fontSize = 13.sp, color = extra.dim,
-        )
+    OptionalFields("Описание, советы и замены") {
+        TextInput(r.notes, { d.recipe = r.copy(notes = it) }, "Описание (ваши заметки и исходный текст)", singleLine = false, minLines = 2)
         Gap(8.dp)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            listOf("" to "Не записывать", "0.5" to "½", "1" to "1", "1.5" to "1½", "2" to "2").forEach { (v, t) ->
-                Pill(t, d.eaten == v) { d.eaten = v }
-            }
-        }
+        TextInput(r.tips, { d.recipe = r.copy(tips = it) }, "Советы", singleLine = false, minLines = 2)
         Gap(8.dp)
-        NumberField(d.eaten, { d.eaten = it }, "Съедено порций", suffix = "порц.")
-        d.eaten.num()?.takeIf { it > 0 }?.let { n ->
-            val m = one * n
+        TextInput(r.swaps, { d.recipe = r.copy(swaps = it) }, "Замены ингредиентов (свои)", singleLine = false, minLines = 2)
+    }
+    val record = d.eaten.num()?.takeIf { it > 0 }?.let { "В питание · ${Cooking.amount(it)} порц." } ?: "Записать в питание"
+    OptionalFields(record, d.eaten.isNotBlank()) {
+        Tile {
+            val one = oneServing
             Text(
-                "Запишется: ${m.kcal.roundToInt()} ккал · Б ${m.protein.roundToInt()} · Ж ${m.fat.roundToInt()} · У ${m.carbs.roundToInt()}" +
-                    if (r.portionGrams > 0) " (${Cooking.amount(r.portionGrams * n)} г)" else "",
-                fontWeight = FontWeight.SemiBold, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp),
+                "Укажите, сколько порций съели, — при сохранении они запишутся в питание за сегодня. " +
+                    "Порция ${if (r.portionGrams > 0) "${Cooking.amount(r.portionGrams)} г" else "из рецепта"}: ${one.kcal.roundToInt()} ккал.",
+                fontSize = 13.sp, color = extra.dim,
             )
-            Gap(6.dp)
+            Gap(8.dp)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                MealType.order.forEach { mt -> Pill(MealType.name(mt), mt == d.meal) { d.meal = mt } }
+                listOf("" to "Не записывать", "0.5" to "½", "1" to "1", "1.5" to "1½", "2" to "2").forEach { (v, t) ->
+                    Pill(t, d.eaten == v) { d.eaten = v }
+                }
+            }
+            Gap(8.dp)
+            NumberField(d.eaten, { d.eaten = it }, "Съедено порций", suffix = "порц.")
+            d.eaten.num()?.takeIf { it > 0 }?.let { n ->
+                val m = one * n
+                Text(
+                    "Запишется: ${m.kcal.roundToInt()} ккал · Б ${m.protein.roundToInt()} · Ж ${m.fat.roundToInt()} · У ${m.carbs.roundToInt()}" +
+                        if (r.portionGrams > 0) " (${Cooking.amount(r.portionGrams * n)} г)" else "",
+                    fontWeight = FontWeight.SemiBold, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp),
+                )
+                Gap(6.dp)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    MealType.order.forEach { mt -> Pill(MealType.name(mt), mt == d.meal) { d.meal = mt } }
+                }
             }
         }
     }
     Gap(6.dp)
-    Text("После сохранения рецепт появится в разделе «Мои».", color = extra.dim, fontSize = 13.sp)
+    if (r.id == 0L) Text("После сохранения рецепт появится в разделе «Мои».", color = extra.dim, fontSize = 13.sp)
 }

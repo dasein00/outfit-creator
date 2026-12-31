@@ -40,9 +40,44 @@ class IngredientIconsTest {
         assertTrue(IngredientCatalog.missingIllustrated(added + custom).isEmpty())
     }
 
+    @Test fun atlas35AndEarlierIllustrationsComeFirst() {
+        val cards = IngredientCatalog.missingIllustrated(emptyList())
+        val names = listOf(
+            "Форель Premiere Of Taste стейк свежемороженый 500 г" to "trout_steak_frozen_premiere_of_taste_pack",
+            "Колбаса Черкизово полукопчёная Варшавская традиционная 350 г" to "warsaw_smoked_sausage_cherkizovo_pack",
+            "Сельдь Северная Гавань филе-кусочки в масле 150 г" to "herring_in_oil_pack",
+            "Сыр Landkaas Гауда 45% 300 г" to "gouda_landkaas_green_pack",
+            "Сыр Landkaas Голландский 45% 300 г" to "dutch_cheese_landkaas_orange_pack",
+            "Сыр Landkaas Тильзитер 45% 300 г" to "tilsiter_landkaas_burgundy_pack",
+            "Колбаски сырокопчёные Дымов Пиколини Бекон 50 г" to "picolini_bacon_smoked_sausage_pack",
+            "Колбаса Останкино Пресижн сырокопчёная 250 г" to "presizhn_ostankino_dry_smoked_sausage_pack",
+            "Чечевица Premiere Of Taste красная колотая 450 г" to "red_split_lentils_premiere_of_taste_pack",
+            "Соус Heinz чесночный 200 г" to "garlic_sauce_heinz_pouch",
+        )
+        for ((label, slug) in names) {
+            val icon = "dish/ingredients/$slug"
+            assertEquals(icon, IngredientIcons.find(label))
+            assertEquals(1, cards.count { it.icon == icon })
+        }
+        assertEquals("dish/ingredients/garlic_sauce_heinz_pouch",
+            Kitchen.suggestions("Хайнц чесночный", cards).first().icon)
+        assertEquals("dish/ingredients/herring_in_oil_pack",
+            Kitchen.suggestions("Северная Гавань", cards).single().icon)
+        val custom = FoodProduct(name = "Сыр домашний тестовый", custom = true)
+        val older = FoodProduct(name = "Сыр Бри")
+        val gouda = cards.single { it.icon == "dish/ingredients/gouda_landkaas_green_pack" }
+        val mixed = listOf(custom, older, gouda)
+        for (query in listOf("", "сыр")) {
+            assertEquals(listOf(older, gouda, custom), Kitchen.pickerProducts(query, mixed))
+        }
+        assertEquals(listOf(older, gouda, custom), Kitchen.suggestions("сыр", mixed))
+        assertEquals(listOf(gouda), Kitchen.suggestions("зелёная упаковка", mixed))
+        assertEquals(listOf(older, gouda, custom), IngredientIcons.preferred(mixed, "сыр") { it.name })
+    }
+
     @Test fun ingredientsArePackaged() {
         val folder = File("src/main/assets/dishes/ingredients")
-        assertTrue(folder.listFiles()!!.size >= 395)
+        assertTrue(folder.listFiles()!!.size >= 403)
         File("src/main/assets/recipes/ingredients.tsv").readLines().drop(1).forEach {
             val name = it.split('\t')[1]
             val key = IngredientIcons.find(name) ?: return@forEach

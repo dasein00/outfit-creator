@@ -1,8 +1,14 @@
-@file:OptIn(ExperimentalLayoutApi::class)
+@file:OptIn(ExperimentalLayoutApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 
 package com.dasein.poryadok.ui.recipes
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import com.dasein.poryadok.ui.common.pressFeedback
 import com.dasein.poryadok.ui.common.btnLabel
 import com.dasein.poryadok.ui.common.Glyph
 import androidx.compose.foundation.background
@@ -145,7 +151,7 @@ fun RecipeThumb(r: Recipe, size: Dp) {
         // Удержание иконки здесь не включает общую замену картинки: одна иллюстрация бывает у многих рецептов,
         // и замена меняла бы её у всех. Своя иконка рецепта меняется через «Сменить иконку» — только у него.
         androidx.compose.runtime.CompositionLocalProvider(com.dasein.poryadok.ui.common.LocalIconEditable provides false) {
-            Box(Modifier.size(size).clip(RoundedCornerShape(14.dp)).background(LocalExtra.current.cardHigh), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(size), contentAlignment = Alignment.Center) {
                 Glyph(r.photo, size * .92f, badge = false)
             }
         }
@@ -154,8 +160,8 @@ fun RecipeThumb(r: Recipe, size: Dp) {
     val img by rememberImage(r.photo.takeIf { it.isNotBlank() }, 400)
     val bmp = img
     if (bmp != null && RecipeIcons.isIcon(r.photo)) {
-        // Своя иконка с прозрачным фоном — как иконки из набора: на подложке, целиком.
-        Box(Modifier.size(size).clip(RoundedCornerShape(14.dp)).background(LocalExtra.current.cardHigh), contentAlignment = Alignment.Center) {
+        // Своя иконка с прозрачным фоном — как иконки из набора: целиком, без подложки.
+        Box(Modifier.size(size), contentAlignment = Alignment.Center) {
             Image(bmp, null, Modifier.size(size * .92f), contentScale = ContentScale.Fit)
         }
     } else if (bmp != null) {
@@ -164,45 +170,54 @@ fun RecipeThumb(r: Recipe, size: Dp) {
         // Без картинки — иконка блюда нового стиля по названию (или похожего блюда).
         val key = remember(r.name, r.category) { DishIcons.match(r.name, r.category) }
         androidx.compose.runtime.CompositionLocalProvider(com.dasein.poryadok.ui.common.LocalIconEditable provides false) {
-            Box(Modifier.size(size).clip(RoundedCornerShape(14.dp)).background(LocalExtra.current.cardHigh), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(size), contentAlignment = Alignment.Center) {
                 Glyph(key, if (key.startsWith("dish/")) size * .92f else size * .55f, badge = false)
             }
         }
     } else {
         Box(
-            Modifier.size(size).clip(RoundedCornerShape(14.dp)).background(LocalExtra.current.cardHigh),
+            Modifier.size(size),
             contentAlignment = Alignment.Center,
         ) { Glyph(categoryIcon(r.category), size * .55f, badge = false) }
     }
 }
 
+/** One layout for the saved recipe and the editor's live preview. */
+@Composable
+internal fun RecipeSummary(r: Recipe, m: Macros, modifier: Modifier = Modifier, actions: @Composable () -> Unit = {}) {
+    val extra = LocalExtra.current
+    Row(modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        RecipeThumb(r, 88.dp)
+        Column(Modifier.weight(1f).padding(start = 14.dp, end = 6.dp)) {
+            val time = if (r.totalMin() > 0) "  ·  ${minutes(r.totalMin())}" else ""
+            Text(r.category + time, fontSize = 12.sp, fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.primary)
+            Text(r.name.ifBlank { "Без названия" }, fontSize = 17.sp, lineHeight = 21.sp,
+                fontWeight = FontWeight.SemiBold, maxLines = 3, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(vertical = 4.dp))
+            val portion = if (r.portionGrams > 0) g(r.portionGrams) else "порцию"
+            Text(if (m.kcal > 0) "${kcal(m.kcal)} на $portion" else "${r.servings} порц.",
+                fontSize = 13.sp, lineHeight = 17.sp, color = extra.dim)
+        }
+        actions()
+    }
+    androidx.compose.material3.HorizontalDivider(color = extra.line)
+}
+
 @Composable
 fun RecipeCard(r: Recipe, m: Macros, onClick: () -> Unit, onFavorite: () -> Unit, onLongClick: (() -> Unit)? = null, onArchive: (() -> Unit)? = null) {
-    val extra = LocalExtra.current
-    Tile(Modifier.padding(bottom = 8.dp), onClick = onClick, padding = 10.dp, onLongClick = onLongClick) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            RecipeThumb(r, 64.dp)
-            Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                Text(r.name, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text(
-                    "${minutes(r.totalMin())} · ${r.servings} порц. · ${kcal(m.kcal)}",
-                    fontSize = 12.sp, color = extra.dim, maxLines = 1,
-                )
-                Text(
-                    "Б ${m.protein.roundToInt()} · Ж ${m.fat.roundToInt()} · У ${m.carbs.roundToInt()} г на порцию",
-                    fontSize = 12.sp, color = extra.dim, maxLines = 1,
-                )
-                val tags = r.tagList().take(3)
-                if (tags.isNotEmpty()) Text(tags.joinToString("  ·  "), fontSize = 11.sp, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    val interaction = remember { MutableInteractionSource() }
+    RecipeSummary(r, m, Modifier.clip(RoundedCornerShape(12.dp)).pressFeedback(interaction, .984f)
+        .combinedClickable(interactionSource = interaction, indication = LocalIndication.current,
+            onClick = onClick, onLongClick = onLongClick, onLongClickLabel = "Действия с рецептом")) {
+        Column {
+            androidx.compose.material3.IconButton(onClick = onFavorite, modifier = Modifier.favoritePulse(r.favorite)
+                .semantics { contentDescription = if (r.favorite) "Убрать из избранного" else "В избранное" }) {
+                AppIcon(Ic.heart, 22.dp, badge = false, dimmed = !r.favorite)
             }
-            // Рядом с сердечком — архив: не понравилось блюдо, убрать одним нажатием (в «Архиве» — вернуть).
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Box(Modifier.favoritePulse(r.favorite).clip(RoundedCornerShape(12.dp)).clickable(onClick = onFavorite).padding(6.dp)) {
-                    AppIcon(Ic.heart, 22.dp, badge = false, dimmed = !r.favorite)
-                }
-                if (onArchive != null) Box(Modifier.clip(RoundedCornerShape(12.dp)).clickable(onClick = onArchive).padding(6.dp)) {
-                    AppIcon(Ic.archive, 22.dp, badge = false, dimmed = !r.archived)
-                }
+            if (onArchive != null) androidx.compose.material3.IconButton(onClick = onArchive,
+                modifier = Modifier.semantics { contentDescription = if (r.archived) "Вернуть из архива" else "В архив" }) {
+                AppIcon(Ic.archive, 19.dp, badge = false, dimmed = !r.archived)
             }
         }
     }
