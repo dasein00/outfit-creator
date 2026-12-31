@@ -82,7 +82,7 @@ internal fun Modifier.pressFeedback(source: MutableInteractionSource, amount: Fl
         if (down) amount else if (hover) 1.008f else 1f,
         if (down) Motion.ease(Motion.Tap) else Motion.release(), label = "press"
     )
-    return graphicsLayer { scaleX = scale.value; scaleY = scale.value }
+    return graphicsLayer { scaleX = 1f + (scale.value - 1f) * .68f; scaleY = 1f + (scale.value - 1f) * 1.38f }
 }
 
 @Composable
@@ -317,7 +317,7 @@ internal fun LoadingRows(modifier: Modifier = Modifier) {
         if (animated) opacity.animateTo(.88f, repeatable(4, tween(760), RepeatMode.Reverse))
     }
     val tint = MaterialTheme.colorScheme.onSurface.copy(alpha = .1f)
-    Column(modifier.padding(16.dp).semantics { progressBarRangeInfo = ProgressBarRangeInfo.Indeterminate }
+    Column(modifier.edgeLight { opacity.value }.padding(16.dp).semantics { progressBarRangeInfo = ProgressBarRangeInfo.Indeterminate }
         .graphicsLayer { alpha = opacity.value }, verticalArrangement = Arrangement.spacedBy(14.dp)) {
         repeat(3) {
             Spacer(Modifier.fillMaxWidth().height(78.dp).drawBehind {

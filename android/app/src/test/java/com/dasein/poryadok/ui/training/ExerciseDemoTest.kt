@@ -16,6 +16,8 @@ class ExerciseDemoTest {
         assertEquals("incline_db", catalog.match(Exercise(name = ""), "movekit:109")?.id)
         assertEquals("bike", catalog.match(Exercise(name = "", seedKey = "home:h_bike"), null)?.id)
         assertEquals("pushups", catalog.match(Exercise(name = "  ОТЖИМАНИЯ "), null)?.id)
+        assertEquals("bug_db", catalog.match(Exercise(name = ""), "movekit:453")?.id)
+        assertEquals("bug", catalog.match(Exercise(name = ""), "movekit:255")?.id)
         assertNull(catalog.match(Exercise(name = "Мой вариант", muscle = "Грудь"), null))
     }
 
@@ -26,7 +28,7 @@ class ExerciseDemoTest {
         val moves = File("src/main/assets/movekit.tsv").readLines()
             .map { "movekit:" + it.substringBefore('\t') }.toSet()
         assertTrue(keys.filter { it.startsWith("movekit:") }.all { it in moves })
-        assertTrue(catalog.choices.size >= 120)
+        assertTrue(catalog.choices.size >= 128)
         assertEquals(catalog.byId.size, catalog.choices.size)
         assertTrue(catalog.choices.all { it.id.matches(Regex("[a-z_]+")) && it.title.isNotBlank() })
         listOf("index.html", "moves.js", "render.js", "player.js", "../measure3d/male.glb").forEach {

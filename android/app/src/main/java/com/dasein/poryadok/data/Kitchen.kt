@@ -122,7 +122,8 @@ object Kitchen {
         shelf(name, category).takeIf { it >= CABINET } ?: 3
 
     private fun FoodProduct.atlasIcon() =
-        icon?.takeIf { it in IngredientIcons.products } ?: IngredientIcons.find(name)
+        seedKey?.takeIf { it.startsWith("astra:") }?.let { "dish/ingredients/" + it.substringAfter(':') }
+            ?: icon?.takeIf { it in IngredientIcons.products } ?: IngredientIcons.find(name)
 
     fun pickerProducts(query: String, products: List<FoodProduct>): List<FoodProduct> {
         if (query.isNotBlank()) return suggestions(query, products, includeCategory = true)

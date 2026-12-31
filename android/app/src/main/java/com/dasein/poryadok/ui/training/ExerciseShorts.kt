@@ -104,7 +104,7 @@ internal fun ExerciseShorts(exercises: List<Exercise>, sets: List<SetLog>, onAdd
     var favVer by remember { mutableIntStateOf(0) }
     fun fav(id: Long): Boolean { favVer; return favPrefs(ctx).getBoolean("ex_fav_$id", false) }
     val archivedIds = com.dasein.poryadok.data.ExercisePrefs.archived.value
-    val onlyMine = origin == ExerciseOrigin.ALL && !videos && com.dasein.poryadok.data.ExercisePrefs.onlyMine.value
+    val onlyMine = origin == ExerciseOrigin.ALL && !videos && !models && com.dasein.poryadok.data.ExercisePrefs.onlyMine.value
     val gear = com.dasein.poryadok.data.ExercisePrefs.myGear.value
     var gearEdit by remember { mutableStateOf(false) }
     var archiveOpen by remember { mutableStateOf(false) }
@@ -179,7 +179,8 @@ internal fun ExerciseShorts(exercises: List<Exercise>, sets: List<SetLog>, onAdd
     }
     LazyColumn(state = listState, contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 96.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
-            OutlinedTextField(q, { q = it }, placeholder = { Text(btnLabel("Поиск упражнения")) }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp))
+            com.dasein.poryadok.ui.common.OrbitSearch(q, { q = it }, "Поиск упражнения",
+                if (archOnly) archShown.size else list.size, models)
             Column(Modifier.padding(top = 8.dp)) {
                 MuscleFilter(muscles, fitting, { muscles = it }) {
                     ExerciseOrigin.entries.forEach { option ->
@@ -213,6 +214,7 @@ internal fun ExerciseShorts(exercises: List<Exercise>, sets: List<SetLog>, onAdd
                         com.dasein.poryadok.data.ExercisePrefs.setOnlyMine(!onlyMine)
                         origin = ExerciseOrigin.ALL
                         videos = false
+                        models = false
                     }
                     Text(
                         btnLabel("Изменить"), color = MaterialTheme.colorScheme.primary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
@@ -222,7 +224,7 @@ internal fun ExerciseShorts(exercises: List<Exercise>, sets: List<SetLog>, onAdd
                 if (onlyMine && hiddenByGear > 0) Text(
                     "Скрыто $hiddenByGear упр. с другим инвентарём", fontSize = 12.sp, color = extra.dim, modifier = Modifier.padding(top = 2.dp, start = 4.dp),
                 )
-                if (origin != ExerciseOrigin.ALL || videos) Text(if (videos && exercises.isNotEmpty() && mediaOf.isEmpty()) "Проверяем видео…" else "Найдено ${list.size}", fontSize = 13.sp, color = extra.dim)
+                if (videos && exercises.isNotEmpty() && mediaOf.isEmpty()) Text("Проверяем видео…", fontSize = 13.sp, color = extra.dim)
             }
         }
         if (exercises.isEmpty()) item {

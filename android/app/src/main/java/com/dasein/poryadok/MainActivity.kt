@@ -94,7 +94,10 @@ class MainActivity : FragmentActivity() {
                     if (s.pinHash.isNotEmpty() && !unlocked) {
                         LockScreen(this, s) { Lock.unlocked.value = true }
                     } else {
-                        AppRoot(s, deepLink)
+                        androidx.compose.foundation.layout.Box {
+                            AppRoot(s, deepLink)
+                            if (savedInstanceState == null) com.dasein.poryadok.ui.common.LaunchGlow()
+                        }
                     }
                 }
             }

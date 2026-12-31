@@ -32,10 +32,11 @@ function pose(id,phase){
     const floor=is('floor','floor_bb'),press=is('bench','db_bench','incline_db','incline_bb','steep_bb','steep_db',
         'floor','floor_bb','decline_db','decline_bb','fly','fly_up','fly_down','close','wide','neutral','one_press','skull','skull_bb','pullover','pullover_bb');
     const crawl=is('pushups','knee_push','plank','mountain','high_plank','wide_push','diamond','incline_push');
-    const core=is('crunch','situp','leg_raise','glute_bridge','hip_thrust','bridge_bar','single_bridge','single_thrust','bicycle');
-    const squat=is('squat_bb','bw_squat','goblet','squat_db','front','front_db','sumo_db','box_squat','wall_sit');
+    const bug=is('bug','bug_db'),thruster=is('thruster_db','thruster_bb');
+    const core=bug||is('crunch','situp','leg_raise','glute_bridge','hip_thrust','bridge_bar','single_bridge','single_thrust','bicycle');
+    const squat=thruster||is('jump_squat','squat_bb','bw_squat','goblet','squat_db','front','front_db','sumo_db','box_squat','wall_sit');
     const lunge=is('lunges','lunge','lunge_bb','bulgarian','bulgarian_db','bulgarian_bb','goblet_lunge','goblet_bulgarian');
-    const hinge=is('rdl','deadlift','rdl_db','dead_db','bw_hinge','kb_swing','goodmorning','sumo');
+    const hinge=is('hinge_drill','rdl','deadlift','rdl_db','dead_db','bw_hinge','kb_swing','goodmorning','sumo');
     const cycling=is('bike','stepper','walk','run','jog');
     const wheel=is('wheel','wheel_hold');
     const side=is('side_plank','side_raise');
@@ -56,12 +57,18 @@ function pose(id,phase){
             beam([0,.04,-.39],[0,.04,.34],.024);
         }
     } else if(squat||lunge){
-        const f=is('wall_sit')?1:a;
+        const f=is('wall_sit')?1:thruster?clamp((a-.34)/.66):is('jump_squat')?clamp((a-.22)/.78):a;
         hip=[0,.84-f*(lunge?.31:.37),-f*(lunge?.05:.28)];
         bend=(lunge?.18:.48)*f;
         gear=is('squat_bb','front','lunge_bb','bulgarian_bb')?'bar':is('goblet','goblet_lunge','goblet_bulgarian')?'goblet':is('squat_db','sumo_db','front_db','lunges','bulgarian_db')?'db':'';
         arm=is('front','front_db')?'rack':gear==='bar'?'rackBack':gear==='goblet'?'cup':gear?'rest':'reach';
         leg=lunge?'split':'stand';
+        if(thruster){
+            gear=is('thruster_bb')?'bar':'db';arm='overhead';
+            center=[0,1.05,0];height=2.43;
+        }
+        if(is('jump_squat'))hip[1]+=.15*Math.max(0,1-a/.22);
+        if(is('jump_squat')){height=2.21;center=[0,.97,0]}
         if(id.includes('bulgarian'))stool(.37,-.55);
         if(is('box_squat'))stool(.38,-.3);
         if(is('wall_sit'))box([0,0,-.4],[0,1.53,-.4],.48,.025);
@@ -70,7 +77,7 @@ function pose(id,phase){
         const deep=is('deadlift','dead_db','sumo');
         hip=[0,.84-f*(deep?.31:.16),-.27*f];bend=f*(deep?.95:1.04);
         target=hinge?8:2;arm=hinge?'dead':'row';
-        gear=is('bw_hinge')?'':is('kb_swing')?'kettle':is('rdl','sumo','deadlift','bb_row','goodmorning')?'bar':'db';
+        gear=is('bw_hinge','hinge_drill')?'':is('kb_swing')?'kettle':is('rdl','sumo','deadlift','bb_row','goodmorning')?'bar':'db';
         if(is('goodmorning'))arm='rackBack';
         if(is('db_row'))stool(.51,.48);
         if(is('kick_db'))target=5;
@@ -113,6 +120,9 @@ function pose(id,phase){
             beam([s*.30,.99,-.35],[s*.30,.99,.35],.023);
             beam([s*.30,.99,-.3],[s*.30,0,-.3],.025);
         }
+    } else if(is('jack','circles')){
+        arm='free';target=is('jack')?12:3;center=[0,1.01,0];height=2.26;
+        if(is('jack'))hip[1]+=.085*sin(a*Math.PI)-.043*a;
     } else if(cycling){
         leg=arm='cardio';target=7;
         if(is('bike')){
@@ -158,6 +168,8 @@ function pose(id,phase){
         const shoulder=add(add(hip,up,.50),right,s*.18),pelvis=add(hip,right,s*.094);
         let ankle=[s*(is('sumo','sumo_db')?.33:.157),.08,-.035],sole=Y,kneePole=add(front,right,s*.14);
         const swing=sin(t)*s,cycle=cos(t)*s;
+        if(is('jack'))ankle=[s*(.14+.24*a),.08+.085*sin(a*Math.PI),-.035];
+        if(is('jump_squat'))ankle[1]+=.15*Math.max(0,1-a/.22);
         if(leg==='sit')ankle=[s*.22,.08,hip[2]+(floor?.53:.45)];
         if(leg==='split')ankle=[s*.16,s>0?.08:id.includes('bulgarian')?.44:.14,s>0?.30:-.51];
         if(leg==='burpee'){
@@ -211,6 +223,11 @@ function pose(id,phase){
         let knee=joint(pelvis,ankle,kneePole,.385,.39);
         if((wheel||is('knee_push'))&&leg==='back')knee=[s*.14,.064,-.29];
         if(is('superman'))knee=[s*.13,.097+.07*a,-.38];
+        if(bug){
+            const ext=1.43*Math.max(0,swing);
+            knee=add(pelvis,[0,cos(ext),sin(ext)],.38);
+            ankle=add(knee,[0,-.038*sin(ext),.38]);sole=[0,0,-1];
+        }
         if(is('burpee'))knee[1]=Math.max(knee[1],.068);
         if(is('kickback'))knee=s>0?[.14,.064+.39*a,-.36*a]:[-.14,.064,0];
         let hand=add(shoulder,[s*.115,-.564,.058]),pole=[s*.24,-.35,-1],axis=X,hold=gear;
@@ -251,8 +268,9 @@ function pose(id,phase){
             }
         }
         if(arm==='burpee'){
-            const f=clamp((a-.08)*2.8),jump=clamp((.08-a)*12.5);
-            hand=add(shoulder,[s*.113,-.55*cos(2.97*jump),.55*sin(2.97*jump)]);
+            const f=clamp((a-.08)*2.8);
+            const reach=2.97*clamp(1-a/.255);
+            hand=add(shoulder,[s*.113,-.55*cos(reach),.55*sin(reach)]);
             hand=mix(hand,[s*.25,.05,.5],f*f*f);
             hand[1]=Math.max(.05,hand[1]);
             if(length3(sub(shoulder,hand))>.59)hand=add(shoulder,unit(sub(hand,shoulder)),.59);
@@ -268,6 +286,17 @@ function pose(id,phase){
             hand=arm==='bridge'?[s*.22,gear?hip[1]+.13:.072,.04]:add(add(shoulder,right,-s*.094),front,.18);
             pole=[s,-.27,.20];
         }
+        if(bug){
+            const ext=1.42*Math.max(0,-swing);
+            hand=add(shoulder,[s*.025,.573*cos(ext),-.573*sin(ext)]);
+            pole=[s,-.28,0];if(is('bug_db'))hold='db';
+        }
+        if(arm==='free'){
+            const angle=.15+2.55*a, circle=tau*sin(t);
+            hand=add(shoulder,is('jack')?[s*.56*sin(angle),-.56*cos(angle),.065]:
+                [s*.52,.21*cos(circle),.21*sin(circle)]);
+            pole=[s*.2,-.4,-1];
+        }
         if(arm==='pull'){
             hand=is('dips')?[s*.30,.99,-.05]:is('inverted_row')?[s*.31,1.08,-.44]:[s*(is('wide_pull')?.42:is('chin')?.21:.313),1.93,.1];
             pole=is('dips')?[s*.1,-.22,-1]:[s,-1,-.32];
@@ -280,7 +309,7 @@ function pose(id,phase){
             if(is('superman'))pole=[s,.32,0];
         }
         if(arm==='overhead'){
-            const f=is('alt_ohp')?.5+.5*cycle:is('burpee')?1:a;
+            const f=thruster?clamp(1-a/.34):is('alt_ohp')?.5+.5*cycle:a;
             hand=add(shoulder,[s*(.14-.09*f),.07+.49*f,.155-.125*f]);pole=[s,-1,.16];
             if(is('single_ohp')&&s<0){hold='';hand=[-.256,.88,.105]}
         }

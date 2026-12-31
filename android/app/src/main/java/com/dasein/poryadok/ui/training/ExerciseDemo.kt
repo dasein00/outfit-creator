@@ -142,7 +142,14 @@ internal fun DemoPlayer(demo: Demo) = key(demo.id, LocalMotion.current) {
                     val assets = WebViewAssetLoader.Builder().addPathHandler(
                         "/assets/", WebViewAssetLoader.AssetsPathHandler(context)
                     ).build()
-                    WebView(context).apply {
+                    object : WebView(context) {
+                        override fun onTouchEvent(event: android.view.MotionEvent): Boolean {
+                            parent?.requestDisallowInterceptTouchEvent(
+                                event.actionMasked != android.view.MotionEvent.ACTION_UP &&
+                                    event.actionMasked != android.view.MotionEvent.ACTION_CANCEL)
+                            return super.onTouchEvent(event)
+                        }
+                    }.apply {
                         setBackgroundColor(0xff101115.toInt())
                         isVerticalScrollBarEnabled = false
                         isHorizontalScrollBarEnabled = false
@@ -172,7 +179,7 @@ internal fun DemoPlayer(demo: Demo) = key(demo.id, LocalMotion.current) {
                     }
                 }
             )
-            if (status == "loading") Text("Загрузка 3D…", color = androidx.compose.ui.graphics.Color.White)
+            DemoLoading(status == "ready")
         }
     }
 }

@@ -54,7 +54,7 @@ steep_db	Жим гантелей нейтральным хватом на выс
 decline_db	Жим гантелей лёжа головой вниз	movekit:95	-
 decline_bb	Жим штанги лёжа головой вниз	movekit:257	-
 fly	Разведение гантелей лёжа	movekit:91	-
-fly_up	Разведение гантелей на наклонной скамье		-
+fly_up	Разведение гантелей на наклонной скамье	movekit:110	Dumbbell Incline Chest Fly
 fly_down	Разведение гантелей лёжа головой вниз	movekit:96	-
 close	Жим штанги лёжа узким хватом	movekit:22	-
 wide	Жим штанги лёжа широким хватом	movekit:403	-
@@ -118,3 +118,11 @@ shrug	Шраги с гантелями	movekit:126	-
 hammer	Сгибания «молот» с гантелями	movekit:107	-
 alt_curl	Попеременные сгибания «молот»	movekit:415	-
 single_curl	Сгибание одной руки с гантелью стоя	movekit:135	-
+circles	Круги руками вперёд и назад	movekit:417	Arm Circles (Front & Back)
+jump_squat	Приседания с выпрыгиванием	movekit:153	Jump Squats
+jack	Прыжки «звёздочка»	movekit:297	Jumping Jack
+thruster_db	Трастеры с гантелями	movekit:139	Dumbbell Thruster
+thruster_bb	Трастеры со штангой	movekit:41	Barbell Thruster
+hinge_drill	Отработка наклона с отведением таза	movekit:486	Hip Hinge Drill
+bug	«Мёртвый жук»	movekit:255	Dead Bug
+bug_db	«Мёртвый жук» с отягощением	movekit:453	Dead Bug (Weighted)

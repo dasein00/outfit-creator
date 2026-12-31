@@ -74,6 +74,7 @@ internal fun IngredientField(value: String, label: String, products: List<FoodPr
     var width by remember { mutableIntStateOf(0) }
     val focus = LocalFocusManager.current
     val matches = remember(value, products, expanded) { if (expanded) Kitchen.pickerProducts(value, products) else emptyList() }
+    var limit by remember(value, expanded) { mutableIntStateOf(12) }
     val exact = remember(products, value) { products.firstOrNull { Fridge.norm(it.name) == Fridge.norm(value) } }
     val density = LocalDensity.current
     Box(Modifier.fillMaxWidth().onSizeChanged { width = it.width }) {
@@ -88,7 +89,7 @@ internal fun IngredientField(value: String, label: String, products: List<FoodPr
             modifier = Modifier.width(with(density) { width.toDp() }).heightIn(max = 205.dp),
             scrollState = key(value) { androidx.compose.foundation.rememberScrollState() }
         ) {
-            matches.take(12).forEach { product ->
+            matches.take(limit).forEach { product ->
                 DropdownMenuItem(
                     leadingIcon = { GroceryArt(product.name, Modifier.size(32.dp), product.icon) },
                     text = { Text(product.name, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis) },
@@ -98,6 +99,9 @@ internal fun IngredientField(value: String, label: String, products: List<FoodPr
                         focus.clearFocus()
                     })
             }
+            if (matches.size > limit) DropdownMenuItem(
+                text = { Text("Показать ещё · осталось ${matches.size - limit}") },
+                onClick = { limit += 24 })
         }
     }
     if (value.isNotBlank()) {

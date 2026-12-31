@@ -522,7 +522,7 @@ fun ProductPickerDialog(onDismiss: () -> Unit, onPick: ((FoodProduct) -> Unit)? 
         title = { Text(if (onPick == null) "Ингредиенты" else btnLabel("База продуктов")) },
         text = {
             Column {
-                TextInput(q, { q = it }, "Поиск продукта")
+                com.dasein.poryadok.ui.common.OrbitSearch(q, { q = it }, "Поиск продукта", list.size)
                 LazyColumn(Modifier.heightIn(max = 354.dp), state = results) {
                     items(list, key = { it.id }) { p ->
                         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable {

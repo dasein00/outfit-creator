@@ -61,11 +61,18 @@ class IngredientIconsTest {
         }
         assertEquals("dish/ingredients/garlic_sauce_heinz_pouch",
             Kitchen.suggestions("Хайнц чесночный", cards).first().icon)
+        assertEquals(setOf("canned_tuna_severnaya_gavan_pack", "herring_in_oil_pack",
+            "lightly_salted_trout_severnaya_gavan_pack", "roe_salmon_sauce_severnaya_gavan_pack"),
+            Kitchen.suggestions("Северная Гавань", cards).map { it.icon!!.substringAfterLast('/') }.toSet())
         assertEquals("dish/ingredients/herring_in_oil_pack",
-            Kitchen.suggestions("Северная Гавань", cards).single().icon)
+            Kitchen.suggestions("Северная Гавань сельдь", cards).single().icon)
+        assertEquals(3, Kitchen.suggestions("Ландкаас", cards).size)
         val custom = FoodProduct(name = "Сыр домашний тестовый", custom = true)
         val older = FoodProduct(name = "Сыр Бри")
         val gouda = cards.single { it.icon == "dish/ingredients/gouda_landkaas_green_pack" }
+        val renamed = gouda.copy(name = "Сыр с новым названием", icon = "/own.webp")
+        assertEquals(renamed, Kitchen.suggestions("сыр", listOf(custom, renamed)).first())
+        assertEquals(renamed, Kitchen.suggestions("Гауда Landkaas", listOf(renamed)).single())
         val mixed = listOf(custom, older, gouda)
         for (query in listOf("", "сыр")) {
             assertEquals(listOf(older, gouda, custom), Kitchen.pickerProducts(query, mixed))
