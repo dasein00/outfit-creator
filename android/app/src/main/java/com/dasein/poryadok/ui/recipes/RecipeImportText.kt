@@ -383,7 +383,9 @@ internal fun RecipeTextDialog(d: RecipeDraft, onDismiss: () -> Unit) {
      * Очередь сама дождётся подписи по ссылке и распознавания речи из видео, потом ИИ напишет рецепт; о начале и конце
      * приходит уведомление, готовая карточка ждёт в «Черновиках». У правки существующего рецепта всё делается здесь же.
      */
+    val animateSubmit = com.dasein.poryadok.ui.common.LocalMotion.current
     fun queueAi(): Boolean {
+        if (aiBusy) return true
         val did = d.draftId ?: return false
         keepSource(postUrl)
         RecipeAiQueue.enqueue(ctx, RecipeDrafts.from(d, did), ingrText.trim(), text.trim(), postUrl.takeIf { it.startsWith("http") }.orEmpty())
@@ -391,7 +393,15 @@ internal fun RecipeTextDialog(d: RecipeDraft, onDismiss: () -> Unit) {
             ctx, "Карточка в очереди — рецепт создастся, когда загрузятся пост и речь из видео. Можно выйти и делать следующую.",
             android.widget.Toast.LENGTH_LONG,
         ).show()
-        onDismiss()
+        // Submit immediately. Only the visual acknowledgement waits for the strokes.
+        if (animateSubmit) {
+            aiBusy = true
+            status = "В очереди"
+            scope.launch {
+                kotlinx.coroutines.delay(930)
+                onDismiss()
+            }
+        } else onDismiss()
         return true
     }
     fun loginNeeded(e: Throwable) { if (e is com.dasein.poryadok.system.RecipeLink.InstagramLogin) needLogin = true }

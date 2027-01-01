@@ -115,7 +115,7 @@ internal fun SidebarPanel(current: String?, close: () -> Unit, navigate: (String
                             val tools = @Composable {
                                 Column(Modifier.fillMaxWidth().clip(rounding)
                                     .background(scheme.onSurface.copy(alpha = .045f))) {
-                                    Tool("Режим редактора", Icons.Outlined.Edit, editor) {
+                                    Tool("Режим редактора", null, editor) {
                                         UiTexts.setEditorMode(!editor)
                                         close()
                                     }
@@ -172,13 +172,14 @@ private fun Caption(label: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun Tool(label: String, icon: ImageVector, active: Boolean? = null, action: () -> Unit) {
+private fun Tool(label: String, icon: ImageVector?, active: Boolean? = null, action: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     Row(Modifier.fillMaxWidth().heightIn(min = row).clip(rounding).semantics {
         if (active != null) toggleableState = androidx.compose.ui.state.ToggleableState(active)
     }.clickable(role = if (active == null) Role.Button else Role.Switch, onClick = action)
         .padding(horizontal = inset), verticalAlignment = Alignment.CenterVertically) {
-        Icon(icon, null, Modifier.size(glyph), tint = scheme.onSurface)
+        if (icon == null) com.dasein.poryadok.ui.common.EclipseSymbol("ui:creative", Modifier.size(glyph), scheme.onSurface)
+        else Icon(icon, null, Modifier.size(glyph), tint = scheme.onSurface)
         RowLabel(label)
         if (active != null) {
             Icon(if (active) Icons.Outlined.ToggleOn else Icons.Outlined.ToggleOff,

@@ -99,19 +99,24 @@ internal fun WeatherCover(data: WeatherData, scroll: ScrollState) {
         val sample = if (constraints.maxWidth <= 800) 2 else 1
         val backdrop = lakeBitmap(scene.file, sample)
         val overlay = lakeBitmap(scene.transitionFile, sample)
-        Box(Modifier.fillMaxWidth().aspectRatio(4f / 3f).pointerInput(motion) {
-            if (motion) detectTapGestures { point ->
-                tap.value = Offset(point.x / size.width, point.y / size.height)
-                tappedAt.floatValue = seconds.floatValue
-            }
-        }) {
-            if (backdrop != null) Image(backdrop, null, Modifier.matchParentSize(), colorFilter = filter)
-            if (overlay != null) Image(overlay, null, Modifier.matchParentSize(),
-                alpha = scene.transitionAlpha, colorFilter = filter)
-            Canvas(Modifier.matchParentSize()) {
-                with(effects) {
-                    paintLake(now, sky, scene, clouds, seconds.floatValue, tap.value,
-                        seconds.floatValue - tappedAt.floatValue, motion)
+        Box(Modifier.fillMaxWidth().aspectRatio(4f / 3f)) {
+            // Keep the landscape, hit coordinates and atmospheric effects in one moving layer.
+            Box(Modifier.matchParentSize().graphicsLayer {
+                translationY = if (motion) .45f * scroll.value.coerceAtMost(size.height.toInt()) else 0f
+            }.pointerInput(motion) {
+                if (motion) detectTapGestures { point ->
+                    tap.value = Offset(point.x / size.width, point.y / size.height)
+                    tappedAt.floatValue = seconds.floatValue
+                }
+            }) {
+                if (backdrop != null) Image(backdrop, null, Modifier.matchParentSize(), colorFilter = filter)
+                if (overlay != null) Image(overlay, null, Modifier.matchParentSize(),
+                    alpha = scene.transitionAlpha, colorFilter = filter)
+                Canvas(Modifier.matchParentSize()) {
+                    with(effects) {
+                        paintLake(now, sky, scene, clouds, seconds.floatValue, tap.value,
+                            seconds.floatValue - tappedAt.floatValue, motion)
+                    }
                 }
             }
             Box(Modifier.matchParentSize().background(Brush.verticalGradient(
@@ -130,7 +135,7 @@ internal fun WeatherCover(data: WeatherData, scroll: ScrollState) {
                     Text(temp, style = label, fontSize = font.sp, color = Color.White,
                         fontWeight = FontWeight.Light, letterSpacing = (-font * .045f).sp, maxLines = 1,
                         modifier = Modifier.graphicsLayer {
-                            val factor = 1f - .15f * (scroll.value / size.height.coerceAtLeast(1f)).coerceIn(0f, 1f)
+                            val factor = if (!motion) 1f else 1f - .15f * (scroll.value / size.height.coerceAtLeast(1f)).coerceIn(0f, 1f)
                             scaleX = factor
                             scaleY = factor
                         })

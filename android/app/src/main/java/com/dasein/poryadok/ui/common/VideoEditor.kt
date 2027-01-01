@@ -258,11 +258,13 @@ fun VideoEditor(path: String, dir: String, addMode: Boolean, onCancel: () -> Uni
 
     // ---------- Добавить видео ----------
     var adding by remember { mutableStateOf(false) }
+    var copied by remember { mutableStateOf<Int?>(null) }
     val pickMore = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
         adding = true
+        copied = null
         io {
-            val p = Media.importRaw(ctx, uri, dir)?.takeIf { File(it).length() > 0 }
+            val p = Media.importRaw(ctx, uri, dir) { copied = it }
             val d = p?.let { durationOf(it) } ?: 0L
             withContext(Dispatchers.Main) {
                 adding = false
@@ -439,7 +441,13 @@ fun VideoEditor(path: String, dir: String, addMode: Boolean, onCancel: () -> Uni
                                 .size(44.dp).clip(RoundedCornerShape(10.dp)).background(Cream)
                                 .clickable(enabled = !adding) { pickMore.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly)) },
                             contentAlignment = Alignment.Center,
-                        ) { Text(if (adding) "…" else "+", color = Ink, fontSize = 26.sp, fontWeight = FontWeight.Bold) }
+                        ) {
+                            if (adding) {
+                                val fraction = copied
+                                if (fraction == null) androidx.compose.material3.CircularProgressIndicator(Modifier.size(24.dp), color = Ink, strokeWidth = 2.dp)
+                                else Text("$fraction%", color = Ink, fontSize = 12.sp)
+                            } else Text("+", color = Ink, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                        }
                         // Ручки выбранного куска — внутри ленты и с запасом по ширине: за них легко взяться.
                         val s = selected
                         val sc = s?.let { clips.getOrNull(it) }

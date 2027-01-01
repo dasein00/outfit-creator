@@ -6,7 +6,6 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.material3.CircularProgressIndicator
 import com.dasein.poryadok.ui.common.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -14,7 +13,7 @@ import androidx.compose.ui.unit.dp
 
 /**
  * Кнопка ИИ: волшебная палочка с блёстками и надпись. Удержание — сменить иконку и название (как у всех кнопок).
- * Пока ИИ думает — крутилка и [busyText].
+ * Пока ИИ думает — индикатор из четырёх строк и [busyText].
  */
 @Composable
 fun AiButton(
@@ -29,7 +28,7 @@ fun AiButton(
     val content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {
         BusyContent(busy) { working ->
             if (working) {
-                CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                WritingBars()
                 Spacer(Modifier.width(8.dp))
                 Text(busyText)
             } else {
@@ -55,7 +54,7 @@ fun AiTextButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifie
 @Composable
 fun AiLabel(text: String, busy: Boolean = false, busyText: String = "ИИ думает…") {
     BusyContent(busy) { working ->
-        if (working) { CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp); Spacer(Modifier.width(6.dp)); Text(busyText) }
+        if (working) { WritingBars(); Spacer(Modifier.width(6.dp)); Text(busyText) }
         else { Glyph(Glyphs.AI, 20.dp, badge = false); Spacer(Modifier.width(6.dp)); Text(btnLabel(text)) }
     }
 }

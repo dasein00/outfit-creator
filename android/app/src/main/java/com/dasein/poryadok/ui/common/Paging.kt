@@ -148,16 +148,7 @@ fun PageInfo(total: Int, page: Int, size: Int, onSize: (Int) -> Unit, noun: Stri
 fun SearchField(value: String, onChange: (String) -> Unit, placeholder: String, modifier: Modifier = Modifier) {
     var help by remember { mutableStateOf(false) }
     Column(modifier) {
-        OutlinedTextField(
-            value, onChange, Modifier.fillMaxWidth(), singleLine = true,
-            placeholder = { Text(placeholder) },
-            leadingIcon = { Icon(Icons.Default.Search, null) },
-            trailingIcon = {
-                if (value.isNotEmpty()) IconButton(onClick = { onChange("") }) { Icon(Icons.Default.Clear, "Очистить") }
-            },
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            shape = RoundedCornerShape(14.dp),
-        )
+        OrbitSearch(value, onChange, placeholder)
         Text(
             if (help) "Скрыть подсказку" else "Как искать точнее?", fontSize = 12.sp,
             color = MaterialTheme.colorScheme.primary,

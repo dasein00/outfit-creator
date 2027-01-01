@@ -1,12 +1,19 @@
 package com.dasein.poryadok.ui.common
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Size
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
@@ -21,9 +28,9 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.graphics.drawscope.clipRect
-import androidx.compose.ui.graphics.drawscope.withTransform
-import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalFocusManager
@@ -32,7 +39,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlin.math.sin
 
 @Composable
 internal fun Modifier.edgeLight(strength: () -> Float): Modifier {
@@ -85,72 +91,82 @@ internal fun LaunchGlow() {
     if (animated && glow.value > 0f) Spacer(Modifier.fillMaxSize().edgeLight { glow.value })
 }
 
-// Taper the departing field towards the magnifier without resizing the row or its hit targets.
-private fun Modifier.funnel(fraction: Float) = drawWithContent {
-    if (fraction <= 0f || fraction >= 1f) drawContent()
-    else {
-        val width = size.width / 12
-        val bend = sin(Math.PI * fraction).toFloat()
-        repeat(12) { i ->
-            withTransform({
-                scale(1f, 1f - .54f * bend * (1f - i / 12f), center)
-            }) {
-                clipRect(i * width, 0f, (i + 1) * width + .5f, size.height) {
-                    this@drawWithContent.drawContent()
-                }
-            }
-        }
-    }
-}
-
 @Composable
-internal fun OrbitSearch(value: String, onChange: (String) -> Unit, label: String, count: Int, models: Boolean = false) {
+internal fun OrbitSearch(
+    value: String, onChange: (String) -> Unit, label: String, count: Int? = null,
+    models: Boolean = false, autoOpen: Boolean = false,
+) {
     var open by rememberSaveable { mutableStateOf(value.isNotEmpty()) }
+    var start by rememberSaveable { mutableStateOf(autoOpen) }
     val motion = LocalMotion.current
+    val scheme = MaterialTheme.colorScheme
     val focus = remember { FocusRequester() }
     val manager = LocalFocusManager.current
     val reveal by animateFloatAsState(if (open) 1f else 0f,
-        if (motion) Motion.ease(if (open) Motion.Control else Motion.Quick) else snap(), label = "search")
+        if (motion) Motion.ease(if (open) 320 else 220) else snap(), label = "search")
     fun close() { manager.clearFocus(); open = false; onChange("") }
-    BackHandler(open) { close() }
-    var focusOnOpen by remember { mutableStateOf(false) }
-    fun expand() { focusOnOpen = true; open = true }
-    LaunchedEffect(open) { if (open && focusOnOpen) { focus.requestFocus(); focusOnOpen = false } }
-    LaunchedEffect(value) { if (value.isNotEmpty()) open = true }
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(48.dp).clip(CircleShape).clickable { if (open) close() else expand() },
-            contentAlignment = Alignment.Center) {
-            val blur = if (motion) 3f * sin(Math.PI * reveal).toFloat().coerceAtLeast(0f) else 0f
-            Box(Modifier.graphicsLayer { rotationZ = 90f * reveal }.blur(blur.dp)) {
-                Icon(if (reveal < .5f) Icons.Default.Search else Icons.Default.Close,
-                    if (open) "Закрыть поиск" else label)
-            }
+    BackHandler(open && !autoOpen) { close() }
+    LaunchedEffect(value, start) {
+        if (start || value.isNotEmpty()) open = true
+        start = false
+    }
+    LaunchedEffect(open) {
+        if (open) {
+            withFrameNanos { }
+            focus.requestFocus()
         }
-        Box(Modifier.weight(1f).heightIn(min = 54.dp), contentAlignment = Alignment.CenterStart) {
-            if (open || reveal > 0f) {
-                OutlinedTextField(value, onChange, Modifier.fillMaxWidth().focusRequester(focus).graphicsLayer {
-                    transformOrigin = TransformOrigin(0f,.5f)
-                    scaleX = .04f + .96f * reveal
-                    scaleY = .2f + .8f * reveal * reveal
-                    translationY = -9.dp.toPx() * sin(Math.PI * reveal).toFloat()
-                    translationX = -24.dp.toPx() * (1f - reveal)
-                    alpha = (reveal * 2f).coerceAtMost(1f)
-                }.funnel(if (open) 1f else reveal).graphicsLayer(), enabled = open, singleLine = true, placeholder = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    shape = RoundedCornerShape(18.dp))
+    }
+    Row(Modifier.fillMaxWidth().heightIn(min = 54.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.weight(1f).heightIn(min = 48.dp).drawBehind {
+            val r = size.height / 2
+            val width = size.height + (size.width - size.height) * reveal
+            drawRoundRect(scheme.onSurface, size = Size(width, size.height), cornerRadius = CornerRadius(r))
+        }, verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(48.dp).clip(CircleShape).clickable { if (open) close() else open = true },
+                contentAlignment = Alignment.Center) {
+                Icon(Icons.Default.Search, if (open) "Закрыть поиск" else label, tint = scheme.surface)
             }
-            if (!open && reveal < .2f) {
-                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { expand() }
-                    .graphicsLayer { alpha = 1f - reveal }, verticalAlignment = Alignment.CenterVertically) {
-                    val shift by animateFloatAsState(if (models) 1f else 0f, if (motion) Motion.ease(Motion.Control) else snap(), label = "prefix")
-                    Box(Modifier.fillMaxWidth()) {
-                        if (shift > 0f) Text("3D", Modifier.graphicsLayer { alpha = shift }, color = MaterialTheme.colorScheme.primary)
-                        Text(label, Modifier.padding(end = 34.dp).graphicsLayer {
-                            translationX = 29.dp.toPx() * shift
-                        }, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (open || reveal > 0f) {
+                Box(Modifier.weight(1f).padding(end = 4.dp, top = 4.dp, bottom = 4.dp)
+                    .drawWithContent {
+                        if (reveal >= 1f) drawContent()
+                        else {
+                            val width = ((size.width + 4.dp.toPx()) * reveal - 4.dp.toPx()).coerceAtLeast(0f)
+                            val radius = minOf(width, size.height) / 2
+                            if (width > 0f) clipPath(Path().apply {
+                                addRoundRect(RoundRect(0f, 0f, width, size.height, CornerRadius(radius)))
+                            }) { this@drawWithContent.drawContent() }
+                        }
+                    }) {
+                    Row(Modifier.fillMaxWidth().clip(CircleShape).background(scheme.surface).heightIn(min = 40.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        BasicTextField(value, onChange, Modifier.weight(1f).padding(horizontal = 12.dp)
+                            .focusRequester(focus), singleLine = true, enabled = open,
+                            textStyle = MaterialTheme.typography.bodyMedium.copy(color = scheme.onSurface),
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                            cursorBrush = SolidColor(scheme.primary),
+                            decorationBox = { input ->
+                                Box(contentAlignment = Alignment.CenterStart) {
+                                    if (value.isEmpty()) Text(label, color = scheme.onSurfaceVariant,
+                                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    input()
+                                }
+                            })
+                        Box(Modifier.size(40.dp).clip(CircleShape).clickable {
+                            if (value.isNotEmpty()) onChange("") else close()
+                        }, contentAlignment = Alignment.Center) {
+                            Icon(Icons.Default.Close, if (value.isNotEmpty()) "Очистить" else "Закрыть поиск",
+                                Modifier.size(18.dp), tint = scheme.onSurface)
+                        }
                     }
+                }
+            } else {
+                Box(Modifier.weight(1f).heightIn(min = 48.dp).clickable { open = true }.padding(start = 10.dp),
+                    contentAlignment = Alignment.CenterStart) {
+                    Text(if (models) "3D · $label" else label, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
-        Box(Modifier.padding(horizontal = 8.dp)) { ResultCount(count) }
+        if (count != null) Box(Modifier.padding(horizontal = 8.dp)) { ResultCount(count) }
     }
 }

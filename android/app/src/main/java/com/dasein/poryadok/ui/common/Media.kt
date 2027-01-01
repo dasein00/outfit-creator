@@ -49,6 +49,20 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 /** Картинки, GIF и видео, которые пользователь прикрепляет к заметкам и упражнениям. */
+internal fun copyVideo(input: java.io.InputStream, output: java.io.OutputStream, total: Long, progress: (Int) -> Unit) {
+    val buffer = ByteArray(128 * 1024)
+    var bytes = 0L
+    var last = -1
+    while (true) {
+        val n = input.read(buffer)
+        if (n < 0) break
+        output.write(buffer, 0, n)
+        bytes += n
+        val percent = (bytes * 100.0 / total).toInt().coerceIn(0, 99)
+        if (last != percent) { progress(percent); last = percent }
+    }
+}
+
 object Media {
     val VIDEO_EXT = setOf("mp4", "m4v", "webm", "3gp", "3g2", "mkv", "mov", "avi", "mpg", "mpeg", "ts", "mts", "m2ts", "wmv", "flv", "ogv")
     fun isVideo(path: String) = path.substringAfterLast('.', "").lowercase() in VIDEO_EXT
@@ -77,12 +91,29 @@ object Media {
     }
 
     /** Копирует файл как есть (без пережатия — GIF остаётся анимированным) в папку приложения. */
-    suspend fun importRaw(ctx: Context, uri: Uri, dir: String): String? = withContext(Dispatchers.IO) {
+    suspend fun importRaw(ctx: Context, uri: Uri, dir: String, progress: ((Int) -> Unit)? = null): String? = withContext(Dispatchers.IO) {
         runCatching {
             val ext = extensionOf(ctx, uri)
             val folder = File(ctx.filesDir, dir).apply { mkdirs() }
             val f = File(folder, "m_${System.currentTimeMillis()}.$ext")
-            ctx.contentResolver.openInputStream(uri)?.use { input -> f.outputStream().use { input.copyTo(it) } } ?: return@runCatching null
+            val resolver = ctx.contentResolver
+            val total = if (progress == null) null else runCatching {
+                resolver.query(uri, arrayOf(android.provider.OpenableColumns.SIZE), null, null, null)?.use {
+                    if (it.moveToFirst() && !it.isNull(0)) it.getLong(0).takeIf { n -> n > 0 } else null
+                }
+            }.getOrNull()
+            try {
+                resolver.openInputStream(uri)?.use { input ->
+                    f.outputStream().use { output ->
+                        if (total == null || progress == null) input.copyTo(output)
+                        else copyVideo(input, output, total, progress)
+                    }
+                } ?: return@runCatching null
+                if (f.length() == 0L) { f.delete(); return@runCatching null }
+            } catch (e: Exception) {
+                f.delete()
+                throw e
+            }
             f.absolutePath
         }.getOrNull()
     }
@@ -124,17 +155,32 @@ fun VideoAddButtons(dir: String, galleryLabel: String = "+ Видео из га�
             }
         }
     }
-    fun take(uri: Uri?) {
-        if (uri == null) return
+    var percent by remember { mutableStateOf<Int?>(null) }
+    var fromGallery by remember { mutableStateOf<Boolean?>(null) }
+    val motion = LocalMotion.current
+    fun take(uri: Uri?, gallerySource: Boolean) {
+        if (uri == null || busy != null) return
+        fromGallery = gallerySource
+        percent = null
+        busy = "Копирую…"
         io {
             if (!Media.isVideoUri(ctx, uri)) {
-                withContext(Dispatchers.Main) { android.widget.Toast.makeText(ctx, "Это не видео. Подходят mp4, mov, 3gp, webm, mkv, avi", android.widget.Toast.LENGTH_LONG).show() }
+                withContext(Dispatchers.Main) {
+                    fromGallery = null
+                    busy = null
+                    android.widget.Toast.makeText(ctx, "Это не видео. Подходят mp4, mov, 3gp, webm, mkv, avi", android.widget.Toast.LENGTH_LONG).show()
+                }
                 return@io
             }
-            withContext(Dispatchers.Main) { busy = "Копирую видео…" }
             // Ролик копируется в память приложения целиком: если удалить оригинал в галерее, видео останется.
-            val path = Media.importRaw(ctx, uri, dir)?.takeIf { File(it).length() > 0 }
+            val path = Media.importRaw(ctx, uri, dir) { percent = it }
+            if (path != null && motion) {
+                percent = 100
+                kotlinx.coroutines.delay(390)
+            }
             withContext(Dispatchers.Main) {
+                percent = null
+                fromGallery = null
                 busy = null
                 if (path == null) android.widget.Toast.makeText(ctx, "Не удалось добавить видео", android.widget.Toast.LENGTH_SHORT).show()
                 else editing = path
@@ -146,22 +192,24 @@ fun VideoAddButtons(dir: String, galleryLabel: String = "+ Видео из га�
             editing = null; finish(path, e)
         }
     }
-    val gallery = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { take(it) }
-    val files = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { take(it) }
-    busy?.let { msg ->
-        androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 6.dp)) {
-            androidx.compose.material3.CircularProgressIndicator(Modifier.padding(end = 10.dp).size(20.dp), strokeWidth = 2.dp)
-            Text(msg, fontSize = 13.sp)
-        }
+    val gallery = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { take(it, true) }
+    val files = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { take(it, false) }
+    val copying = fromGallery != null
+    if (busy != null && !copying) {
+        VideoTransfer(busy.orEmpty(), null, Modifier.fillMaxWidth())
         return
     }
     androidx.compose.foundation.layout.Row {
-        com.dasein.poryadok.ui.common.OutlinedButton(
+        if (fromGallery == true) VideoTransfer(busy.orEmpty(), percent, Modifier.weight(1f))
+        else com.dasein.poryadok.ui.common.OutlinedButton(
+            enabled = !copying,
             onClick = { gallery.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly)) },
             modifier = Modifier.weight(1f),
         ) { Text(btnLabel(galleryLabel), maxLines = 1) }
         androidx.compose.foundation.layout.Spacer(Modifier.padding(4.dp))
-        com.dasein.poryadok.ui.common.OutlinedButton(
+        if (fromGallery == false) VideoTransfer(busy.orEmpty(), percent, Modifier.weight(1f))
+        else com.dasein.poryadok.ui.common.OutlinedButton(
+            enabled = !copying,
             onClick = { files.launch(arrayOf("video/*", "application/mp4", "application/octet-stream", "*/*")) },
             modifier = Modifier.weight(1f),
         ) { Text(btnLabel(filesLabel), maxLines = 1) }

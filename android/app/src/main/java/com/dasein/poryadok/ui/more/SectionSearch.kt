@@ -54,7 +54,7 @@ object SectionIndex {
         val craft = "Рукоделие"
         buildList {
             add(Dest("Главное", Routes.TODAY, "d01/00", keys = "главная сегодня домой"))
-            add(Dest("Настроить главное", com.dasein.poryadok.ui.today.HOME_EDIT, "ui:sliders", "Главное", "плашки порядок главная страница"))
+            add(Dest("Настроить главное", com.dasein.poryadok.ui.today.HOME_EDIT, "ui:homeOrder", "Главное", "плашки порядок главная страница"))
             add(Dest("Рецепты", Routes.RECIPES, "d12/00", keys = "кулинария блюда еда готовить"))
             add(Dest("Здоровье", Routes.HEALTH_HUB, "d01/02", keys = "самочувствие"))
             add(Dest("График", Routes.PLAN, "d01/01", keys = "план расписание"))
@@ -186,13 +186,7 @@ fun SectionSearchBar(nav: NavHostController, modifier: Modifier = Modifier) {
     var q by remember { mutableStateOf("") }
     val found = remember(q) { SectionIndex.search(ctx, q) }
     Column(modifier.fillMaxWidth()) {
-        OutlinedTextField(
-            q, { q = it }, singleLine = true, shape = RoundedCornerShape(16.dp),
-            placeholder = { Text(btnLabel("Найти раздел: счета, сон, словарь…")) },
-            leadingIcon = { Icon(Icons.Default.Search, null) },
-            trailingIcon = { if (q.isNotEmpty()) IconButton(onClick = { q = "" }) { Icon(Icons.Default.Close, "Очистить") } },
-            modifier = Modifier.fillMaxWidth(),
-        )
+        com.dasein.poryadok.ui.common.OrbitSearch(q, { q = it }, btnLabel("Найти раздел: счета, сон, словарь…"))
         AnimatedVisibility(q.isNotBlank()) {
             Column(Modifier.fillMaxWidth().padding(top = 4.dp)) {
                 if (found.isEmpty()) Text(btnLabel("Такого раздела нет"), color = extra.dim, fontSize = 13.sp, modifier = Modifier.padding(8.dp))

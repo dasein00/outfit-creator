@@ -406,7 +406,6 @@ fun SearchScreen(nav: NavHostController) {
     val dao = Graph.dao
     val extra = LocalExtra.current
     var q by remember { mutableStateOf("") }
-    val focus = remember { FocusRequester() }
     val tasks by observe(emptyList()) { dao.tasks() }
     val pages by observe(emptyList()) { Graph.pages.pages() }
     val pageText by observe(emptyList()) { Graph.pages.textBlocks() }
@@ -416,15 +415,7 @@ fun SearchScreen(nav: NavHostController) {
     val tops by observe(emptyList()) { dao.topItems() }
     Screen(title = "Поиск", onBack = { nav.popBackStack() }) { pad ->
         Column(Modifier.padding(pad).padding(horizontal = 16.dp)) {
-            OutlinedTextField(
-                q, { q = it }, placeholder = { Text(btnLabel("Раздел, задача, заметка, операция…")) }, singleLine = true,
-                modifier = Modifier.fillMaxWidth().focusRequester(focus), shape = RoundedCornerShape(14.dp),
-            )
-            // Запрашиваем фокус в том же содержимом Scaffold, где уже размещено поле.
-            LaunchedEffect(focus) {
-                androidx.compose.runtime.withFrameNanos { }
-                focus.requestFocus()
-            }
+            com.dasein.poryadok.ui.common.OrbitSearch(q, { q = it }, btnLabel("Раздел, задача, заметка, операция…"), autoOpen = true)
             val ctx = androidx.compose.ui.platform.LocalContext.current
             val sections = remember(q) { SectionIndex.search(ctx, q, limit = if (q.length < 2) 12 else 6) }
             if (q.isBlank()) {

@@ -226,6 +226,7 @@ fun RecipeDraftsTab(nav: androidx.navigation.NavHostController) {
             com.dasein.poryadok.ui.common.Tile(Modifier.padding(top = 8.dp), onClick = { nav.navigate(com.dasein.poryadok.ui.Routes.recipeDraft(d.id)) }) {
                 androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                     RecipeThumb(d.recipe, 48.dp)
+                    if (d.id == running || d.ai == 2) com.dasein.poryadok.ui.common.WritingBars()
                     androidx.compose.foundation.layout.Column(Modifier.weight(1f).padding(start = 10.dp)) {
                         com.dasein.poryadok.ui.common.Text(d.title, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, maxLines = 2)
                         val status = when {

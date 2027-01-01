@@ -449,9 +449,11 @@ private fun HomeButtons(nav: NavHostController, onAdd: () -> Unit) {
         com.dasein.poryadok.ui.SidebarButton()
         IconButton(onClick = { nav.navigate(Routes.TASKS) }) { Icon(Icons.Default.Add, "Новая задача", tint = MaterialTheme.colorScheme.primary) }
         IconButton(onClick = { com.dasein.poryadok.data.UiTexts.setEditorMode(!editor) }) {
-            Icon(Icons.Default.Edit, "Режим редактора", tint = if (editor) MaterialTheme.colorScheme.primary else extra.dim)
+            com.dasein.poryadok.ui.common.EclipseSymbol("ui:creative", Modifier.size(24.dp), label = "Режим редактора", tint = if (editor) MaterialTheme.colorScheme.primary else extra.dim)
         }
-        IconAction("ui:sliders", "Настроить главное") { nav.navigate(HOME_EDIT) }
+        IconButton(onClick = { nav.navigate(HOME_EDIT) }) {
+            com.dasein.poryadok.ui.common.EclipseSymbol("ui:homeOrder", Modifier.size(24.dp), label = "Настроить главное")
+        }
         IconAction(Ic.search, "Поиск") { nav.navigate(Routes.SEARCH) }
         IconAction(Ic.settings, "Настройки") { nav.navigate(Routes.SETTINGS) }
     }
