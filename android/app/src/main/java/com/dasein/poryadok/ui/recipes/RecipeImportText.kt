@@ -28,6 +28,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.dasein.poryadok.Graph
 import com.dasein.poryadok.data.FoodProduct
+import com.dasein.poryadok.data.IngredientCatalog
+import com.dasein.poryadok.data.Kitchen.atlasIcon
+import com.dasein.poryadok.logic.IngredientIcons
+import com.dasein.poryadok.logic.Fridge
 import com.dasein.poryadok.data.RecipeIngredient
 import com.dasein.poryadok.data.toIngr
 import com.dasein.poryadok.logic.Cooking
@@ -36,20 +40,37 @@ import com.dasein.poryadok.ui.common.TextInput
 import com.dasein.poryadok.ui.theme.LocalExtra
 import kotlinx.coroutines.launch
 
-/** Продукт из базы для ингредиента по названию: точное совпадение, потом по корню первого слова. */
+// Keep percentages, brands and varieties distinct. Only inflect whole words.
+private val numbers = Regex("[0-9]+(?:[.,][0-9]+)?")
+private fun quantities(label: String) = numbers.findAll(label).map { it.value.replace(',', '.') }.toList()
+private val ending = Regex("(ого|ому|ыми|ами|ая|ой|ую|ые|ый|ое|ых|ом|ов|ей|[аоыяиу])$")
+private fun terms(name: String) = Fridge.norm(name).split(' ').filter { it.isNotBlank() }.map {
+    it.replace(ending, "").takeIf { stem -> stem.length >= 3 } ?: it
+}.sorted()
+
 internal fun matchProduct(name: String, products: List<FoodProduct>): FoodProduct? {
-    fun n(s: String) = s.lowercase().replace('ё', 'е').trim()
-    val q = n(name)
-    products.firstOrNull { n(it.name) == q }?.let { return it }
-    val words = q.split(' ', ',', '(').filter { it.length >= 3 }
-    if (words.isEmpty()) return null
-    val stem = words.first().take(maxOf(3, words.first().length - 2))
-    val cand = products.filter { p -> n(p.name).split(' ', ',').any { it.startsWith(stem) } }
-    // Чем больше слов совпало и чем короче название продукта, тем лучше.
-    return cand.maxByOrNull { p ->
-        val pn = n(p.name)
-        words.count { w -> pn.contains(w.take(maxOf(3, w.length - 2))) } * 10 - pn.length / 10
+    val label = IngredientCatalog.correct(name)
+    val query = Fridge.norm(label)
+    if (query.isBlank()) return null
+    val icon = IngredientIcons.find(label)
+    val exact = products.filter { Fridge.norm(it.name) == query }
+    exact.firstOrNull { it.atlasIcon() != null }?.let { return it }
+    // A shared illustration alone cannot distinguish e.g. 10% and 20% cream.
+    if (icon != null) {
+        val requested = quantities(query)
+        products.firstOrNull {
+            it.atlasIcon() == icon && (requested.isEmpty() || quantities(it.name).containsAll(requested)) &&
+                (it.name == IngredientIcons.products[icon] || it.seedKey?.startsWith("astra:") == true)
+        }?.let { return it }
     }
+    val words = terms(query)
+    var plain = exact.firstOrNull()
+    for (product in products) {
+        if (product.name.count { it == ' ' } + 1 != words.size || terms(product.name) != words) continue
+        if (product.atlasIcon() != null) return product
+        if (plain == null) plain = product
+    }
+    return plain
 }
 
 /** Вес «штуки», если продукта нет в базе: яйцо, луковица, зубчик… */
@@ -71,10 +92,14 @@ internal fun mentionedExtra(text: String, found: List<RecipeText.Ingredient>, pr
     val tokens = RecipeText.tokens(text)
     val have = found.flatMap { RecipeText.keyWords(it.name) }.toMutableSet()
     val out = ArrayList<RecipeText.Ingredient>()
-    products.sortedBy { it.name.length }.forEach { p ->
+    products.partition { it.atlasIcon() != null }.let { (art, plain) ->
+        art.sortedBy { it.name.length } + plain.sortedBy { it.name.length }
+    }.forEach { p ->
         val words = RecipeText.keyWords(p.name.substringBefore(" ("))
         // A shared word such as «масло» should not suggest every variety in the catalog.
-        if (p.seedKey?.startsWith("usda:") == true && !words.all { RecipeText.mentions(tokens, it) }) return@forEach
+        if (p.seedKey?.startsWith("astra:") == true &&
+            !RecipeText.tokens(p.name).all { RecipeText.mentions(tokens, it) }) return@forEach
+        if (!words.all { RecipeText.mentions(tokens, it) }) return@forEach
         val hit = words.firstOrNull { w -> RecipeText.mentions(tokens, w) } ?: return@forEach
         if (have.any { h -> h.startsWith(hit.take(maxOf(3, hit.length - 1))) || hit.startsWith(h.take(maxOf(3, h.length - 1))) }) return@forEach
         have += hit
@@ -88,14 +113,15 @@ internal suspend fun ingredientsFrom(parsed: RecipeText.Parsed, text: String = "
     val products = Graph.extra.productsNow()
     val all = parsed.ingredients + if (text.isNotBlank()) mentionedExtra(text, parsed.ingredients, products) else emptyList()
     return all.mapIndexed { i, ing ->
-        val p = matchProduct(ing.name, products)
+        val label = IngredientCatalog.correct(ing.name)
+        val p = matchProduct(label, products)
         val per = when {
             ing.gramsPerUnit > 0 -> ing.gramsPerUnit
             (p?.gramsPerUnit ?: 0.0) > 0 -> p!!.gramsPerUnit
             else -> pieceGrams(ing.name)
         }
         RecipeIngredient(
-            recipeId = 0, pos = i, productId = p?.id, name = ing.name, amount = ing.amount, unit = ing.unit,
+            recipeId = 0, pos = i, productId = p?.id, name = p?.name ?: label, amount = ing.amount, unit = ing.unit,
             grams = Cooking.grams(ing.amount, ing.unit, per),
             kcal100 = p?.kcal ?: 0.0, protein100 = p?.protein ?: 0.0, fat100 = p?.fat ?: 0.0, carbs100 = p?.carbs ?: 0.0,
             fiber100 = p?.fiber ?: 0.0, shopCategory = p?.category ?: "Другое",

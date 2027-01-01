@@ -119,7 +119,10 @@ internal fun ShoppingList(items: List<ShoppingItem>?, modifier: Modifier,
     val bump = remember { Animatable(1f) }
     var basket by remember { mutableStateOf(Offset.Zero) }
     var origin by remember { mutableStateOf(Offset.Zero) }
-    val list = items.orEmpty()
+    // Store the purchase immediately, but keep the row in place until the tick is visible.
+    val list = if (flights.isEmpty()) items.orEmpty() else items.orEmpty().map { row ->
+        if (row.bought && flights.any { it.item.id == row.id }) row.copy(bought = false) else row
+    }.sortedWith(compareBy({ it.bought }, { it.category }, { it.name }))
     val bought = list.filter { it.bought }
     fun toggle(item: ShoppingItem, source: Offset) {
         val old = flights.firstOrNull { it.item.id == item.id }
@@ -127,11 +130,11 @@ internal fun ShoppingList(items: List<ShoppingItem>?, modifier: Modifier,
             if (!item.bought) return
             flights.remove(old)
         }
-        if (motion && !item.bought && basket != Offset.Zero) {
+        if (motion && !item.bought) {
             val f = Flight(item, source - origin, basket - origin)
             flights.add(f)
             scope.launch {
-                f.progress.animateTo(1f, tween(490, easing = CubicBezierEasing(.24f,.08f,.52f,1f)))
+                f.progress.animateTo(1f, tween(1050, easing = LinearEasing))
                 if (flights.remove(f)) {
                     bump.snapTo(.86f)
                     bump.animateTo(1f, spring(dampingRatio = .42f, stiffness = 520f))
@@ -211,7 +214,7 @@ internal fun ShoppingList(items: List<ShoppingItem>?, modifier: Modifier,
                                             if (s.fromMenu) "Из меню" else s.note.takeIf { it.isNotBlank() }).joinToString(" · ")
                                         if (info.isNotBlank()) Text(info,color=extra.dim,fontSize=12.sp,maxLines=2)
                                     }
-                                    CheckDot(s.bought,extra.ok,{toggle(s,center)},24.dp)
+                                    CartDot(s.bought, extra.ok, flights.firstOrNull { it.item.id == s.id }?.progress)
                                 }
                                 IconAction(Ic.sliders,"Изменить ${s.name}"){ onEdit(s) }
                             }
@@ -225,14 +228,14 @@ internal fun ShoppingList(items: List<ShoppingItem>?, modifier: Modifier,
         flights.forEach { f ->
             key(f) {
                 GroceryArt(f.item.name,Modifier.size(52.dp).graphicsLayer {
-                    val t=f.progress.value
+                    val t=((f.progress.value - .44f) / .52f).coerceIn(0f,1f)
                     val arc=4*t*(1-t)
                     translationX=f.start.x+(f.end.x-f.start.x)*t+arc*42.dp.toPx()-size.width/2
                     translationY=f.start.y+(f.end.y-f.start.y)*t-arc*86.dp.toPx()-size.height/2
                     rotationZ=arc*24f-12f*t
                     scaleX=1f+arc*.42f-.50f*t
                     scaleY=scaleX
-                    alpha=((1f-t)*10).coerceIn(0f,1f)
+                    alpha=if (t == 0f || f.end == Offset.Zero) 0f else ((1f-t)*10).coerceIn(0f,1f)
                 }, products.iconFor(f.item.name))
             }
         }

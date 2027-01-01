@@ -121,7 +121,7 @@ object Kitchen {
     fun legacyShelf(name: String, category: String): Int =
         shelf(name, category).takeIf { it >= CABINET } ?: 3
 
-    private fun FoodProduct.atlasIcon() =
+    internal fun FoodProduct.atlasIcon() =
         seedKey?.takeIf { it.startsWith("astra:") }?.let { "dish/ingredients/" + it.substringAfter(':') }
             ?: icon?.takeIf { it in IngredientIcons.products } ?: IngredientIcons.find(name)
 
@@ -156,7 +156,7 @@ object Kitchen {
         val db = Graph.extra
         val products = db.productsNow()
         val old = products.firstOrNull { it.id == product.id }
-        val name = product.name.trim()
+        val name = IngredientCatalog.correct(product.name.trim())
         if (name.isBlank() || products.any { it.id != product.id && Fridge.norm(it.name) == Fridge.norm(name) })
             return@withTransaction null
         val saved = product.copy(name = name)

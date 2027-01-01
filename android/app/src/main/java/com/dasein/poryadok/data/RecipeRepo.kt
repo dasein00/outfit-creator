@@ -68,6 +68,7 @@ object RecipeRepo {
             if (additions.isNotEmpty()) x.putProducts(additions)
             val illustrated = IngredientCatalog.missingIllustrated(saved + ids.values + additions)
             if (illustrated.isNotEmpty()) x.putProducts(illustrated)
+            IngredientCatalog.repair(x, x.productsNow())
         }
         // Иллюстрации для встроенных рецептов, добавленных до их появления.
         val images = seed.recipes.associate { it.key to it.image }
@@ -120,7 +121,7 @@ object RecipeRepo {
         Graph.extraDb.withTransaction {
             id = x.upsertRecipe(if (r.createdAt == 0L) r.copy(createdAt = System.currentTimeMillis()) else r).let { if (r.id != 0L) r.id else it }
             x.deleteIngredientsOf(id)
-            x.insertIngredients(ingredients.mapIndexed { i, ing -> ing.copy(id = 0, recipeId = id, pos = i) })
+            x.insertIngredients(ingredients.mapIndexed { i, ing -> ing.copy(id = 0, recipeId = id, pos = i, name = IngredientCatalog.correct(ing.name)) })
             x.deleteStepsOf(id)
             x.insertSteps(steps.filter { it.isNotBlank() }.mapIndexed { i, t -> RecipeStep(recipeId = id, pos = i, text = t.trim()) })
             val m = macros(ingredients, r)

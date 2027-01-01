@@ -8,6 +8,52 @@ import com.dasein.poryadok.logic.IngredientIcons
  * https://fdc.nal.usda.gov/download-datasets/ — values per 100 g, keyed by FDC ID.
  */
 internal object IngredientCatalog {
+    private val spaces = Regex("\\s+")
+    fun correct(name: String): String = when (Fridge.norm(name).trimEnd('.', ',', '!', ':').replace(spaces, " ")) {
+        "пикинская капуста", "капуста пикинская" -> "Капуста пекинская"
+        "риккота", "риккотта", "рикота" -> "Рикотта"
+        "сыр риккота", "сыр риккотта", "сыр рикота" -> "Рикотта"
+        "я еще добавила мятый картофель", "я добавила мятый картофель", "мятый картофель" -> "Картофельное пюре"
+        else -> name
+    }
+
+    // Only merge redundant cards. Preserve distinct photos, weights and nutrition.
+    suspend fun repair(db: ExtraDao, saved: List<FoodProduct>) {
+        val replacements = mutableMapOf<Long, Long>()
+        val renamed = mutableMapOf<Long, String>()
+        val names = saved.associateBy { Fridge.norm(it.name) }.toMutableMap()
+        for (old in saved) {
+            val label = correct(old.name)
+            if (label == old.name) continue
+            val key = Fridge.norm(label)
+            val target = names[key]
+            val empty = old.icon == null && old.gramsPerUnit == 0.0 && old.kcal == 0.0 &&
+                old.protein == 0.0 && old.fat == 0.0 && old.carbs == 0.0 && old.fiber == 0.0
+            if (target != null && old.seedKey == null && (empty ||
+                    old.copy(id = target.id, name = label, custom = target.custom, seedKey = target.seedKey) == target)) {
+                replacements[old.id] = target.id
+            } else {
+                var unique = label
+                var suffix = 1
+                while (Fridge.norm(unique) in names) unique = "$label (свой ${suffix++})"
+                val fixed = old.copy(name = unique)
+                db.upsertProduct(fixed)
+                renamed[old.id] = unique
+                names[Fridge.norm(unique)] = fixed
+            }
+        }
+        val updates = db.ingredientsNow().mapNotNull { row ->
+            val clean = correct(row.name)
+            val label = if (clean != row.name) renamed[row.productId] ?: clean else clean
+            val id = replacements[row.productId] ?: if (label != row.name) names[Fridge.norm(label)]?.id else row.productId
+            if (label == row.name && id == row.productId) null else row.copy(name = label, productId = id)
+        }
+        if (updates.isNotEmpty()) db.putIngredients(updates)
+        saved.filter { it.id in replacements }.forEach { db.deleteProduct(it) }
+        db.shoppingNow().forEach { if (correct(it.name) != it.name) db.upsertShopping(it.copy(name = correct(it.name))) }
+        db.stockNow().forEach { if (correct(it.name) != it.name) db.upsertStock(it.copy(name = correct(it.name))) }
+    }
+
     /** Run after the recipe and USDA seeds. Keep edited names, photos and nutritional values. */
     fun missingIllustrated(saved: Collection<FoodProduct>): List<FoodProduct> {
         val represented = saved.mapNotNullTo(hashSetOf()) { IngredientIcons.find(it.name) }
