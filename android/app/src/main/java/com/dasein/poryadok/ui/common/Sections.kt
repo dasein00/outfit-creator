@@ -2,6 +2,9 @@ package com.dasein.poryadok.ui.common
 
 import android.content.Context
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
@@ -30,7 +33,10 @@ object Sections {
     val version = mutableIntStateOf(0)
 
     fun name(ctx: Context, key: String, def: String): String = UiState.str(ctx, "sec_name_$key", "").ifBlank { def }
-    fun icon(ctx: Context, key: String, def: String): String = UiState.str(ctx, "sec_icon_$key", "").ifBlank { def }
+    fun icon(ctx: Context, key: String, def: String): String {
+        val saved = UiState.str(ctx, "sec_icon_$key", "")
+        return if (saved.isBlank() || (def == "sport/19" && saved == "d08/04")) def else saved
+    }
 
     fun save(ctx: Context, key: String, name: String, icon: String) {
         UiState.setStr(ctx, "sec_name_$key", name.trim())
@@ -78,6 +84,21 @@ fun SectionEditDialog(key: String, defName: String, defIcon: String, onMove: (()
                     }
                     HGap(12.dp)
                     Column(Modifier.weight(1f)) { TextInput(name, { name = it.take(24) }, "Название") }
+                }
+                if (defIcon == "d08/09") {
+                    Text("Значок тренировки", Modifier.padding(top = 12.dp, bottom = 6.dp))
+                    Row(Modifier.fillMaxWidth()) {
+                        listOf("d08/09", "fit/arms", "fit/lift", "fit/lunge", "fit/phone").forEachIndexed { index, key ->
+                            val active = icon == key
+                            val tint = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                            Box(Modifier.weight(1f).height(48.dp).clip(RoundedCornerShape(14.dp))
+                                .background(tint.copy(alpha = if (active) .18f else .04f))
+                                .clickable { icon = key }, contentAlignment = Alignment.Center) {
+                                EclipseSymbol(key, Modifier.size(32.dp), tint,
+                                    listOf("Сердце", "Две гантели", "Подъём", "Выпад", "Телефон")[index])
+                            }
+                        }
+                    }
                 }
                 OutlinedButton(onClick = { pick = true }, modifier = Modifier.padding(top = 10.dp)) { Text(btnLabel("Выбрать иконку из базы")) }
                 // Переместить плитку раздела пальцем (в «Все разделы»).

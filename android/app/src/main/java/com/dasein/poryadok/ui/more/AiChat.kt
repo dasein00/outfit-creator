@@ -1,6 +1,7 @@
 package com.dasein.poryadok.ui.more
 
 import android.content.Context
+import com.dasein.poryadok.logic.AiProse
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.media.MediaMetadataRetriever
@@ -122,7 +123,7 @@ object AiChats {
     }
 
     const val SYSTEM = "Ты дружелюбный и толковый ИИ-помощник в приложении DASEIN. Отвечай по-русски, ясно и по делу; " +
-        "если вопрос сложный — по шагам, с короткими абзацами и списками. Если прислали фото — внимательно опиши и разбери, что на нём важно для вопроса. " +
+        "Пиши обычным текстом без разметки Markdown, заголовков с # и выделения звёздочками. Для списка используй •. Если вопрос сложный — по шагам, с короткими абзацами и списками. Если прислали фото — внимательно опиши и разбери, что на нём важно для вопроса. " +
         "Если прислали текст файла — опирайся на него и цитируй нужные места. Если прислали кадры видео и расшифровку речи — " +
         "разбери видео целиком: что происходит, о чём говорят, главные мысли. Не выдумывай факты; если не уверен — так и скажи."
 
@@ -347,13 +348,14 @@ private fun Bubble(m: AiChats.Msg) {
     val ctx = LocalContext.current
     val extra = LocalExtra.current
     val mine = m.role == "user"
+    val shown = remember(mine, m.text) { if (mine) m.text else AiProse.clean(m.text) }
     Box(Modifier.fillMaxWidth(), contentAlignment = if (mine) Alignment.CenterEnd else Alignment.CenterStart) {
         Column(
             Modifier.widthIn(max = 320.dp).clip(RoundedCornerShape(18.dp))
                 .background(if (mine) MaterialTheme.colorScheme.primary.copy(alpha = .16f) else extra.card)
                 .combinedClickable(onClick = {}, onLongClick = {
                     val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                    cm.setPrimaryClip(android.content.ClipData.newPlainText("DASEIN", m.text))
+                    cm.setPrimaryClip(android.content.ClipData.newPlainText("DASEIN", shown))
                     Toast.makeText(ctx, "Текст скопирован", Toast.LENGTH_SHORT).show()
                 })
                 .padding(12.dp),
@@ -369,7 +371,7 @@ private fun Bubble(m: AiChats.Msg) {
                 val glyph = if (f.startsWith("Видео: ") || f.startsWith("🎬")) "ui:v_film" else "ui:document"
                 com.dasein.poryadok.ui.common.GlyphLabel(glyph, f.removePrefix("🎬 ").removePrefix("📄 ").removePrefix("Видео: ").removePrefix("Файл: "), size = 14.dp, fontSize = 12.sp, color = extra.dim)
             }
-            if (m.text.isNotBlank()) SelectionContainer { Text(m.text, fontSize = 15.sp, lineHeight = 21.sp) }
+            if (m.text.isNotBlank()) SelectionContainer { Text(shown, fontSize = 15.sp, lineHeight = 21.sp) }
         }
     }
 }

@@ -1,5 +1,6 @@
 package com.dasein.poryadok.data
 
+import com.dasein.poryadok.logic.Macros
 import com.dasein.poryadok.logic.Fridge
 import com.dasein.poryadok.logic.IngredientIcons
 
@@ -8,6 +9,40 @@ import com.dasein.poryadok.logic.IngredientIcons
  * https://fdc.nal.usda.gov/download-datasets/ — values per 100 g, keyed by FDC ID.
  */
 internal object IngredientCatalog {
+    // Astra 42 / 43, nutrition_import.csv per 100 g. Only seed new cards.
+    private val nutrition = mapOf(
+        "milk_whole_33_6_svetaevo_pack" to Macros(60.0, 3.0, 3.3, 4.7),
+        "milk_25_svetaevo_bottle_pack" to Macros(55.0, 3.0, 2.5, 4.7),
+        "cream_10_svetaevo_pack" to Macros(118.0, 2.6, 10.0, 4.5),
+        "processed_cheeseburger_cheese_svetaevo_pack" to Macros(280.0, 14.0, 23.0, 4.0),
+        "milk_uht_32_svetaevo_pack" to Macros(60.0, 3.0, 3.2, 4.7),
+        "milk_uht_15_svetaevo_pack" to Macros(44.0, 3.0, 1.5, 4.7),
+        "cream_33_svetaevo_pack" to Macros(320.0, 2.2, 33.0, 3.0),
+        "milk_lactose_free_18_svetaevo_pack" to Macros(47.0, 3.0, 1.8, 4.7),
+        "sour_cream_10_svetaevo_pack" to Macros(117.0, 2.8, 10.0, 3.9),
+        "sour_cream_20_svetaevo_pack" to Macros(202.0, 2.5, 20.0, 3.1),
+        "sour_cream_15_svetaevo_pack" to Macros(158.0, 2.6, 15.0, 3.2),
+        "tvorog_9_svetaevo_180g_pack" to Macros(150.0, 15.0, 9.0, 3.0),
+        "tvorog_5_svetaevo_180g_pack" to Macros(120.0, 15.0, 5.0, 3.0),
+        "tvorog_rustic_5_svetaevo_pack" to Macros(115.0, 16.0, 5.0, 1.5),
+        "tvorog_soft_5_svetaevo_pack" to Macros(87.0, 8.0, 5.0, 2.5),
+        "tvorog_soft_05_svetaevo_pack" to Macros(52.0, 8.0, 0.5, 3.8),
+        "tvorog_crumbly_5_svetaevo_pack" to Macros(120.0, 16.0, 5.0, 3.0),
+        "tvorog_crumbly_9_svetaevo_pack" to Macros(160.0, 16.0, 9.0, 3.0),
+        "kefir_25_svetaevo_pack" to Macros(50.0, 3.0, 2.5, 4.0),
+        "ryazhenka_4_svetaevo_pack" to Macros(65.0, 3.0, 4.0, 4.2),
+        "snezhok_25_svetaevo_pack" to Macros(80.0, 2.8, 2.5, 11.2),
+        "baked_milk_4_svetaevo_pack" to Macros(65.0, 3.0, 4.0, 4.7),
+        "condensed_milk_cooked_85_svetaevo_pack" to Macros(320.0, 7.0, 8.5, 54.0),
+        "condensed_milk_85_svetaevo_pack" to Macros(330.0, 7.0, 8.5, 56.0),
+        "cream_20_svetaevo_pack" to Macros(206.0, 2.5, 20.0, 4.0),
+        "butter_825_svetaevo_pack" to Macros(750.0, 0.6, 82.5, 0.8),
+        "yogurt_strawberry_2_svetaevo_pack" to Macros(95.0, 3.2, 2.0, 16.1),
+        "glazed_curd_bar_20_svetaevo_pack" to Macros(382.3, 7.5, 23.1, 36.1),
+        "ice_cream_cone_vanilla_13_svetaevo_pack" to Macros(275.0, 3.9, 14.3, 33.0),
+        "ice_cream_wafer_vanilla_14_svetaevo_pack" to Macros(230.0, 3.5, 14.0, 23.0),
+        "liquid_egg_whites_grovo_pack" to Macros(52.0, 13.0, 0.0, 1.0),
+    )
     private val spaces = Regex("\\s+")
     fun correct(name: String): String = when (Fridge.norm(name).trimEnd('.', ',', '!', ':').replace(spaces, " ")) {
         "пикинская капуста", "капуста пикинская" -> "Капуста пекинская"
@@ -19,6 +54,14 @@ internal object IngredientCatalog {
 
     // Only merge redundant cards. Preserve distinct photos, weights and nutrition.
     suspend fun repair(db: ExtraDao, saved: List<FoodProduct>) {
+        // Fill previously empty Astra cards on upgrade without overwriting edited macros.
+        for (product in saved) {
+            val seed = product.seedKey?.takeIf { it.startsWith("astra:") } ?: continue
+            val m = nutrition[seed.removePrefix("astra:")] ?: continue
+            if (product.kcal == 0.0 && product.protein == 0.0 && product.fat == 0.0 && product.carbs == 0.0) {
+                db.upsertProduct(product.copy(kcal = m.kcal, protein = m.protein, fat = m.fat, carbs = m.carbs))
+            }
+        }
         val replacements = mutableMapOf<Long, Long>()
         val renamed = mutableMapOf<Long, String>()
         val names = saved.associateBy { Fridge.norm(it.name) }.toMutableMap()
@@ -66,7 +109,9 @@ internal object IngredientCatalog {
             val key = "astra:" + icon.substringAfterLast('/')
             if (icon in represented || key in seeds) return@mapNotNull null
             val category = if (name.startsWith("Чебуп")) "Заморозка" else Kitchen.category(name)
-            FoodProduct(seedKey = key, name = name, category = category, icon = icon)
+            val m = nutrition[icon.substringAfterLast('/')]
+            FoodProduct(seedKey = key, name = name, category = category, icon = icon,
+                kcal = m?.kcal ?: 0.0, protein = m?.protein ?: 0.0, fat = m?.fat ?: 0.0, carbs = m?.carbs ?: 0.0)
         }
     }
 
