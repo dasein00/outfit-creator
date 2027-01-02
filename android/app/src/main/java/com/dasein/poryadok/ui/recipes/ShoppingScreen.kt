@@ -116,6 +116,8 @@ internal fun ShoppingList(items: List<ShoppingItem>?, modifier: Modifier,
     var library by remember { mutableStateOf(false) }
     if (library) ProductPickerDialog(onDismiss = { library = false })
     val flights = remember { mutableStateListOf<Flight>() }
+    // The DAO orders purchases alphabetically. Keep recent arrivals visible in the three slots.
+    val recent = remember { mutableStateListOf<Long>() }
     val bump = remember { Animatable(1f) }
     var basket by remember { mutableStateOf(Offset.Zero) }
     var origin by remember { mutableStateOf(Offset.Zero) }
@@ -130,7 +132,12 @@ internal fun ShoppingList(items: List<ShoppingItem>?, modifier: Modifier,
             if (!item.bought) return
             flights.remove(old)
         }
-        if (motion && !item.bought) {
+        recent.remove(item.id)
+        if (!item.bought) {
+            recent.add(item.id)
+            if (recent.size > 3) recent.removeAt(0)
+        }
+        if (motion && !item.bought && basket != Offset.Zero && source != Offset.Zero) {
             val f = Flight(item, source - origin, basket - origin)
             flights.add(f)
             scope.launch {
@@ -147,7 +154,7 @@ internal fun ShoppingList(items: List<ShoppingItem>?, modifier: Modifier,
         Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
             Tile(padding = 10.dp, caps = false) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Basket(bought.filterNot { b -> flights.any { it.item.id == b.id } }, products,
+                    Basket(bought.sortedBy { recent.indexOf(it.id) }, products,
                         Modifier.size(72.dp).onGloballyPositioned { basket = it.midpoint() }
                             .graphicsLayer { scaleX = 2f-bump.value; scaleY = bump.value; transformOrigin = TransformOrigin(.5f,.94f) })
                     Column(Modifier.weight(1f).padding(start = 12.dp)) {
@@ -205,8 +212,13 @@ internal fun ShoppingList(items: List<ShoppingItem>?, modifier: Modifier,
                                 Row(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).clickable(
                                     onClickLabel=if(s.bought) "Вернуть в список" else "Положить в корзину"
                                 ){ toggle(s,center) }.padding(vertical=7.dp),verticalAlignment=Alignment.CenterVertically) {
-                                    GroceryArt(s.name,Modifier.size(44.dp).onGloballyPositioned { center = it.midpoint() }
-                                        .graphicsLayer { alpha=if(s.bought) .56f else 1f }, products.iconFor(s.name))
+                                    val flight = flights.firstOrNull { it.item.id == s.id }
+                                    Box(Modifier.size(44.dp).onGloballyPositioned { center = it.midpoint() },
+                                        contentAlignment = Alignment.Center) {
+                                        if (s.bought || flight != null) {
+                                            Spacer(Modifier.size(36.dp).border(1.dp, extra.line.copy(.35f), RoundedCornerShape(12.dp)))
+                                        } else GroceryArt(s.name, Modifier.fillMaxSize(), products.iconFor(s.name))
+                                    }
                                     Column(Modifier.weight(1f).padding(horizontal=10.dp)) {
                                         Text(s.name, fontSize=15.sp,fontWeight=FontWeight.Medium,
                                             color=if(s.bought)extra.dim else MaterialTheme.colorScheme.onSurface)
@@ -214,7 +226,7 @@ internal fun ShoppingList(items: List<ShoppingItem>?, modifier: Modifier,
                                             if (s.fromMenu) "Из меню" else s.note.takeIf { it.isNotBlank() }).joinToString(" · ")
                                         if (info.isNotBlank()) Text(info,color=extra.dim,fontSize=12.sp,maxLines=2)
                                     }
-                                    CartDot(s.bought, extra.ok, flights.firstOrNull { it.item.id == s.id }?.progress)
+                                    CartDot(s.bought, extra.ok, flight?.progress)
                                 }
                                 IconAction("ui:pencil","Изменить ${s.name}"){ onEdit(s) }
                             }
@@ -227,15 +239,15 @@ internal fun ShoppingList(items: List<ShoppingItem>?, modifier: Modifier,
         }
         flights.forEach { f ->
             key(f) {
-                GroceryArt(f.item.name,Modifier.size(52.dp).graphicsLayer {
-                    val t=((f.progress.value - .44f) / .52f).coerceIn(0f,1f)
+                GroceryArt(f.item.name,Modifier.size(44.dp).graphicsLayer {
+                    val t=(f.progress.value / .98f).coerceIn(0f,1f)
                     val arc=4*t*(1-t)
                     translationX=f.start.x+(f.end.x-f.start.x)*t+arc*42.dp.toPx()-size.width/2
                     translationY=f.start.y+(f.end.y-f.start.y)*t-arc*86.dp.toPx()-size.height/2
                     rotationZ=arc*24f-12f*t
                     scaleX=1f+arc*.42f-.50f*t
                     scaleY=scaleX
-                    alpha=if (t == 0f || f.end == Offset.Zero) 0f else ((1f-t)*10).coerceIn(0f,1f)
+                    alpha=((1f-t)*14).coerceIn(0f,1f)
                 }, products.iconFor(f.item.name))
             }
         }

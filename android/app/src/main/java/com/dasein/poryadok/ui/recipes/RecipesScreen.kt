@@ -233,10 +233,11 @@ private fun Catalog(nav: NavHostController, book: RecipeBook, only: String = ALL
         searched.count { r -> pass(r, group) && inCat(r, cat) && (cuisine.isEmpty() || cuisineOf(r.tags) == cuisine) && test(r) }
     val sorts = RecipeSort.entries.filter { (it != RecipeSort.RELEVANCE || !query.isEmpty) && (it != RecipeSort.FRIDGE || fridgeOn) }
     val sortNow = if (sort in sorts) sort else RecipeSort.NAME
-    val list = remember(matched, cat, cuisine, sortNow, fits, prep) {
+    val list = remember(matched, cat, cuisine, sortNow, fits, prep, only) {
         val base = matched.filter { r -> inCat(r, cat) && (cuisine.isEmpty() || cuisineOf(r.tags) == cuisine) && (cat != PREP_CATEGORY || prepKindMatches(prep, r)) }
         when (sortNow) {
-            RecipeSort.NAME -> base.sortedWith(compareByDescending<Recipe> { it.favorite }.thenBy { it.name })
+            RecipeSort.NAME -> if (only == MINE || cat == MINE) base.sortedBy { it.name }
+                else base.sortedWith(compareByDescending<Recipe> { it.favorite }.thenBy { it.name })
             RecipeSort.FRIDGE -> base.sortedWith(compareBy<Recipe> { fits[it.id]?.let(Fridge::rank) ?: 0 }.thenBy { it.name })
             RecipeSort.FAST -> base.sortedBy { it.totalMin() }
             RecipeSort.KCAL -> base.sortedBy { book.macros(it.id).kcal }
