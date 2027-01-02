@@ -291,7 +291,7 @@ fun BodyDetailScreen(nav: NavHostController, at: Long, initialTab: Int = 0) {
     Screen(
         "Детали", onBack = { nav.popBackStack() },
         actions = {
-            if (m != null) TextButton(onClick = { edit = m }) { Text(btnLabel("Изменить")) }
+            if (m != null) TextButton(onClick = { edit = m }) { com.dasein.poryadok.ui.common.EditPencil() }
             TextButton(onClick = { nav.navigate(Routes.BODY_COMPARE) }) { Text(btnLabel("Сравнить")) }
         },
     ) { pad ->

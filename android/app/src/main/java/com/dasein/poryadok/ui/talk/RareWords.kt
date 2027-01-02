@@ -274,7 +274,7 @@ internal fun RareWordsTab() {
         items(fresh, key = { "f" + it.w }) { RareWordCard(it, open = true, modifier = Modifier.padding(top = 8.dp)) }
         item {
             Text(btnLabel("Словарь: ${all.size} слов"), fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 16.dp, bottom = 6.dp))
-            OutlinedTextField(q, { q = it }, Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(14.dp), placeholder = { Text("Поиск по словарю") })
+            com.dasein.poryadok.ui.common.OrbitSearch(q, { q = it }, "Поиск по словарю")
         }
         items(shown, key = { "w" + it.w }) { RareWordCard(it, open = false, modifier = Modifier.padding(top = 8.dp)) }
         item { if (shown.isEmpty()) TextButton(onClick = { q = "" }) { Text(btnLabel("Ничего не найдено — сбросить поиск")) } }

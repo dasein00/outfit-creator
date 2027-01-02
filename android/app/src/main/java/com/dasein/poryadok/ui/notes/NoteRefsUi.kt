@@ -191,7 +191,7 @@ fun LinkPickerDialog(initial: String, onDismiss: () -> Unit, onPick: (NoteRefs.T
         title = { Text(btnLabel("Ссылка")) },
         text = {
             Column {
-                TextInput(q, { q = it }, "Заметка, рецепт, книга, фильм…")
+                com.dasein.poryadok.ui.common.OrbitSearch(q, { q = it }, "Заметка, рецепт, книга, фильм…")
                 Column(Modifier.heightIn(max = 380.dp).verticalScroll(rememberScrollState()).padding(top = 6.dp)) {
                     if (n.isNotEmpty()) Row(
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable { onPick(NoteRefs.Target.PAGE, q.trim()) }.padding(vertical = 8.dp),

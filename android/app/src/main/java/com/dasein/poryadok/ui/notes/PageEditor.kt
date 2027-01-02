@@ -486,7 +486,7 @@ fun PageScreen(nav: NavHostController, id: Long) {
                 Text((title ?: "").ifBlank { "Без названия" }, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(4.dp))
             }
             if (canEdit) IconButton(onClick = { stopEdit() }) { Icon(Icons.Default.Check, "Готово", tint = scheme.primary) }
-            else IconButton(onClick = { startEdit() }) { Icon(Icons.Default.Edit, "Редактировать", tint = scheme.primary) }
+            else IconButton(onClick = { startEdit() }) { com.dasein.poryadok.ui.common.Icon(Icons.Default.Edit, "Редактировать", tint = scheme.primary) }
             if (p != null) IconButton(onClick = { io { Graph.pages.upsertPage(p.copy(favorite = !p.favorite)) } }) {
                 Icon(if (p.favorite) Icons.Default.Star else Icons.Default.StarBorder, "Избранное", tint = if (p.favorite) scheme.primary else extra.dim)
             }
@@ -1049,7 +1049,7 @@ private fun FindReplaceDialog(count: (String) -> Int, onDismiss: () -> Unit, onR
         title = { Text(btnLabel("Найти и заменить")) },
         text = {
             Column {
-                com.dasein.poryadok.ui.common.TextInput(q, { q = it }, "Найти")
+                com.dasein.poryadok.ui.common.OrbitSearch(q, { q = it }, "Найти")
                 com.dasein.poryadok.ui.common.TextInput(r, { r = it }, "Заменить на", Modifier.padding(top = 6.dp))
                 Text(if (q.isBlank()) "Введите, что искать" else "Найдено: $n", fontSize = 12.sp, color = LocalExtra.current.dim, modifier = Modifier.padding(top = 6.dp))
             }

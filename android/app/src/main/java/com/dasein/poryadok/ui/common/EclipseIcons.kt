@@ -38,7 +38,12 @@ internal object EclipseSymbols {
     // Available in every theme, including the first frame before the symbol tables load.
     private const val trainer = "M1.5 6H4 M1.5 14.5H5 M3 18H7 M7.2 12.6L5.5 11Q4.2 9.5 5.6 8L10.3 2.9Q11.7 1.4 12.3 3.5Q13.1 6.4 15.6 6.5Q17.8 6.5 18.6 8.5L20.4 12.2Q20.9 13.3 22 14Q23 15 22.8 17Q22.5 20.8 18.7 20.8H15Q13.3 20.8 11.6 19.3L8.7 16.4 M5.4 8.6L13.5 16Q14.7 17.1 16.4 17.1H22.6 M18.1 7.9L14 10 M19.3 10.5L15.4 12.5"
     private const val translator = "M2 11L5.8 3L9.6 11 M3.6 8H8 M14 3Q20 3.5 20.6 10L18 8M20.6 10L23 7.7 M9 21Q3 20.6 2.7 14L.9 16.5M2.7 14L5.2 16.2 M16.7 14Q16.4 18.8 13 21 M16.7 16Q18.6 20 21.3 21 M14.1 15.6L13.2 17.5 M20.9 15.4L19.2 17.4"
+    private const val pencil = "M3 21L4.2 15.6L16.8 3Q18.4 1.4 20.3 3.3Q22.2 5.2 20.6 6.8L8 19.4Z M14.6 5.2L18.4 9"
+    const val stroke = 1.65f
     private val fixedIcons = mapOf(
+        "ui:pencil" to pencil, "md:Edit" to pencil, "md:EditNote" to pencil, "md:ModeEdit" to pencil,
+        "ui:drafts" to "M3 6Q2.7 5 4 4.5L9 3L12 1.6Q13 1 14 2L17 4L21 4.4Q22 4.6 22 6L23 11L21.5 14L22 18Q22.2 19 21 19.5L16 22.5L11.5 21.6L7 22.7Q5.8 23 5 21.8L1.5 16Q1 15 1.5 14L3.5 10Z M8.7 3.5L10.6 8L6 11.5 M10.6 8L15.5 11L20 9 M15.5 11L14 16.5L16.3 22 M14 16.5L8.7 17.5L6.5 14.8 M17 4L15.5 6.5",
+
         "ui:homeOrder" to "M4 3H12Q14 3 14 5V8Q14 10 12 10H4Q2 10 2 8V5Q2 3 4 3Z M12 14H20Q22 14 22 16V19Q22 21 20 21H12Q10 21 10 19V16Q10 14 12 14Z M17 4Q21 5.4 21 11L19 9M21 11L23 9 M7 20Q3 18.6 3 13L1 15M3 13L5 15",
         "ui:creative" to "M2 21L3 16L15.7 3.3Q17.6 1.4 19.5 3.3Q21.3 5.1 19.4 7L6.7 20Z M14 5L17.6 8.6 M3.7 2V7M1.2 4.5H6.2 M20 13L21.2 16.2L23 17.4L21.2 18.5L20 22L18.6 18.5L15.6 17.4L18.6 16.2Z",
         "d20/04" to translator, "tutor/04" to translator,
@@ -59,7 +64,7 @@ internal object EclipseSymbols {
                 strokeCap = android.graphics.Paint.Cap.ROUND
                 strokeJoin = android.graphics.Paint.Join.ROUND
                 color = android.graphics.Color.WHITE
-                strokeWidth = 1.65f
+                strokeWidth = stroke
             })
         }
     }
@@ -77,7 +82,6 @@ internal fun EclipseSymbol(
 ) {
     val path = EclipseSymbols.path(key)
     val color = tint.takeOrElse { MaterialTheme.colorScheme.onSurface }
-    val dark = LocalExtra.current.dark
     val described = if (label == null) modifier else modifier.semantics {
         contentDescription = label
         role = Role.Image
@@ -85,7 +89,7 @@ internal fun EclipseSymbol(
     Canvas(described) {
         if (path == null || size.minDimension <= 0f) return@Canvas
         val scale = size.minDimension / 24f
-        val weight = if (size.minDimension < 19.dp.toPx()) 1.94f else if (dark) 1.58f else 1.68f
+        val weight = EclipseSymbols.stroke.dp.toPx() / scale
         val rtl = mirror && layoutDirection == LayoutDirection.Rtl
         withTransform({
             translate(center.x, center.y)
@@ -105,10 +109,6 @@ fun Icon(
     tint: Color = LocalContentColor.current,
 ) {
     LocalLabelHolder.current?.takeIf { it.action }?.let { it.symbol = imageVector.name }
-    if (!isEclipse) {
-        androidx.compose.material3.Icon(imageVector, contentDescription, modifier, tint)
-        return
-    }
     val name = imageVector.name.substringAfterLast('.')
     val key = "md:" + name
     if (EclipseSymbols.path(key) == null) {
@@ -117,4 +117,9 @@ fun Icon(
     }
     EclipseSymbol(key, modifier.size(24.dp), tint, contentDescription, imageVector.autoMirror,
         filled = name == "Favorite" || name == "Star")
+}
+
+@Composable
+internal fun EditPencil(label: String = "Изменить") {
+    EclipseSymbol("ui:pencil", Modifier.size(20.dp), LocalContentColor.current, label)
 }

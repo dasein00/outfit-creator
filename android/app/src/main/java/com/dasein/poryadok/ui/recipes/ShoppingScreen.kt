@@ -216,7 +216,7 @@ internal fun ShoppingList(items: List<ShoppingItem>?, modifier: Modifier,
                                     }
                                     CartDot(s.bought, extra.ok, flights.firstOrNull { it.item.id == s.id }?.progress)
                                 }
-                                IconAction(Ic.sliders,"Изменить ${s.name}"){ onEdit(s) }
+                                IconAction("ui:pencil","Изменить ${s.name}"){ onEdit(s) }
                             }
                             Box(Modifier.fillMaxWidth().height(1.dp).background(extra.line.copy(.25f)))
                         }
@@ -260,7 +260,8 @@ internal fun KitchenAction(label: String, halo: Boolean = false, onClick: () -> 
                 role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
             .heightIn(min = 32.dp).padding(horizontal = 12.dp, vertical = 5.dp),
             contentAlignment = Alignment.Center) {
-            Text(btnLabel(label), fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold, color = ink)
+            if (label == "Изменить") EditPencil()
+            else Text(btnLabel(label), fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold, color = ink)
         }
     }
 }

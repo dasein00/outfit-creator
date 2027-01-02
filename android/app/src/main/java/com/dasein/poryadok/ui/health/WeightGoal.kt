@@ -203,7 +203,7 @@ fun WeightGoalCard(profile: BodyProfile, readings: List<BodyMetric>, modifier: M
             Glyph("d03/11", 26.dp)
             HGap(10.dp)
             Text(btnLabel(if (g.losing) "Цель похудения" else "Цель по весу"), fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-            TextButton(onClick = { editing = true }) { Text(btnLabel("Изменить"), fontSize = 12.sp) }
+            TextButton(onClick = { editing = true }) { com.dasein.poryadok.ui.common.EditPencil() }
         }
         Gap(4.dp)
         WeightGoalBar(g)

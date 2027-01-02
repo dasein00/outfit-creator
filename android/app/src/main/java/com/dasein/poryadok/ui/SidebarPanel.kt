@@ -130,8 +130,8 @@ internal fun SidebarPanel(current: String?, close: () -> Unit, navigate: (String
                                         .clip(rounding).background(scheme.onSurface.copy(alpha = .065f))
                                         .clickable(role = Role.Button) { navigate(Routes.SEARCH) }
                                         .padding(horizontal = inset), verticalAlignment = Alignment.CenterVertically) {
-                                        Icon(Icons.Outlined.Search, null, Modifier.size(glyph), tint = extra.dim)
                                         RowLabel("Поиск")
+                                        Icon(Icons.Outlined.Search, null, Modifier.size(glyph), tint = extra.dim)
                                     }
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Caption("Быстрый доступ", Modifier.weight(1f))

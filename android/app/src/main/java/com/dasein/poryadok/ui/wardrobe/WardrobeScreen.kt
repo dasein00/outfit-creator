@@ -328,7 +328,7 @@ private fun ClothesTab(
                 // Категории: поиск и выбор нескольких типов, по группам.
                 Text(btnLabel("Категории"), fontSize = 12.sp, color = extra.dim)
                 Gap(4.dp)
-                TextInput(typeQuery, { typeQuery = it }, "Поиск категории")
+                com.dasein.poryadok.ui.common.OrbitSearch(typeQuery, { typeQuery = it }, "Поиск категории")
                 CATEGORIES.forEach { c ->
                     val ks = kindsOf(c).filter { k -> (kindCounts[k] ?: 0) > 0 && (typeQuery.isBlank() || (Kinds.plural(k)).contains(typeQuery.trim(), true)) }
                         .sortedBy { Kinds.all().indexOf(it) }

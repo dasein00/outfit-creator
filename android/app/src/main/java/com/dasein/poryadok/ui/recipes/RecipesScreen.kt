@@ -85,7 +85,7 @@ private const val MINE = "Мои рецепты"
 private const val FAV = "Избранное"
 
 private val RECIPE_TABS = listOf("Каталог", "Меню", "Избранное", "Мои", "Черновики", "Архив")
-private val RECIPE_TAB_GLYPHS = listOf("ui:book", "ui:calendar", "ui:heart", "ui:notebook", "doc/00", "ui:folder")
+private val RECIPE_TAB_GLYPHS = listOf("ui:book", "ui:calendar", "ui:heart", "ui:notebook", "ui:drafts", "ui:folder")
 
 @Composable
 fun RecipesScreen(nav: NavHostController, initialTab: Int, initialMode: Int, embedded: Boolean = false) {

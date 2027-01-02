@@ -564,7 +564,7 @@ private fun PageSearchDialog(src: PageSource, count: Int, onDismiss: () -> Unit,
         title = { Text("Поиск") },
         text = {
             Column {
-                OutlinedTextField(q, { q = it }, singleLine = true, modifier = Modifier.fillMaxWidth(), placeholder = { Text("Слово или фраза") })
+                com.dasein.poryadok.ui.common.OrbitSearch(q, { q = it }, "Слово или фраза")
                 Text(progress, fontSize = 12.sp, color = extra.dim, modifier = Modifier.padding(vertical = 4.dp))
                 LazyColumn(Modifier.fillMaxWidth().height(360.dp)) {
                     items(results.size) { k ->

@@ -140,10 +140,7 @@ fun NotesScreen(nav: NavHostController) {
     ) { pad ->
         Column(Modifier.padding(pad).fillMaxSize()) {
             Reveal(searching) {
-                OutlinedTextField(
-                    value = query, onValueChange = { query = it }, placeholder = { Text(btnLabel("Искать в заметках…")) },
-                    singleLine = true, modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp), shape = RoundedCornerShape(14.dp),
-                )
+                com.dasein.poryadok.ui.common.OrbitSearch(query, { query = it }, "Искать в заметках…", autoOpen = true)
             }
             if (shown.isEmpty()) Empty(Ic.notebook, if (query.isBlank()) "Заметок нет" else "Ничего не нашлось", "Мысли, списки покупок, идеи — всё сюда.")
             else LazyVerticalStaggeredGrid(

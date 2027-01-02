@@ -125,7 +125,7 @@ fun PresetsScreen(nav: NavHostController) {
                     }
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                         TextButton(onClick = { apply = p }) { Text(btnLabel("Применить")) }
-                        TextButton(onClick = { nav.navigate(Routes.preset(p.id)) }) { Text(btnLabel("Изменить")) }
+                        TextButton(onClick = { nav.navigate(Routes.preset(p.id)) }) { com.dasein.poryadok.ui.common.EditPencil() }
                         TextButton(onClick = { rename = p }) { Text(btnLabel("Переименовать")) }
                         TextButton(onClick = { io { RecipeRepo.duplicatePreset(p) } }) { Text(btnLabel("Дублировать")) }
                         TextButton(onClick = { delete = p }) { Text(btnLabel("Удалить"), color = extra.danger) }
@@ -391,7 +391,7 @@ internal fun ShoppingItemDialog(s0: ShoppingItem, onDismiss: () -> Unit) {
                 }
                 TextButton(onClick = onDismiss) { Text(btnLabel("Отмена")) }
                 TextButton(onClick = {
-                    val n = s.name.trim()
+                    val n = com.dasein.poryadok.data.IngredientCatalog.correct(s.name.trim())
                     val u = Kitchen.unit(s.unit)
                     val item = s.copy(name = n, unit = u, category = category(), amount = amount.num() ?: 0.0, key = Cooking.key(n, u))
                     io { Kitchen.saveItem(item) }

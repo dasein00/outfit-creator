@@ -172,7 +172,7 @@ fun RecipeDetailScreen(nav: NavHostController, id: Long) {
                 io { x.setArchived(r.id, !r.archived) }
                 Toast.makeText(ctx, if (r.archived) "Рецепт возвращён в каталог" else "Рецепт в архиве — вернуть можно в каталоге, категория «Архив»", Toast.LENGTH_LONG).show()
             }
-            IconAction(Ic.sliders, "Изменить") { nav.navigate(Routes.recipeEdit(r.id)) }
+            IconAction("ui:pencil", "Изменить") { nav.navigate(Routes.recipeEdit(r.id)) }
         },
     ) { pad ->
         val scroll = rememberScrollState()
@@ -484,7 +484,7 @@ fun RecipeDetailScreen(nav: NavHostController, id: Long) {
             Row {
                 OutlinedButton(onClick = { io { x.setFavorite(r.id, !r.favorite) } }, Modifier.weight(1f)) { Text(if (r.favorite) "В избранном ✓" else "В избранное") }
                 HGap(8.dp)
-                OutlinedButton(onClick = { nav.navigate(Routes.recipeEdit(r.id)) }, Modifier.weight(1f)) { Text(btnLabel("Изменить")) }
+                OutlinedButton(onClick = { nav.navigate(Routes.recipeEdit(r.id)) }, Modifier.weight(1f)) { com.dasein.poryadok.ui.common.EditPencil() }
             }
             Row {
                 TextButton(onClick = {
@@ -839,7 +839,7 @@ private fun RecipeDescription(r: Recipe) {
             )
         } else com.dasein.poryadok.ui.common.RichText(text, Modifier.padding(bottom = 6.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(bottom = 8.dp)) {
-            if (text.isNotBlank()) TextButton(onClick = { editing = !editing }) { Text(if (editing) "Готово" else "✎ Изменить") }
+            if (text.isNotBlank()) TextButton(onClick = { editing = !editing }) { if (!editing) com.dasein.poryadok.ui.common.Glyph("ui:pencil", 18.dp); Text(if (editing) "Готово" else " Изменить") }
             if (com.dasein.poryadok.system.Ai.enabled(ctx)) TextButton(enabled = !busy, onClick = {
                 busy = true
                 scope.launch {

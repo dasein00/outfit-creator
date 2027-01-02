@@ -682,7 +682,7 @@ fun TutorWordsScreen(nav: NavHostController) {
     Screen("Словарь", onBack = { nav.popBackStack() }, actions = { IconAction("ui:check", "Добавить слово") { adding = true } }) { pad ->
         LazyColumn(Modifier.padding(pad).cardViewport(), contentPadding = PaddingValues(bottom = 40.dp)) {
             item {
-                TextInput(q, { q = it }, "Поиск по-английски или по-русски")
+                com.dasein.poryadok.ui.common.OrbitSearch(q, { q = it }, "Поиск по-английски или по-русски")
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 6.dp)) {
                     Pill("Все уровни", level.isBlank()) { level = "" }
                     Tutor.LEVELS.forEach { l -> Pill(l, level == l) { level = if (level == l) "" else l } }

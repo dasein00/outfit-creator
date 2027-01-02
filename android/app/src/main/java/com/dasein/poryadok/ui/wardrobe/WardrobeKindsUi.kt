@@ -75,7 +75,7 @@ fun KindPickerDialog(current: String, onDismiss: () -> Unit, onPick: (String) ->
             Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState())) {
                 Text("От категории зависит размер вещи в наряде.", fontSize = 12.sp, color = extra.dim)
                 Gap(6.dp)
-                TextInput(q, { q = it }, "Поиск категории")
+                com.dasein.poryadok.ui.common.OrbitSearch(q, { q = it }, "Поиск категории")
                 CATEGORIES.forEach { c ->
                     val ks = kindsOf(c).filter { q.isBlank() || Kinds.label(it).contains(q.trim(), true) || Kinds.plural(it).contains(q.trim(), true) }
                     if (ks.isNotEmpty()) {
@@ -127,7 +127,7 @@ fun KindsManagerSheet(onDismiss: () -> Unit) {
                             Text(Kinds.plural(k))
                             Text("${counts[k] ?: 0} · ≈${Kinds.cm(k).toInt()} см" + if (Kinds.custom(k) != null) " · своя" else "", fontSize = 11.sp, color = extra.dim)
                         }
-                        IconButton(onClick = { edit = k }) { Icon(Icons.Default.Edit, "Изменить", tint = extra.dim) }
+                        IconButton(onClick = { edit = k }) { com.dasein.poryadok.ui.common.Icon(Icons.Default.Edit, "Изменить", tint = extra.dim) }
                         IconButton(onClick = { delete = k }) { Icon(Icons.Default.Delete, "Удалить", tint = extra.dim) }
                     }
                 }

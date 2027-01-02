@@ -270,7 +270,7 @@ fun RecipePickerDialog(book: RecipeBook, title: String = "Выберите бл�
         title = { Text(title) },
         text = {
             Column {
-                TextInput(q, { q = it }, "Поиск: название, продукт, тег")
+                com.dasein.poryadok.ui.common.OrbitSearch(q, { q = it }, "Поиск: название, продукт, тег")
                 Gap(6.dp)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (mealHint != null) Pill("Для: ${MealType.name(mealHint).lowercase()}", onlyMeal) { onlyMeal = !onlyMeal }

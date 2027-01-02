@@ -251,7 +251,7 @@ fun MediaListScreen(nav: NavHostController, kind: Int) {
                     if (kind != MediaKind.BOOK) DropdownMenuItem(text = { Text(btnLabel("Импорт с Кинопоиска")) }, leadingIcon = { Glyph("habit/01", 20.dp) }, onClick = { menu = false; nav.navigate(Routes.kpImport(kind)) })
                     DropdownMenuItem(text = { Text(btnLabel("Импорт списка текстом")) }, leadingIcon = { Glyph("habit/26", 20.dp) }, onClick = { menu = false; import = true })
                     DropdownMenuItem(text = { Text(btnLabel("Новая папка")) }, leadingIcon = { Glyph("ui:folder", 20.dp) }, onClick = { menu = false; newList = true })
-                    DropdownMenuItem(text = { Text(btnLabel("Переименовать папки и статусы")) }, leadingIcon = { Glyph("ui:sliders", 20.dp) }, onClick = { menu = false; renameAll = true })
+                    DropdownMenuItem(text = { Text(btnLabel("Переименовать папки и статусы")) }, leadingIcon = { Glyph("ui:pencil", 20.dp) }, onClick = { menu = false; renameAll = true })
                 }
             }
         },
@@ -644,7 +644,7 @@ fun MediaSearchScreen(nav: NavHostController, kind: Int, fillId: Long = 0) {
                 val canDiscover = filter.canDiscover && kind != MediaKind.BOOK
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.weight(1f)) {
-                        TextInput(q, { q = it }, if (kind == MediaKind.BOOK) "Название или автор" else if (canDiscover) "Название — или пусто для подборки" else "Название, можно с годом")
+                        com.dasein.poryadok.ui.common.OrbitSearch(q, { q = it }, if (kind == MediaKind.BOOK) "Название или автор" else if (canDiscover) "Название — или пусто для подборки" else "Название, можно с годом")
                     }
                     HGap(6.dp)
                     Button(onClick = { run() }, enabled = !busy && (q.isNotBlank() || canDiscover)) { Text(if (q.isBlank() && canDiscover) "Подобрать" else "Найти") }
@@ -759,7 +759,7 @@ fun MediaCardScreen(nav: NavHostController, id: Long, kind0: Int) {
                 IconAction(if (m.favorite) "habit/28" else "ui:heart", "Любимое") { m = m.copy(favorite = !m.favorite) }
             }
             if (editing) IconAction("ui:check", "Сохранить") { if (m.id == 0L) save() else { save(back = false); editing = false } }
-            else IconAction("ui:notebook", "Редактировать карточку") { editing = true }
+            else IconAction("ui:pencil", "Редактировать карточку") { editing = true }
         },
     ) { pad ->
         if (!loaded) { Box(Modifier.padding(pad).fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }; return@Screen }

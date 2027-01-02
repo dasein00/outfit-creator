@@ -8,6 +8,22 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class IngredientIconsTest {
+    @Test fun shorterLabelsKeepArtworkAndPercentages() {
+        val examples = mapOf(
+            "Сыр Landkaas Гауда 45% 300 г" to "Сыр Гауда 45%",
+            "Сливки Магнит стерилизованные 20% 500 мл" to "Сливки стерилизованные 20%",
+            "Клубника Green Ribbon быстрозамороженная 300 г" to "Клубника быстрозамороженная",
+            "Макароны Barilla Улитки Пипе Ригате 450 г" to "Макароны улитки",
+        )
+        for ((old, short) in examples) {
+            assertEquals(short, IngredientCatalog.correct(old))
+            assertNotNull(IngredientIcons.find(short))
+            assertEquals(IngredientIcons.find(old), IngredientIcons.find(short))
+        }
+        for (name in IngredientIcons.products.values) assertEquals(name, IngredientCatalog.correct(name))
+        assertEquals("Творог 5%", IngredientCatalog.correct("Творог 5% 200 г"))
+    }
+
     @Test fun lookupUsesTheWholeName() {
         assertEquals("dish/ingredients/chicken_thighs", IngredientIcons.find("Куриные бедра без кожи"))
         assertEquals("dish/ingredients/chocolate_hazelnut_spread", IngredientIcons.find(" Nutella "))

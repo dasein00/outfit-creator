@@ -14,7 +14,7 @@ internal object IngredientCatalog {
         "риккота", "риккотта", "рикота" -> "Рикотта"
         "сыр риккота", "сыр риккотта", "сыр рикота" -> "Рикотта"
         "я еще добавила мятый картофель", "я добавила мятый картофель", "мятый картофель" -> "Картофельное пюре"
-        else -> name
+        else -> IngredientIcons.displayName(name)
     }
 
     // Only merge redundant cards. Preserve distinct photos, weights and nutrition.
@@ -50,7 +50,11 @@ internal object IngredientCatalog {
         }
         if (updates.isNotEmpty()) db.putIngredients(updates)
         saved.filter { it.id in replacements }.forEach { db.deleteProduct(it) }
-        db.shoppingNow().forEach { if (correct(it.name) != it.name) db.upsertShopping(it.copy(name = correct(it.name))) }
+        db.shoppingNow().forEach {
+            val label = correct(it.name)
+            if (label != it.name) db.upsertShopping(it.copy(name = label,
+                key = com.dasein.poryadok.logic.Cooking.key(label, it.unit)))
+        }
         db.stockNow().forEach { if (correct(it.name) != it.name) db.upsertStock(it.copy(name = correct(it.name))) }
     }
 

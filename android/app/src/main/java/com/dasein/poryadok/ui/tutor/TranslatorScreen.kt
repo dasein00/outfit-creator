@@ -324,7 +324,7 @@ private fun PhrasesTab(sp: Speaker) {
                 ) { Text(if (due > 0) "Повторить и выучить новые (10)" else "Учить 10 выражений") }
                 Text("Покажем фразу и пример — выберите правильное значение. Верные ответы возвращаются через 1, 2, 4, 7, 15, 30 дней.", fontSize = 12.sp, color = extra.dim, modifier = Modifier.padding(top = 4.dp))
             }
-            OutlinedTextField(q, { q = it }, Modifier.fillMaxWidth().padding(top = 8.dp), singleLine = true, placeholder = { Text(btnLabel("Поиск по-английски или по-русски")) }, shape = RoundedCornerShape(14.dp))
+            com.dasein.poryadok.ui.common.OrbitSearch(q, { q = it }, "Поиск по-английски или по-русски")
         }
         items(shown, key = { it.key }) { p ->
             val box = progress[p.key]?.box

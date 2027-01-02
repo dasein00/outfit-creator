@@ -124,11 +124,7 @@ fun FridgeSheet(
             }
         }
         Gap(8.dp)
-        OutlinedTextField(
-            q, { q = it }, Modifier.fillMaxWidth(), singleLine = true,
-            placeholder = { Text(btnLabel("Найти продукт")) }, leadingIcon = { Icon(Icons.Default.Search, null) },
-            shape = RoundedCornerShape(14.dp),
-        )
+        com.dasein.poryadok.ui.common.OrbitSearch(q, { q = it }, "Найти продукт")
         val nq = Fridge.norm(q)
         val shown = remember(products, nq) { IngredientIcons.preferred(products, nq) { it.first } }
         LazyColumn(Modifier.height(340.dp).padding(top = 4.dp)) {

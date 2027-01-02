@@ -155,7 +155,7 @@ fun OutfitDialog(o0: Outfit, nav: NavHostController, onDismiss: () -> Unit) {
             }
         },
         confirmButton = {
-            TextButton(onClick = { onDismiss(); openEditor(nav, outfit = o.id) }) { Text(btnLabel("Изменить")) }
+            TextButton(onClick = { onDismiss(); openEditor(nav, outfit = o.id) }) { com.dasein.poryadok.ui.common.EditPencil() }
         },
         dismissButton = {
             com.dasein.poryadok.ui.common.ButtonsRow {

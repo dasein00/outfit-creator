@@ -166,10 +166,7 @@ fun PagesHome(nav: NavHostController, embedded: Boolean = false) {
     ) { pad ->
         LazyColumn(Modifier.padding(pad).fillMaxSize().cardViewport(), contentPadding = PaddingValues(bottom = 96.dp)) {
             item {
-                OutlinedTextField(
-                    query, { query = it }, placeholder = { Text(btnLabel("Поиск по заголовкам и тексту")) }, singleLine = true,
-                    modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp),
-                )
+                com.dasein.poryadok.ui.common.OrbitSearch(query, { query = it }, "Поиск по заголовкам и тексту")
             }
             if (q.isNotEmpty()) {
                 item { SectionTitle("Найдено: ${results.size}") }

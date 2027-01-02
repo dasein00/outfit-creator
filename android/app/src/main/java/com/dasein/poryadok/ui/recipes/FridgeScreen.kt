@@ -200,7 +200,7 @@ private fun StockDialog(initial: StockItem, products: List<FoodProduct>, close: 
                 val matched = products.firstOrNull { it.name.equals(item.name.trim(), true) }
                 val autoShelf = Kitchen.shelf(item.name, matched?.category.orEmpty())
                 val shelf = if (!manualShelf && (matched != null || autoShelf != 3)) autoShelf else item.shelf
-                val row = item.copy(name = item.name.trim(), shelf = shelf,
+                val row = item.copy(name = com.dasein.poryadok.data.IngredientCatalog.correct(item.name.trim()), shelf = shelf,
                     position = item.position.takeIf { shelf == initial.shelf },
                     amount = amount.num() ?: 0.0, unit = Kitchen.unit(item.unit))
                 io { Graph.extra.upsertStock(row) }

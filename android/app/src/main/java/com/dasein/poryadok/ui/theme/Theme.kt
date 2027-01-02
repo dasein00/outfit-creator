@@ -166,7 +166,7 @@ fun PoryadokTheme(theme: String, accent: Int, content: @Composable () -> Unit) {
     androidx.compose.runtime.remember { Look.load(ctx) }
     val look = Look.state.value.forDisplay()
     val minimal = look.eclipse != EclipseMode.Off
-    if (minimal) androidx.compose.runtime.LaunchedEffect(ctx) {
+    androidx.compose.runtime.LaunchedEffect(ctx) {
         com.dasein.poryadok.ui.common.EclipseSymbols.load(ctx.applicationContext)
     }
     val systemDark = isSystemInDarkTheme()

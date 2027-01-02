@@ -171,7 +171,7 @@ internal fun ExpandableEntry(e: DayEntry, day: Long, dateText: String? = null) {
                     Text(c.note, lineHeight = 21.sp)
                 }
                 Gap(6.dp)
-                OutlinedButton(onClick = { edit = true }) { Text(btnLabel("Изменить")) }
+                OutlinedButton(onClick = { edit = true }) { com.dasein.poryadok.ui.common.EditPencil() }
             } else if (h != null) {
                 HolidayDetails(h, marks.firstOrNull { it.holidayId == h.id })
             }

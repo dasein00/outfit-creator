@@ -759,7 +759,7 @@ fun CraftStashScreen(nav: NavHostController) {
                     }, enabled = bulk.isNotBlank()) { Text(btnLabel("Добавить")) }
                     TextButton(onClick = { set(emptySet()) }, enabled = stash.isNotEmpty()) { Text(btnLabel("Очистить всё"), color = extra.danger) }
                 }
-                TextInput(q, { q = it }, "Поиск: номер или название цвета")
+                com.dasein.poryadok.ui.common.OrbitSearch(q, { q = it }, "Поиск: номер или название цвета")
                 Text("Отмечено: ${stash.size} из ${CraftPattern.DMC.size}", fontSize = 12.sp, color = extra.dim, modifier = Modifier.padding(vertical = 6.dp))
             }
             val list = CraftPattern.DMC.filter { q.isBlank() || it.code.contains(q.trim(), true) || it.name.contains(q.trim(), true) }

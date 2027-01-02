@@ -386,7 +386,7 @@ private fun CityDialog(onDismiss: () -> Unit, onPick: (WeatherLogic.Place) -> Un
         title = { Text(btnLabel("Город")) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                TextInput(q, { q = it }, "Название города")
+                com.dasein.poryadok.ui.common.OrbitSearch(q, { q = it }, "Название города")
                 Gap(6.dp)
                 Button(onClick = { searching = true; scope.launch { results = Weather.searchPlaces(q); searching = false } }, enabled = q.isNotBlank()) {
                     Text(if (searching) "Ищем…" else "Найти")

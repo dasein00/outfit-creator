@@ -112,7 +112,7 @@ fun AddFromCollectionDialog(listId: Long, media: List<MediaItem>, already: Set<L
         title = { Text(btnLabel("Из коллекции")) },
         text = {
             Column {
-                TextInput(q, { q = it }, "Название или режиссёр")
+                com.dasein.poryadok.ui.common.OrbitSearch(q, { q = it }, "Название или режиссёр")
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 6.dp)) {
                     Pill("Всё", kind == null) { kind = null }
                     MediaKind.names.forEachIndexed { i, n -> Pill(n, kind == i) { kind = if (kind == i) null else i } }

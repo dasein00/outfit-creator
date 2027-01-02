@@ -302,7 +302,7 @@ fun HabitEditScreen(nav: NavHostController, id: Long) {
     Screen(
         title = if (id == 0L) "Новая привычка" else "Привычка",
         onBack = { save() },
-        actions = { IconButton(onClick = { save() }) { Icon(Icons.Default.Edit, "Сохранить") } },
+        actions = { IconButton(onClick = { save() }) { com.dasein.poryadok.ui.common.Icon(Icons.Default.Edit, "Сохранить") } },
     ) { pad ->
         Column(Modifier.padding(pad).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
             if (id == 0L) {
@@ -383,7 +383,7 @@ fun HabitDetailScreen(nav: NavHostController, id: Long) {
         title = h.name,
         onBack = { nav.popBackStack() },
         actions = {
-            IconButton(onClick = { nav.navigate(Routes.habitEdit(h.id)) }) { Icon(Icons.Default.Edit, "Изменить") }
+            IconButton(onClick = { nav.navigate(Routes.habitEdit(h.id)) }) { com.dasein.poryadok.ui.common.Icon(Icons.Default.Edit, "Изменить") }
             IconAction(Ic.trash, "Удалить") { confirm = true }
         },
     ) { pad ->

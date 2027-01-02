@@ -145,7 +145,7 @@ fun WardrobeItemScreen(nav: NavHostController, startId: String) {
             }
             Row(Modifier.clickable { edit = "name" }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(item.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-                Icon(Icons.Default.Edit, "Переименовать", Modifier.padding(start = 6.dp).size(16.dp), tint = extra.dim)
+                com.dasein.poryadok.ui.common.Icon(Icons.Default.Edit, "Переименовать", Modifier.padding(start = 6.dp).size(16.dp), tint = extra.dim)
             }
             Text(
                 if (worn.isEmpty()) "Ещё не надевали" else "Надевали ${worn.size} ${plural(worn.size, "раз", "раза", "раз")}, последний — ${Dates.label(worn.last())}" +

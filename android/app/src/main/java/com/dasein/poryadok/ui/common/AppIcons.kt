@@ -147,7 +147,10 @@ internal fun AppIconRaw(
 @Composable
 fun IconAction(glyph: String, description: String, onClick: () -> Unit) {
     val source = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-    IconButton(onClick = onClick, interactionSource = source, modifier = Modifier.pressFeedback(source, .96f)) { Glyph(glyph, 24.dp, badge = false) }
+    IconButton(onClick = onClick, interactionSource = source, modifier = Modifier.pressFeedback(source, .96f)) {
+        if (glyph == "ui:pencil") EclipseSymbol(glyph, Modifier.size(24.dp), label = description)
+        else Glyph(glyph, 24.dp, badge = false)
+    }
 }
 
 /** Кнопка с иконкой набора для верхней панели. */

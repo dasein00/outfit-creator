@@ -117,31 +117,31 @@ internal fun OrbitSearch(
         }
     }
     Row(Modifier.fillMaxWidth().heightIn(min = 54.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (count != null) Box(Modifier.padding(horizontal = 8.dp)) { ResultCount(count) }
         Row(Modifier.weight(1f).heightIn(min = 48.dp).drawBehind {
             val r = size.height / 2
             val width = size.height + (size.width - size.height) * reveal
-            drawRoundRect(scheme.onSurface, size = Size(width, size.height), cornerRadius = CornerRadius(r))
+            drawRoundRect(scheme.onSurface, topLeft = androidx.compose.ui.geometry.Offset(size.width - width, 0f), size = Size(width, size.height), cornerRadius = CornerRadius(r))
         }, verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(48.dp).clip(CircleShape).clickable { if (open) close() else open = true },
-                contentAlignment = Alignment.Center) {
-                Icon(Icons.Default.Search, if (open) "Закрыть поиск" else label, tint = scheme.surface)
-            }
             if (open || reveal > 0f) {
-                Box(Modifier.weight(1f).padding(end = 4.dp, top = 4.dp, bottom = 4.dp)
+                Box(Modifier.weight(1f).padding(start = 4.dp, top = 4.dp, bottom = 4.dp)
                     .drawWithContent {
                         if (reveal >= 1f) drawContent()
                         else {
                             val width = ((size.width + 4.dp.toPx()) * reveal - 4.dp.toPx()).coerceAtLeast(0f)
                             val radius = minOf(width, size.height) / 2
                             if (width > 0f) clipPath(Path().apply {
-                                addRoundRect(RoundRect(0f, 0f, width, size.height, CornerRadius(radius)))
+                                addRoundRect(RoundRect(size.width - width, 0f, size.width, size.height, CornerRadius(radius)))
                             }) { this@drawWithContent.drawContent() }
                         }
                     }) {
                     Row(Modifier.fillMaxWidth().clip(CircleShape).background(scheme.surface).heightIn(min = 40.dp),
                         verticalAlignment = Alignment.CenterVertically) {
-                        BasicTextField(value, onChange, Modifier.weight(1f).padding(horizontal = 12.dp)
-                            .focusRequester(focus), singleLine = true, enabled = open,
+                        BasicTextField(value, onChange, Modifier.weight(1f).clipToBounds().graphicsLayer {
+                                // Reveal the beginning of the query first as the pill grows to the left.
+                                translationX = (size.width + 44.dp.toPx()) * (1f - reveal)
+                                alpha = ((reveal - .4f) / .45f).coerceIn(0f, 1f)
+                            }.padding(horizontal = 12.dp).focusRequester(focus), singleLine = true, enabled = open,
                             textStyle = MaterialTheme.typography.bodyMedium.copy(color = scheme.onSurface),
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                             cursorBrush = SolidColor(scheme.primary),
@@ -161,12 +161,15 @@ internal fun OrbitSearch(
                     }
                 }
             } else {
-                Box(Modifier.weight(1f).heightIn(min = 48.dp).clickable { open = true }.padding(start = 10.dp),
+                Box(Modifier.weight(1f).heightIn(min = 48.dp).clickable { open = true }.padding(end = 10.dp),
                     contentAlignment = Alignment.CenterStart) {
                     Text(if (models) "3D · $label" else label, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
+            Box(Modifier.size(48.dp).clip(CircleShape).clickable { if (open) close() else open = true },
+                contentAlignment = Alignment.Center) {
+                Icon(Icons.Default.Search, if (open) "Закрыть поиск" else label, tint = scheme.surface)
+            }
         }
-        if (count != null) Box(Modifier.padding(horizontal = 8.dp)) { ResultCount(count) }
     }
 }

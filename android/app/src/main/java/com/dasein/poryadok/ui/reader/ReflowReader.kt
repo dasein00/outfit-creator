@@ -660,7 +660,7 @@ fun SearchDialog(initial: String, m: BookManifest, dir: File, onDismiss: () -> U
         title = { Text("Поиск в книге") },
         text = {
             Column {
-                OutlinedTextField(q, { q = it }, singleLine = true, modifier = Modifier.fillMaxWidth(), placeholder = { Text("Слово или фраза") })
+                com.dasein.poryadok.ui.common.OrbitSearch(q, { q = it }, "Слово или фраза")
                 Text(if (searching) "Ищу…" else if (q.trim().length >= 2) "Найдено: ${results.size}${if (results.size >= 300) "+" else ""}" else "", fontSize = 12.sp, color = extra.dim, modifier = Modifier.padding(vertical = 4.dp))
                 LazyColumn(Modifier.fillMaxWidth().height(380.dp)) {
                     items(results) { (ci, k, snip) ->

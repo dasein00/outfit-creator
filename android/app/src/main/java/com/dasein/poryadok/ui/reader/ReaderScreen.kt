@@ -111,7 +111,7 @@ fun ReaderNotesScreen(nav: NavHostController) {
     ) { pad ->
         LazyColumn(Modifier.padding(pad).cardViewport(), contentPadding = PaddingValues(bottom = 32.dp)) {
             item {
-                OutlinedTextField(q, { q = it }, placeholder = { Text(btnLabel("Поиск по заметкам")) }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp))
+                com.dasein.poryadok.ui.common.OrbitSearch(q, { q = it }, "Поиск по заметкам")
                 Row(Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Pill("Все", kind < 0) { kind = -1 }
                     Pill("Выделения и заметки", kind == 1) { kind = 1 }

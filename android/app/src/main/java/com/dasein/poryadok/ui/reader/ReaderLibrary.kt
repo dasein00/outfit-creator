@@ -169,10 +169,7 @@ fun ReaderLibraryScreen(nav: NavHostController) {
                         "Сегодня $today мин · за неделю $week мин · прочитано $done ${plural(done, "книга", "книги", "книг")} из ${data.books.size}",
                         fontSize = 12.sp, color = extra.dim, modifier = Modifier.padding(top = 8.dp, bottom = 4.dp),
                     )
-                    if (data.books.size > 6) OutlinedTextField(
-                        q, { q = it }, placeholder = { Text(btnLabel("Поиск по названию и автору")) }, singleLine = true,
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp), shape = RoundedCornerShape(14.dp),
-                    )
+                    if (data.books.size > 6) com.dasein.poryadok.ui.common.OrbitSearch(q, { q = it }, "Поиск по названию и автору")
                     if (data.books.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(vertical = 4.dp)) {
                         Pill("Все", filter < 0) { filter = -1 }
                         listOf(1, 3, 2, 0).forEach { st -> Pill(STATUS[st], filter == st) { filter = if (filter == st) -1 else st } }
@@ -377,7 +374,7 @@ private fun MediaLinkDialog(b: ReaderBook, onDismiss: () -> Unit) {
         title = { Text("Какая это книга?") },
         text = {
             Column {
-                OutlinedTextField(q, { q = it }, singleLine = true, modifier = Modifier.fillMaxWidth(), placeholder = { Text("Поиск") })
+                com.dasein.poryadok.ui.common.OrbitSearch(q, { q = it }, "Поиск")
                 Column(Modifier.height(320.dp).verticalScroll(rememberScrollState())) {
                     val shown = list.filter { q.isBlank() || it.title.contains(q, true) || it.creators.contains(q, true) }.ifEmpty { list }
                     if (list.isEmpty()) Text("В «Книгах» пока нет карточек.", color = extra.dim, modifier = Modifier.padding(8.dp))

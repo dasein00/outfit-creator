@@ -87,7 +87,7 @@ internal fun DemoChooser(ex: Exercise, choice: String, onChange: (String) -> Uni
         onDismissRequest = { show = false }, title = { Text("Движение в 3D") },
         text = {
             Column {
-                TextInput(query, { query = it }, "Поиск движения")
+                com.dasein.poryadok.ui.common.OrbitSearch(query, { query = it }, "Поиск движения")
                 val words = query.normalizedDemo().split(' ')
                 val results = ExerciseDemos.catalog.choices.filter { d ->
                     val label = d.title.normalizedDemo()

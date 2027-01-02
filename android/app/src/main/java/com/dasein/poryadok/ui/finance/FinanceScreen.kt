@@ -245,14 +245,8 @@ private fun Operations(nav: NavHostController, monthAll: List<Txn>, cats: List<C
             }
             Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 CategoryDropdown(cats, monthAll.filter { it.type != TxnType.TRANSFER }.groupingBy { it.categoryId ?: -1L }.eachCount(), catFilter, Modifier.weight(1f)) { catFilter = it }
-                // Без всплывающей подписи: иначе поле сдвигалось вниз относительно списка категорий.
-                com.dasein.poryadok.ui.common.OutlinedTextField(
-                    query, { query = it }, Modifier.weight(1f).height(56.dp), singleLine = true,
-                    placeholder = { Text(btnLabel("Поиск"), fontSize = 14.sp) }, shape = RoundedCornerShape(12.dp),
-                    textStyle = MaterialTheme.typography.bodyMedium,
-                    colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(unfocusedBorderColor = extra.line),
-                )
             }
+            com.dasein.poryadok.ui.common.OrbitSearch(query, { query = it }, "Поиск")
             Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Pill("Выписка", false, glyph = "ui:document") { nav.navigate(STATEMENT_ROUTE) }
                 Pill("ИИ", false, glyph = "ui:stats") { nav.navigate(FIN_AI_ROUTE) }

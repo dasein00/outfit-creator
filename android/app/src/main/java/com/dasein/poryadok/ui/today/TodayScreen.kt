@@ -186,7 +186,7 @@ fun TodayScreen(nav: NavHostController, settings: Settings) {
                             Row(Modifier.fillMaxWidth().evenRow(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Tile(Modifier.weight(1f).evenCell().activityBounds(Routes.STEPS), onClick = { nav.navigate(Routes.STEPS) }, padding = 12.dp, caps = false) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
-                                        ProgressRing(stepsNow / stepsGoalNow.coerceAtLeast(1).toFloat(), extra.ok, size = 54.dp, stroke = 6.dp) { Glyph("sport/19", 24.dp, badge = false) }
+                                        ProgressRing(stepsNow / stepsGoalNow.coerceAtLeast(1).toFloat(), extra.ok, size = 54.dp, stroke = 6.dp) { com.dasein.poryadok.ui.common.EclipseSymbol("sport/19", Modifier.size(24.dp), label = "Шаги") }
                                         Column(Modifier.padding(start = 10.dp)) {
                                             AnimatedNumber(String.format(java.util.Locale.US, "%,d", stepsNow).replace(',', ' ')) { FitText(it, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold) }
                                             Text("шагов из ${String.format(java.util.Locale.US, "%,d", stepsGoalNow).replace(',', ' ')}", fontSize = 11.sp, color = extra.dim, maxLines = 1)
@@ -454,8 +454,8 @@ private fun HomeButtons(nav: NavHostController, onAdd: () -> Unit) {
         IconButton(onClick = { nav.navigate(HOME_EDIT) }) {
             com.dasein.poryadok.ui.common.EclipseSymbol("ui:homeOrder", Modifier.size(24.dp), label = "Настроить главное")
         }
-        IconAction(Ic.search, "Поиск") { nav.navigate(Routes.SEARCH) }
         IconAction(Ic.settings, "Настройки") { nav.navigate(Routes.SETTINGS) }
+        IconAction(Ic.search, "Поиск") { nav.navigate(Routes.SEARCH) }
     }
     }
 }

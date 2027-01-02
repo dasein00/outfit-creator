@@ -384,7 +384,7 @@ private fun ExerciseLibrary(exercises: List<Exercise>, sets: List<SetLog>, onOpe
     val list = exercises.filter { (muscles.isEmpty() || it.muscle in muscles) && it.matchesSearch(q) }
     LazyColumn(contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 96.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         item {
-            OutlinedTextField(q, { q = it }, placeholder = { Text(btnLabel("Поиск упражнения")) }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp))
+            com.dasein.poryadok.ui.common.OrbitSearch(q, { q = it }, "Поиск упражнения")
             Column(Modifier.padding(vertical = 8.dp)) {
                 MuscleFilter(muscles, exercises, { muscles = it }) { Pill("Все", muscles.isEmpty()) { muscles = emptySet() } }
             }
@@ -418,7 +418,7 @@ internal fun ExercisePickerDialog(exercises: List<Exercise>, onDismiss: () -> Un
         title = { Text(btnLabel("Упражнение")) },
         text = {
             Column {
-                OutlinedTextField(q, { q = it }, placeholder = { Text(btnLabel("Поиск")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                com.dasein.poryadok.ui.common.OrbitSearch(q, { q = it }, "Поиск")
                 FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     ExerciseOrigin.entries.forEach { option ->
@@ -491,7 +491,7 @@ fun PlanEditScreen(nav: NavHostController, id: Long) {
         if (edit) "Изменить тренировку" else "Программа", onBack = { if (edit && p?.archived != true) edit = false else nav.popBackStack(); Unit },
         actions = {
             if (edit) TextButton(onClick = { edit = false }) { Text(btnLabel("Готово")) }
-            else TextButton(onClick = { edit = true }) { Text(btnLabel("Изменить")) }
+            else TextButton(onClick = { edit = true }) { com.dasein.poryadok.ui.common.EditPencil() }
         },
     ) { pad ->
         if (p == null) return@Screen
@@ -750,7 +750,7 @@ fun ExerciseScreen(nav: NavHostController, id: Long) {
         },
         actions = {
             if (edit) TextButton(onClick = { if (id == 0L) save(true) else { save(false); edit = false } }, enabled = !ex?.name.isNullOrBlank()) { Text(btnLabel("Готово")) }
-            else TextButton(onClick = { edit = true }) { Text(btnLabel("Изменить")) }
+            else TextButton(onClick = { edit = true }) { com.dasein.poryadok.ui.common.EditPencil() }
         },
     ) { pad ->
         if (ex == null) return@Screen

@@ -542,7 +542,7 @@ fun ProductPickerDialog(onDismiss: () -> Unit, onPick: ((FoodProduct) -> Unit)? 
                                 else "${p.kcal.roundToInt()} ккал"
                                 Text("${p.category} · $info", fontSize = 11.sp, color = extra.dim)
                             }
-                            IconAction(Ic.sliders, "Изменить ${p.name}") { edit = p }
+                            IconAction("ui:pencil", "Изменить ${p.name}") { edit = p }
                         }
                     }
                 }

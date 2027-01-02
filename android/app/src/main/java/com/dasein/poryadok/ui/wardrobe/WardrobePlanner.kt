@@ -390,7 +390,7 @@ fun WardrobeSetScreen(nav: NavHostController, id: Long) {
         title = set?.name ?: "",
         onBack = { nav.popBackStack() },
         actions = {
-            IconButton(onClick = { rename = true }) { Icon(Icons.Default.Edit, "Переименовать") }
+            IconButton(onClick = { rename = true }) { com.dasein.poryadok.ui.common.Icon(Icons.Default.Edit, "Переименовать") }
             IconButton(onClick = { confirm = true }) { Icon(Icons.Default.Delete, "Удалить") }
         },
     ) { pad ->

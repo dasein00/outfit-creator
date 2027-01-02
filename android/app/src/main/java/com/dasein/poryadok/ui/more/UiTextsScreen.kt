@@ -138,14 +138,7 @@ fun UiTextsScreen(nav: NavHostController) {
                         "Все надписи приложения: кнопки, плашки, заголовки и подсказки. Нажмите на текст, чтобы изменить его, — новый вариант появится везде, где стоит эта надпись.",
                         fontSize = 13.sp, color = extra.dim, lineHeight = 18.sp,
                     )
-                    OutlinedTextField(
-                        query, { query = it }, Modifier.fillMaxWidth().padding(top = 10.dp), singleLine = true,
-                        placeholder = { Text("Найти текст во всём приложении") },
-                        leadingIcon = { Icon(Icons.Default.Search, null) },
-                        trailingIcon = { if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Default.Clear, "Очистить") } },
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                        shape = RoundedCornerShape(14.dp),
-                    )
+                    com.dasein.poryadok.ui.common.OrbitSearch(query, { query = it }, "Найти текст во всём приложении")
                 }
             }
             item(key = "sections") {
